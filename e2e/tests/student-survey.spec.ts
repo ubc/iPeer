@@ -45,8 +45,12 @@ function question(page: Page, prompt: string): Locator {
 
 async function answerAll(page: Page): Promise<void> {
   await question(page, MC).getByRole('radio', { name: 'B', exact: true }).check();
-  await question(page, CHECKBOXES).getByRole('checkbox', { name: 'choose me', exact: true }).check();
-  await question(page, CHECKBOXES).getByRole('checkbox', { name: 'me please', exact: true }).check();
+  await question(page, CHECKBOXES)
+    .getByRole('checkbox', { name: 'choose me', exact: true })
+    .check();
+  await question(page, CHECKBOXES)
+    .getByRole('checkbox', { name: 'me please', exact: true })
+    .check();
   await question(page, ONE_LINE).getByRole('textbox').fill('one line answer');
   await question(page, PARAGRAPH).getByRole('textbox').fill('a paragraph answer');
 }
@@ -71,11 +75,19 @@ test('a student answers each type of question and submits', async ({ page, testD
   await submit(page).click();
 
   await expect(goodMessage(page)).toHaveText(SURVEY_SAVED);
-  await expect(surveyTable(page, 'Submitted').getByRole('cell', { name: TITLE, exact: true })).toBeVisible();
-  await expect(surveyTable(page, 'Due').getByRole('cell', { name: TITLE, exact: true })).toHaveCount(0);
+  await expect(
+    surveyTable(page, 'Submitted').getByRole('cell', { name: TITLE, exact: true })
+  ).toBeVisible();
+  await expect(
+    surveyTable(page, 'Due').getByRole('cell', { name: TITLE, exact: true })
+  ).toHaveCount(0);
 
   await login(page, USERS.instructor1);
-  const answers = await openAnswers(page, eventId, await userId(testDatabase, STUDENTS.ed.username));
+  const answers = await openAnswers(
+    page,
+    eventId,
+    await userId(testDatabase, STUDENTS.ed.username)
+  );
   await expect(answers.locator('strong.green')).toHaveText(['B', 'choose me', 'me please']);
   await expect(answers.getByText('one line answer', { exact: true })).toBeVisible();
   await expect(answers.getByText('a paragraph answer', { exact: true })).toBeVisible();
@@ -118,5 +130,7 @@ test('an answer to a question of another survey is refused', async ({ page }) =>
 
   await expect(flashMessage(page)).toHaveText(INVALID_ID);
   await page.goto('/home');
-  await expect(surveyTable(page, 'Due').getByRole('link', { name: TITLE, exact: true })).toBeVisible();
+  await expect(
+    surveyTable(page, 'Due').getByRole('link', { name: TITLE, exact: true })
+  ).toBeVisible();
 });
