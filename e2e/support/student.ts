@@ -133,6 +133,31 @@ export async function submitEvaluation(
   );
 }
 
+// Group changes, as when an instructor regroups students while an event is
+// open.
+export async function leaveGroup(
+  testDatabase: TestDatabase,
+  groupId: string,
+  username: string
+): Promise<void> {
+  await testDatabase.connection.query(
+    'DELETE FROM groups_members WHERE group_id = ? AND user_id = ?',
+    [groupId, await userId(testDatabase, username)]
+  );
+}
+
+export async function moveToGroup(
+  testDatabase: TestDatabase,
+  from: string,
+  to: string,
+  username: string
+): Promise<void> {
+  await testDatabase.connection.query(
+    'UPDATE groups_members SET group_id = ? WHERE group_id = ? AND user_id = ?',
+    [to, from, await userId(testDatabase, username)]
+  );
+}
+
 // Fills in a text field and leaves it. The forms update their totals on the
 // change event, which a browser sends when the field loses the focus.
 export async function fillAndLeave(field: Locator, value: string): Promise<void> {

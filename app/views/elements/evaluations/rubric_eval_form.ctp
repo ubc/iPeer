@@ -194,7 +194,7 @@ jQuery( document ).ready(function() {
     <input type="hidden" name="group_event_id" value="<?php echo $event['GroupEvent']['id']?>"/>
     <input type="hidden" name="course_id" value="<?php echo $event['Event']['course_id']?>"/>
     <input type="hidden" name="rubric_id" value="<?php echo $viewData['id']?>"/>
-    <input type="hidden" name="data[Evaluation][evaluator_id]" value="<?php echo User::get('id')?>"/>
+    <input type="hidden" name="data[Evaluation][evaluator_id]" value="<?php echo (int) $userId ?>"/>
     <input type="hidden" name="evaluateeCount" value="<?php echo $evaluateeCount?>"/>
     <?php
     if ( !$comReq && !isset($preview)) {
