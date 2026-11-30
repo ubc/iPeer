@@ -300,7 +300,7 @@ class ExportBaseNewComponent extends CakeObject
             // for a criterion without an answer.
             $isRubric = $this->isRubric($event);
             $criteriaDetails = $isRubric ?
-                Set::combine($response[$this->detailModel[2]] ?? [], '{n}.criteria_number', '{n}') : [];
+                Set::combine($response[$this->detailModel[EventTemplateType::RUBRIC]] ?? [], '{n}.criteria_number', '{n}') : [];
             if ($isRubric && $params['include']['comments']) {
                 foreach ($event['Question'] as $criterion) {
                     $row[] = $criteriaDetails[$criterion['criteria_num']]['criteria_comment'] ?? '';

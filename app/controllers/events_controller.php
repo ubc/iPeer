@@ -343,16 +343,16 @@ class EventsController extends AppController
             }
             // need to set the template_id based on the event_template_type_id
             $typeId = $this->data['Event']['event_template_type_id'];
-            if ($typeId == 1) {
+            if ($typeId == EventTemplateType::SIMPLE) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['SimpleEvaluation'];
-            } else if ($typeId == 2) {
+            } else if ($typeId == EventTemplateType::RUBRIC) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Rubric'];
-            } else if ($typeId == 3) {
+            } else if ($typeId == EventTemplateType::SURVEY) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Survey'];
-            } else if ($typeId == 4) {
+            } else if ($typeId == EventTemplateType::MIXEVAL) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Mixeval'];
             }
@@ -497,16 +497,16 @@ class EventsController extends AppController
             }
             // need to set the template_id based on the event_template_type_id
             $typeId = $this->data['Event']['event_template_type_id'];
-            if ($typeId == 1) {
+            if ($typeId == EventTemplateType::SIMPLE) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['SimpleEvaluation'];
-            } else if ($typeId == 2) {
+            } else if ($typeId == EventTemplateType::RUBRIC) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Rubric'];
-            } else if ($typeId == 3) {
+            } else if ($typeId == EventTemplateType::SURVEY) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Survey'];
-            } else if ($typeId == 4) {
+            } else if ($typeId == EventTemplateType::MIXEVAL) {
                 $this->data['Event']['template_id'] =
                     $this->data['Event']['Mixeval'];
             }
@@ -588,16 +588,16 @@ class EventsController extends AppController
         $rubricSelected = NULL;
         $surveySelected = NULL;
         $mixevalSelected = NULL;
-        if ($typeId == 1) {
+        if ($typeId == EventTemplateType::SIMPLE) {
             $simpleSelected = $event['Event']['template_id'];
             $this->set('simpleSelected', $event['Event']['template_id']);
-        } else if ($typeId == 2) {
+        } else if ($typeId == EventTemplateType::RUBRIC) {
             $rubricSelected = $event['Event']['template_id'];
             $this->set('rubricSelected', $event['Event']['template_id']);
-        } else if ($typeId == 3) {
+        } else if ($typeId == EventTemplateType::SURVEY) {
             $surveySelected = $event['Event']['template_id'];
             $this->set('surveySelected', $event['Event']['template_id']);
-        } else if ($typeId == 4) {
+        } else if ($typeId == EventTemplateType::MIXEVAL) {
             $mixevalSelected = $event['Event']['template_id'];
             $this->set('mixevalSelected', $event['Event']['template_id']);
         }

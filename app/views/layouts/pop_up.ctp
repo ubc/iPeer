@@ -6,8 +6,8 @@
     <title>iPeer - <?php echo $title_for_layout; ?></title>
     <meta http-equiv="Content-type" content="text/html;charset=UTF-8" />
     <meta http-equiv="Content-Language" content="en" />
-    <link rel="shortcut icon" href="/img/favicon.png" type="image/png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="shortcut icon" href="<?php echo $this->webroot ?>img/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo $this->webroot ?>apple-touch-icon.png" />
     <?php
     // CSS files
     echo $html->css('ipeer');

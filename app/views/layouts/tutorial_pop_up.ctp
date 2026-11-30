@@ -9,8 +9,8 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
 <meta name="MSSmartTagsPreventParsing" content="true" />
 
-<link rel="shortcut icon" href="/img/favicon.png" type="image/png" />
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<link rel="shortcut icon" href="<?php echo $this->webroot ?>img/favicon.png" type="image/png" />
+<link rel="apple-touch-icon" sizes="180x180" href="<?php echo $this->webroot ?>apple-touch-icon.png" />
 <style type="text/css">
 html,body {
   padding: 0px;
