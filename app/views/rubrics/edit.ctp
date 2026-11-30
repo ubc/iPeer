@@ -6,7 +6,7 @@ $url = $this->action == 'copy' ? 'add' : $this->action;
 
 <?php if ($readonly) {
     // the view page: Back at the top, as on the other template previews
-    echo $this->element('framework/back_button', array('copyUrl' => '/rubrics/copy/'.$data['Rubric']['id']));
+    echo $this->element('framework/template_preview_buttons', array('copyUrl' => '/rubrics/copy/'.$data['Rubric']['id']));
 } ?>
 
 <?php echo $this->Form->create('Rubric',

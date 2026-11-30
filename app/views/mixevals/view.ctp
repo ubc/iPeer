@@ -1,4 +1,4 @@
-<?php echo $this->element('framework/back_button', array('copyUrl' => '/mixevals/copy/'.$mixeval['id'])); ?>
+<?php echo $this->element('framework/template_preview_buttons', array('copyUrl' => '/mixevals/copy/'.$mixeval['id'])); ?>
 <div class='MixevalView'>
 <dl>
     <dt><?php __('Name'); ?></dt>
