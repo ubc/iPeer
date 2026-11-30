@@ -1,4 +1,4 @@
-<?php echo $this->element('framework/back_button'); ?>
+<?php echo $this->element('framework/template_preview_buttons'); ?>
 <h2>Survey Info</h2>
 <table class="standardtable">
     <tr>

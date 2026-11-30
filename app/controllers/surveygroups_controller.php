@@ -164,7 +164,7 @@ class SurveyGroupsController extends AppController
 
         $this->set('breadcrumb', $this->breadcrumb->push(array('course' => $course['Course']))
             ->push(__('Create Group Set', true)));
-        $this->set('events', $this->Event->find('list', array('conditions' => array('course_id' => $course_id, 'event_template_type_id' => 3))));
+        $this->set('events', $this->Event->find('list', array('conditions' => array('course_id' => $course_id, 'event_template_type_id' => EventTemplateType::SURVEY))));
         $this->set('has_sufficient_students_for_grouping', !empty($this->__makeGroupList($course['Course']['student_count'])));
     }
 
@@ -532,7 +532,7 @@ class SurveyGroupsController extends AppController
             return;
         }
         $surveys = $this->Event->find('all', array(
-            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => 3)
+            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => EventTemplateType::SURVEY)
         ));
         $surveyGrp = $this->SurveyGroupSet->find('list', array(
             'conditions' => array('survey_id' => Set::extract('/Event/id', $surveys)),

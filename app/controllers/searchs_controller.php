@@ -170,9 +170,9 @@ class SearchsController extends AppController
 
         $eventList = (User::hasRole('superadmin') || User::hasRole('admin')) ?
             $this->Event->find('all', array(
-                'conditions' => array('event_template_type_id !=' => '3'))) :
+                'conditions' => array('event_template_type_id !=' => EventTemplateType::SURVEY))) :
                 $this->Event->find('all', array(
-                    'conditions' => array('Event.creator_id' => $this->Auth->user('id') , 'event_template_type_id !=' => '3')));
+                    'conditions' => array('Event.creator_id' => $this->Auth->user('id') , 'event_template_type_id !=' => EventTemplateType::SURVEY)));
         $this->set('sticky', $sticky);
         $this->set('eventList', $eventList);
         $this->set('data', $searchMatrix['data']);
@@ -212,7 +212,7 @@ class SearchsController extends AppController
         if ($courseId == 'A') {
             $condition = array();
         }
-        $condition['event_template_type_id !='] = '3';
+        $condition['event_template_type_id !='] = EventTemplateType::SURVEY;
         $this->set('eventList', $this->Event->find('all', array ('conditions' => $condition)));
     }
 
@@ -300,7 +300,7 @@ class SearchsController extends AppController
             array('Event.id' => $eventId)) :
             ($eventId == "A"? array('Event.course_id' => $course_id): array('Event.id' => $eventId));
 
-        $conditions['event_template_type_id !='] = '3';
+        $conditions['event_template_type_id !='] = EventTemplateType::SURVEY;
 
         $this->Event->recursive = -1;
         $events = $this->Event->find('all', array(

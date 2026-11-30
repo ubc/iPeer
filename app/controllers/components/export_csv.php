@@ -91,7 +91,7 @@ Class ExportCsvComponent extends ExportBaseNewComponent
             unset($evaluation['MixevalQuestion']);
         }
         // if it is a mixed evaluation
-        if ($event['Event']['event_template_type_id'] == 4) {
+        if ($event['Event']['event_template_type_id'] == EventTemplateType::MIXEVAL) {
             $this->Mixeval = ClassRegistry::init('Mixeval');
             $mixeval = $this->Mixeval->findById($event['Event']['template_id']);
         }
@@ -171,7 +171,7 @@ Class ExportCsvComponent extends ExportBaseNewComponent
         }
 
         // comment header
-        if ($event['Event']['event_template_type_id'] != 4 && $params['include']['comments']) {
+        if ($event['Event']['event_template_type_id'] != EventTemplateType::MIXEVAL && $params['include']['comments']) {
             $header[] = 'Comment';
         }
 
@@ -231,24 +231,21 @@ Class ExportCsvComponent extends ExportBaseNewComponent
         $eventType = $event['Event']['event_template_type_id'];
 
         switch($eventType) {
-            // Simple Evaluation
-        case 1:
+        case EventTemplateType::SIMPLE:
             if (!$this->checkSimpleEvaluationParams($params)) {
                 return false;
             } else {
                 return true;
             }
             break;
-            //Rubrics Evaluation
-        case 2:
+        case EventTemplateType::RUBRIC:
             if (!$this->checkRubricsEvaluationParams($params)) {
                 return false;
             } else {
                 return true;
             }
             break;
-            // Mixed Evaluation
-        case 4:
+        case EventTemplateType::MIXEVAL:
             if (!$this->checkMixedEvaluationParams($params)) {
                 return false;
             } else {

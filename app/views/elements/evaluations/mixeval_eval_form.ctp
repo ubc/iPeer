@@ -10,7 +10,7 @@
     <li><?php printf(__('The evaluation is due on %s.', true), $due) ?></li>
     <li><?php __('To resubmit an evaluation, all required questions must be answered.') ?></li>
     <?php $releaseEnd = Toolkit::formatDate($event['Event']['release_date_end']); ?>
-    <li><?php __('The evaluation can be repeatedly submitted until ').$releaseEnd.'.'?></li>
+    <li><?php echo __('The evaluation can be repeatedly submitted until ', true).$releaseEnd.'.' ?></li>
     <li><?php echo $html->tag('span', '*', array('class' => 'required orangered')).__(' marks required questions.', true)?></li>
     <li><a href="#" onClick="javascript:$('penalty').toggle(); return false;">
         <?php __('Show/Hide Late Penalty Policy') ?></a>

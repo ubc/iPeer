@@ -8,10 +8,14 @@
  * @copyright 2012 All rights reserved.
  * @license   MIT {@link http://www.opensource.org/licenses/MIT}
  */
+// $eventType uses the template type constants, so the class must be loaded
+// before this component is created, also where no model is loaded (tests).
+App::import('Model', 'EventTemplateType');
+
 class ExportBaseNewComponent extends CakeObject
 {
-    public $eventType = array('1' => 'Simple Evaluation', '2' => 'Rubrics Evaluation', '4' => 'Mixed Evaluation');
-    public $detailModel = array(1 => false, 2 => 'EvaluationRubricDetail', 4 => 'EvaluationMixevalDetail');
+    public $eventType = array(EventTemplateType::SIMPLE => 'Simple Evaluation', EventTemplateType::RUBRIC => 'Rubrics Evaluation', EventTemplateType::MIXEVAL => 'Mixed Evaluation');
+    public $detailModel = array(EventTemplateType::SIMPLE => false, EventTemplateType::RUBRIC => 'EvaluationRubricDetail', EventTemplateType::MIXEVAL => 'EvaluationMixevalDetail');
     public $components = array('ExportHelper2', 'Penalty');
     public $responseModelName = null;
     public $responseModel = null;
@@ -24,7 +28,7 @@ class ExportBaseNewComponent extends CakeObject
      * Spaces become "_", and characters other than [a-zA-Z0-9_.-] are
      * removed. These are the rules that TCPDF 6.5 Output() used; TCPDF
      * 6.6 and later do not clean the name. If nothing is left, or no
-     * name was given, the name is the date (m.d.y).
+     * name was given, the name is defaultFileName() ("ipeer-" and the date).
      *
      * @param mixed  $params    export form params
      * @param string $extension file extension without the dot
@@ -37,10 +41,31 @@ class ExportBaseNewComponent extends CakeObject
         $name = isset($params['file_name']) ? (string) $params['file_name'] : '';
         $name = preg_replace('/[^a-zA-Z0-9_\.-]/', '', preg_replace('/[\s]+/', '_', $name));
         if ($name === '') {
-            $name = date('m.d.y');
+            $name = $this->defaultFileName();
         }
 
         return $name.'.'.$extension;
+    }
+
+    /**
+     * The file name the export form suggests: "ipeer-", the event title or
+     * course name as a slug (if given), and the date as YYYY-MM-DD. For
+     * example "ipeer-term-1-evaluation-2026-11-30".
+     *
+     * @param string|null $title the event title or course name
+     *
+     * @return string the name, without an extension
+     */
+    function defaultFileName(?string $title = null): string
+    {
+        // slug() transliterates what it can, such as accents, but keeps other
+        // letters (CJK, for example). Keep only the characters fileName()
+        // keeps, so the suggestion is the name of the download; the slug is
+        // then ASCII, so the cut cannot split a character.
+        $slug = strtolower(Inflector::slug((string) $title, '-'));
+        $slug = trim(preg_replace('/[^a-z0-9]+/', '-', $slug), '-');
+        $slug = trim(substr($slug, 0, 60), '-');
+        return 'ipeer-'.($slug === '' ? '' : $slug.'-').date('Y-m-d');
     }
 
     /**
@@ -173,7 +198,7 @@ class ExportBaseNewComponent extends CakeObject
      */
     public function isRubric(array $event): bool
     {
-        return $event['Event']['event_template_type_id'] == 2;
+        return $event['Event']['event_template_type_id'] == EventTemplateType::RUBRIC;
     }
 
     /**
@@ -275,7 +300,7 @@ class ExportBaseNewComponent extends CakeObject
             // for a criterion without an answer.
             $isRubric = $this->isRubric($event);
             $criteriaDetails = $isRubric ?
-                Set::combine($response[$this->detailModel[2]] ?? [], '{n}.criteria_number', '{n}') : [];
+                Set::combine($response[$this->detailModel[EventTemplateType::RUBRIC]] ?? [], '{n}.criteria_number', '{n}') : [];
             if ($isRubric && $params['include']['comments']) {
                 foreach ($event['Question'] as $criterion) {
                     $row[] = $criteriaDetails[$criterion['criteria_num']]['criteria_comment'] ?? '';
@@ -283,7 +308,7 @@ class ExportBaseNewComponent extends CakeObject
             }
 
             // comments for Rubric and Simple Evaluation
-            if ($event['Event']['event_template_type_id'] != 4 && $params['include']['comments']) {
+            if ($event['Event']['event_template_type_id'] != EventTemplateType::MIXEVAL && $params['include']['comments']) {
                 array_push($row, $response[$this->responseModelName]['comment']);
             }
 

@@ -1,4 +1,4 @@
-<?php echo $this->element('framework/back_button'); ?>
+<?php echo $this->element('framework/template_preview_buttons', array('copyUrl' => '/simpleevaluations/copy/'.$data['SimpleEvaluation']['id'])); ?>
 <form name="frm" id="frm" method="POST" action="<?php echo $html->url(empty($data['SimpleEvaluation']['id'])?'add':'edit') ?>" onSubmit="return validate()">
 <?php echo empty($data['SimpleEvaluation']['id']) ? null : $this->Form->hidden('id'); ?>
 <input type="hidden" name="required" id="required" value="point_per_member" />

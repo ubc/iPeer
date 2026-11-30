@@ -1178,7 +1178,7 @@ i {
 }
 
 /* the Back button at the top of a template preview page
-   (elements/framework/back_button.ctp) */
+   (elements/framework/template_preview_buttons.ctp) */
 .back-button {
     margin-bottom: 1em;
 }

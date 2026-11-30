@@ -168,7 +168,7 @@ class SendEmailsShell extends Shell
                 $submissions = $this->EvaluationSubmission->getEvalSubmissionsByEventId($event_id);
                 $submitter_list = Set::extract('/EvaluationSubmission/submitter_id', $submissions);
 
-                if ($event['Event']['event_template_type_id'] == 3) {
+                if ($event['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
                     $members = $this->User->getEnrolledStudents($event['Event']['course_id']);
                     $members = Set::extract('/User/id', $members);
                 } else {

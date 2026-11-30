@@ -706,3 +706,25 @@ test("an instructor can neither list, view nor copy an admin's private mixed eva
   await page.goto(`/mixevals/copy/${id}`);
   await expect(flashMessage(page)).toHaveText(noTemplatePermission('copy', 'evaluation'));
 });
+
+// The view page has a Copy button, so an instructor can make their own
+// version of a public template of another user.
+test("an instructor copies another user's public mixed evaluation from its view page", async ({
+  page,
+  testDatabase,
+}) => {
+  const id = await insertMixeval(testDatabase, FINAL);
+
+  await login(page, USERS.instructor1);
+  await page.goto(`/mixevals/view/${id}`);
+  await page.getByRole('link', { name: 'Copy', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/mixevals/copy/${id}$`));
+  await expectForm(page, FINAL_COPY);
+  await page.getByRole('button', SAVE).click();
+  await expect(goodMessage(page)).toHaveText(MIXEVAL.saved);
+
+  const copyId = await idFromAjaxList(page, FINAL_COPY.name, 'mixevals');
+  expect(copyId, 'the copy is a new template').not.toBe(id);
+  await page.goto(`/mixevals/edit/${copyId}`);
+  await expectForm(page, FINAL_COPY);
+});

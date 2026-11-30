@@ -280,7 +280,7 @@ class Event extends AppModel
      */
     function beforeValidate($options = array())
     {
-        if ($this->data['Event']['event_template_type_id'] == 3) {
+        if ($this->data['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
             // remove the result release validation
             $this->_backupValidate = $this->validate;
             unset($this->validate['result_release_date_begin']);
@@ -393,7 +393,7 @@ class Event extends AppModel
     function getCourseEvalEvent($courseId=null)
     {
         return $this->find('all', array(
-            'conditions' => array('course_id' => $courseId, 'event_template_type_id !=' => '3')
+            'conditions' => array('course_id' => $courseId, 'event_template_type_id !=' => EventTemplateType::SURVEY)
         ));
     }
 
@@ -465,7 +465,7 @@ class Event extends AppModel
     function getActiveSurveyEvents($courseId = null, $type='all')
     {
         return $this->find($type, array(
-            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => '3', 'Event.record_status !='=>'I')
+            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => EventTemplateType::SURVEY, 'Event.record_status !='=>'I')
         ));
     }
 
@@ -483,7 +483,7 @@ class Event extends AppModel
     {
         return $this->find($type, array(
             'conditions' => array(
-                'Event.event_template_type_id' => 3,
+                'Event.event_template_type_id' => EventTemplateType::SURVEY,
                 'Event.template_id' => $templateId,
                 'Event.course_id' => $courseIds
             )
@@ -564,7 +564,7 @@ class Event extends AppModel
     function removeEventsBySurveyId($survey_id)
     {
         $events = $this->find('all', array(
-            'conditions' => array($this->name.'.event_template_type_id' => '3' , $this->name.'.template_id' => $survey_id)
+            'conditions' => array($this->name.'.event_template_type_id' => EventTemplateType::SURVEY, $this->name.'.template_id' => $survey_id)
         ));
         if (empty($events)) {
             return true;
@@ -865,7 +865,7 @@ class Event extends AppModel
         // find survey events based on the groups this user is in
         $surveyEvents = $this->find('all', array(
             'fields' => $surveyFields,
-            'conditions' => array('event_template_type_id' => '3', 'course_id' => $courseIds),
+            'conditions' => array('event_template_type_id' => EventTemplateType::SURVEY, 'course_id' => $courseIds),
             'order' => array('due_date ASC'),
             'contain' => array(
                 'Course',

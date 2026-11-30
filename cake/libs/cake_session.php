@@ -651,7 +651,7 @@ class CakeSession extends CakeObject {
 		} elseif (!isset($_SESSION)) {
 			session_cache_limiter ("must-revalidate");
 			@session_start();
-			header ('P3P: CP="NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM"');
+			// iPeer: the P3P header (for old Internet Explorer) is no longer sent.
 			return true;
 		} else {
 			@session_start();
