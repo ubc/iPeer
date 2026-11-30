@@ -558,7 +558,7 @@ class SurveysController extends AppController
             $this->redirect('questionsSummary/'.$survey_id);
             return;
           } else {
-              $this->Session->setFlash(__('Failed to save question.'));
+              $this->Session->setFlash(__('Failed to save question.', true));
           }
       }
       $this->set('templates', $this->Question->find('list', array('conditions' => array('master' => 'yes'))));

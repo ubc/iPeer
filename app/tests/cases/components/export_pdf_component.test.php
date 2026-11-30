@@ -280,11 +280,22 @@ class ExportPdfComponentTestCase extends CakeTestCase
 
     function testFileNameFallsBackToDate()
     {
-        $date = date('m.d.y');
-        $this->assertIdentical($this->Pdf->fileName(array('file_name' => ''), 'pdf'), $date.'.pdf');
-        $this->assertIdentical($this->Pdf->fileName(array(), 'csv'), $date.'.csv');
+        $name = 'ipeer-'.date('Y-m-d');
+        $this->assertIdentical($this->Pdf->fileName(array('file_name' => ''), 'pdf'), $name.'.pdf');
+        $this->assertIdentical($this->Pdf->fileName(array(), 'csv'), $name.'.csv');
         // nothing left after cleaning
-        $this->assertIdentical($this->Pdf->fileName(array('file_name' => '中文'), 'csv'), $date.'.csv');
+        $this->assertIdentical($this->Pdf->fileName(array('file_name' => '中文'), 'csv'), $name.'.csv');
+    }
+
+    function testDefaultFileNameHasTheTitleAndAnIsoDate()
+    {
+        $date = date('Y-m-d');
+        $this->assertIdentical($this->Pdf->defaultFileName('Term 1 Evaluation'), "ipeer-term-1-evaluation-$date");
+        $this->assertIdentical($this->Pdf->defaultFileName('APSC 201 (2025 W2): Peer Évaluation!'), "ipeer-apsc-201-2025-w2-peer-evaluation-$date");
+        $this->assertIdentical($this->Pdf->defaultFileName(''), "ipeer-$date");
+        $this->assertIdentical($this->Pdf->defaultFileName(null), "ipeer-$date");
+        // long titles are cut, without a dash at the end
+        $this->assertTrue(strlen($this->Pdf->defaultFileName(str_repeat('word ', 30))) <= strlen("ipeer--$date") + 60);
     }
 
     function testHShowsTypedEntitiesLiterally()

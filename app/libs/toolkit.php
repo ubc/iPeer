@@ -423,7 +423,7 @@ class Toolkit
                     $event['Event']['id'] . '/' . $event['Group']['id']);
                 $tmp[] = $event['Event']['result_release_date_end'];
             }
-            else if ($event['Event']['event_template_type_id'] == 3) {
+            else if ($event['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
                 // this is a survey, no release period, so link to the results
                 $tmp[] = $html->link($event['Event']['title'],
                     '/evaluations/studentViewEvaluationResult/' .

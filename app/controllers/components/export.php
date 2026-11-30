@@ -196,7 +196,7 @@ class ExportComponent extends CakeObject
                 $data[$i]['students'][$j]['email'] = $student['User']['email'];
 
                 switch ($eventTypeId) {
-                case 1://simple
+                case EventTemplateType::SIMPLE:
                     $comments = $this->EvaluationSimple->getAllComments($groupEventId, $userId);
                     $data[$i]['students'][$j]['comments'] = '';
                     foreach ($comments as $comment) {
@@ -210,7 +210,7 @@ class ExportComponent extends CakeObject
                         $data[$i]['students'][$j]['score'] = !isset($score_tmp[0]['received_total_score']) ? '':($score_tmp[0]['received_total_score']/((count($groupMembers)-1)-$count));
                     }
                     break;
-                case 2://rubric
+                case EventTemplateType::RUBRIC:
                     //get the legend
                     if (empty($legend)) {
                         $legend_tmp = $this->RubricsCriteria->find('all', 'rubric_id='.$eventTemplateId, 'criteria');
@@ -233,7 +233,7 @@ class ExportComponent extends CakeObject
                         $data[$i]['students'][$j]['comments'] .= $comment['EvaluationRubric']['comment'].'; ';
                     }
                     break;
-                case 4://mixeval
+                case EventTemplateType::MIXEVAL:
 
                     $score_tmp = $this->EvaluationMixeval->getReceivedTotalScore($groupEventId, $userId);
                     //Text data for specific questions is inside the userResults variable

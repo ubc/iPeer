@@ -6,7 +6,7 @@ $url = $this->action == 'copy' ? 'add' : $this->action;
 
 <?php if ($readonly) {
     // the view page: Back at the top, as on the other template previews
-    echo $this->element('framework/back_button');
+    echo $this->element('framework/back_button', array('copyUrl' => '/rubrics/copy/'.$data['Rubric']['id']));
 } ?>
 
 <?php echo $this->Form->create('Rubric',
@@ -100,7 +100,7 @@ $url = $this->action == 'copy' ? 'add' : $this->action;
 
 <?php if(!empty($data)):?>
 <h1 onclick="$('rpreview').toggle();" class="title" id="rubricPreview">
-  <span class="ipeer-icon"><?php $readonly ? __('Rubric Preview') : __('Rubric Edit')?></span>
+  <span class="ipeer-icon"><?php echo $readonly ? __('Rubric Preview', true) : __('Rubric Edit', true) ?></span>
 </h1>
 
 <div id="rpreview" style="display: <?php echo empty($data) ? 'none' : 'block' ?>; background: #FFF;">

@@ -788,7 +788,7 @@ class User extends AppModel
         $surveys = $this->Event->find('list', array(
             'conditions' => array(
                 'course_id' => $course_id,
-                'event_template_type_id' => 3),
+                'event_template_type_id' => EventTemplateType::SURVEY),
             'fields' => array('Event.id')));
         /* query any surveyGroupMember records created based on the above
         survey events for the user */

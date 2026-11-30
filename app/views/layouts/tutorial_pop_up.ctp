@@ -10,6 +10,7 @@
 <meta name="MSSmartTagsPreventParsing" content="true" />
 
 <link rel="shortcut icon" href="/img/favicon.png" type="image/png" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 <style type="text/css">
 html,body {
   padding: 0px;

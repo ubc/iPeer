@@ -27,7 +27,7 @@ $maillToAll = join(';', Set::extract($data['Instructor'], '/email'));
     </tr>
     <tr>
         <th><?php __('Status')?></th>
-        <td><?php $data['Course']['record_status'] == "A" ? __("Active") : __("Inactive");?></td>
+        <td><?php echo $data['Course']['record_status'] == "A" ? __("Active", true) : __("Inactive", true) ?></td>
         <th><?php __('Homepage')?></th>
         <td>
             <a href="<?php echo !empty($data['Course']['homepage'])? $data['Course']['homepage']:'#'; ?>" target="_blank"><?php echo $data['Course']['homepage']; ?></a>

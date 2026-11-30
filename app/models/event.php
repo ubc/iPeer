@@ -280,7 +280,7 @@ class Event extends AppModel
      */
     function beforeValidate($options = array())
     {
-        if ($this->data['Event']['event_template_type_id'] == 3) {
+        if ($this->data['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
             // remove the result release validation
             $this->_backupValidate = $this->validate;
             unset($this->validate['result_release_date_begin']);
@@ -465,7 +465,7 @@ class Event extends AppModel
     function getActiveSurveyEvents($courseId = null, $type='all')
     {
         return $this->find($type, array(
-            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => '3', 'Event.record_status !='=>'I')
+            'conditions' => array('course_id' => $courseId, 'event_template_type_id' => EventTemplateType::SURVEY, 'Event.record_status !='=>'I')
         ));
     }
 
@@ -865,7 +865,7 @@ class Event extends AppModel
         // find survey events based on the groups this user is in
         $surveyEvents = $this->find('all', array(
             'fields' => $surveyFields,
-            'conditions' => array('event_template_type_id' => '3', 'course_id' => $courseIds),
+            'conditions' => array('event_template_type_id' => EventTemplateType::SURVEY, 'course_id' => $courseIds),
             'order' => array('due_date ASC'),
             'contain' => array(
                 'Course',

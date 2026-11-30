@@ -10,6 +10,12 @@
  */
 class EventTemplateType extends AppModel
 {
+    // The ids of the event_template_types rows.
+    const SIMPLE = 1;
+    const RUBRIC = 2;
+    const SURVEY = 3;
+    const MIXEVAL = 4;
+
     public $name = 'EventTemplateType';
     public $displayField = 'type_name';
     public $actsAs = array('Traceable');

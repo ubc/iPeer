@@ -226,7 +226,7 @@ class EvaluationsController extends AppController
         $this->Session->write("evaluationsControllerEventIdSession", $eventId);
 
         // Survey Results are on a different page for now
-        if ($event['Event']['event_template_type_id'] == 3) {
+        if ($event['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
             $this->redirect("viewSurveySummary/$eventId");
             return;
         }
@@ -290,6 +290,8 @@ class EvaluationsController extends AppController
         $fileTypes = array('csv' => 'csv', 'pdf' => 'pdf');
         //$fileTypes = array('csv' => 'csv');
         $this->set('fileTypes', $fileTypes);
+        // The name in the suggested file name: the course or the event.
+        $exportTitle = null;
 
         if ('course' == $type) {
             $courseId = $id;
@@ -305,6 +307,7 @@ class EvaluationsController extends AppController
 
             $this->set('events', $events);
             $this->set('fromEvent', false);
+            $exportTitle = $course['Course']['course'];
             $this->breadcrumb->push(array('course' => $course['Course']));
 
         } else if ('event' == $type) {
@@ -319,7 +322,7 @@ class EvaluationsController extends AppController
 
             $selectedEvent = $this->Event->getEventById($id);
 
-            if ($selectedEvent['Event']['event_template_type_id'] == '3') {
+            if ($selectedEvent['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
                 $this->Session->setFlash(__('Error: Invalid Id', true));
                 $this->redirect('/courses');
                 return;
@@ -327,6 +330,7 @@ class EvaluationsController extends AppController
 
             $this->set('selectedEvent', $selectedEvent);
             $this->set('fromEvent', true);
+            $exportTitle = $selectedEvent['Event']['title'];
         }
 
         $this->set('id', $id);
@@ -338,7 +342,7 @@ class EvaluationsController extends AppController
 
             $event = $this->Event->getAccessibleEventById($this->params['form']['event_id'], User::get('id'), User::getCourseFilterPermission(), array('Course' => array('Instructor'), 'GroupEvent', 'EventTemplateType', 'Penalty' => array('order' => array('days_late ASC'))));
             // Surveys have no evaluation results to export.
-            if (!$event || $event['Event']['event_template_type_id'] == '3') {
+            if (!$event || $event['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
                 $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
                 // Go back to the export page. The index action replaces the message.
                 $this->redirect(['action' => 'export', $type, $id]);
@@ -362,7 +366,7 @@ class EvaluationsController extends AppController
             $this->log('Memory Usage for exporting event '.$event['Event']['title'].': '.memory_get_peak_usage(), 'debug');
         } else {
             // Set up data
-            $this->set('file_name', date('m.d.y'));
+            $this->set('file_name', $this->ExportBaseNew->defaultFileName($exportTitle));
         }
     }
 
@@ -608,16 +612,16 @@ class EvaluationsController extends AppController
         $this->Event->id = $eventId;
         $templateTypeId = $this->Event->field('event_template_type_id');
         switch($templateTypeId) {
-        case 1:
+        case EventTemplateType::SIMPLE:
             $this->_makeSimpleEvaluation($event, $objectId);
             break;
-        case 2:
+        case EventTemplateType::RUBRIC:
             $this->_makeRubricEvaluation($event, $objectId);
             break;
-        case 3:
+        case EventTemplateType::SURVEY:
             $this->_makeSurveyEvaluation($event);
             break;
-        case 4:
+        case EventTemplateType::MIXEVAL:
             $this->_makeMixevalEvaluation($event, $objectId);
             break;
         }
@@ -1359,7 +1363,7 @@ class EvaluationsController extends AppController
         $form = $this->params['form'];
         $eventId = $form['event_id'] ?? null;
         $event = is_numeric($eventId) ? $this->Event->getEventById($eventId) : null;
-        if (empty($event) || $event['Event']['event_template_type_id'] != 2) {
+        if (empty($event) || $event['Event']['event_template_type_id'] != EventTemplateType::RUBRIC) {
             $this->Session->setFlash(__('Error: Invalid Id', true));
             $this->redirect('/home/index');
             return;
@@ -1721,14 +1725,14 @@ class EvaluationsController extends AppController
 
         switch ($event['Event']['event_template_type_id'])
         {
-        case 1:  //View Simple Evaluation Result
+        case EventTemplateType::SIMPLE:
             $formattedResult = $this->Evaluation->formatSimpleEvaluationResult($event);
             $this->set('event', $event);
             $this->set('results', $formattedResult);
             $this->render('view_simple_evaluation_results');
             break;
 
-        case 2: //View Rubric Evaluation
+        case EventTemplateType::RUBRIC:
             $sub = $this->EvaluationSubmission->findAllByGrpEventId($groupEventId);
             $groupMembers = $this->GroupEvent->getGroupMembers($groupEventId);
             $inCompleteMembers = array_diff(Set::extract($groupMembers, '/GroupsMembers/user_id'), Set::extract($sub, '/EvaluationSubmission/submitter_id'));
@@ -1762,7 +1766,7 @@ class EvaluationsController extends AppController
                 $this->render('view_rubric_evaluation_results');
             }
             break;
-        case 3: // View Survey
+        case EventTemplateType::SURVEY:
             $studentId = $groupId;
             $formattedResult = $this->Evaluation->formatSurveyEvaluationResult($event, $studentId);
             $user = $this->User->find(
@@ -1785,7 +1789,7 @@ class EvaluationsController extends AppController
 
             $this->render('view_survey_results');
             break;
-        case 4:  //View Mix Evaluation
+        case EventTemplateType::MIXEVAL:
             $sub = $this->EvaluationSubmission->findAllByGrpEventId($groupEventId);
             $groupMembers = $this->GroupEvent->getGroupMembers($groupEventId);
             $inCompleteMembers = array_diff(Set::extract($groupMembers, '/GroupsMembers/user_id'), Set::extract($sub, '/EvaluationSubmission/submitter_id'));
@@ -1916,7 +1920,7 @@ class EvaluationsController extends AppController
 
         switch ($event['Event']['event_template_type_id'])
         {
-        case 1: //View Simple Evaluation Result
+        case EventTemplateType::SIMPLE:
             $studentResult = $this->EvaluationSimple->formatStudentViewOfSimpleEvaluationResult($event, $userId);
             $this->set('studentResult', $studentResult);
             $this->set('gradeReleased', $studentResult['gradeReleased']);
@@ -1924,7 +1928,7 @@ class EvaluationsController extends AppController
             $this->render('student_view_simple_evaluation_results');
             break;
 
-        case 2: //View Rubric Evaluation Result
+        case EventTemplateType::RUBRIC:
             $rubric = $this->Rubric->findById($event['Event']['template_id']);
             $submitted = $this->EvaluationSubmission->findAllByGrpEventId($groupEventId);
             $submitted = Set::extract('/EvaluationSubmission/submitter_id', $submitted);
@@ -1957,7 +1961,7 @@ class EvaluationsController extends AppController
 
             $this->render('student_view_rubric_evaluation_results');
             break;
-        case 3: //View Survey Result
+        case EventTemplateType::SURVEY:
             $answers = array();
             $formattedResult = $this->Evaluation->formatSurveyEvaluationResult($event, empty($studentId) ? User::get('id') : $studentId);
 
@@ -1972,7 +1976,7 @@ class EvaluationsController extends AppController
             $this->render('view_survey_results');
             break;
 
-        case 4: //View Mix Evaluation Result
+        case EventTemplateType::MIXEVAL:
             $mixeval = $this->Mixeval->find('first', array(
                 'conditions' => array('Mixeval.id' => $event['Event']['template_id']),
                 'contain' => array('MixevalQuestion' => array('MixevalQuestionType', 'MixevalQuestionDesc')),
@@ -2331,20 +2335,20 @@ class EvaluationsController extends AppController
         $groupEventList = $this->GroupEvent->getGroupListByEventId($eventId, true);
         $groupEvents = Set::extract('/GroupEvent/id', $groupEventList);
         switch ($event['Event']['event_template_type_id']) {
-        case 1://simple
+        case EventTemplateType::SIMPLE:
             $this->EvaluationSimple->setAllEventCommentRelease($eventId, $this->Auth->user('id'), $releaseStatus);
             foreach ($groupEvents as $groupEventId) {
                 $this->Evaluation->markSimpleEvalReviewed($eventId, $groupEventId);
             }
             break;
-        case 2://rubric
+        case EventTemplateType::RUBRIC:
             $this->Evaluation->changeRubricEvalCommentRelease($releaseStatus, $groupEvents);
             //Update all groupEvent's comment release status
             foreach ($groupEvents as $groupEventId) {
                 $this->Evaluation->markRubricEvalReviewed($eventId, $groupEventId);
             }
             break;
-        case 4://mixed
+        case EventTemplateType::MIXEVAL:
             $this->Evaluation->changeMixedEvalCommentRelease($releaseStatus, $groupEvents);
             foreach ($groupEvents as $groupEventId) {
                 $this->Evaluation->markMixedEvalReviewed($eventId, $groupEventId);
@@ -2387,15 +2391,15 @@ class EvaluationsController extends AppController
         }
 
         switch ($event['Event']['event_template_type_id']) {
-        case 1://simple
+        case EventTemplateType::SIMPLE:
             $this->EvaluationSimple->setAllEventGradeRelease($eventId, $releaseStatus);
             $model = 'EvaluationSimple';
             break;
-        case 2://rubric
+        case EventTemplateType::RUBRIC:
             $this->EvaluationRubric->setAllEventGradeRelease($eventId, $releaseStatus);
             $model = 'EvaluationRubric';
             break;
-        case 4://mix
+        case EventTemplateType::MIXEVAL:
             $this->EvaluationMixeval->setAllEventGradeRelease($eventId, $releaseStatus);
             $model = 'EvaluationMixeval';
             break;

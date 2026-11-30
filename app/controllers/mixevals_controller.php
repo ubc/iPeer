@@ -61,7 +61,7 @@ class MixevalsController extends AppController
             foreach ($data as $key => $entry) {
                 $entry['Mixeval']['event_count'] = $this->Event->find('count',
                     array('conditions' => array(
-                        'event_template_type_id' => 4,
+                        'event_template_type_id' => EventTemplateType::MIXEVAL,
                         'template_id' => $entry['Mixeval']['id'])
                     )
                 );
@@ -587,7 +587,7 @@ class MixevalsController extends AppController
             'list',
             array(
                 'conditions' => array(
-                    'event_template_type_id' => 4,
+                    'event_template_type_id' => EventTemplateType::MIXEVAL,
                     'template_id' => $id
                 ),
                 'fields' => array('id'),

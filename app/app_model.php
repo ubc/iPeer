@@ -71,3 +71,6 @@ class AppModel extends Model
     }
 }
 
+// EventTemplateType has the template type constants, used across the app.
+// It extends AppModel, so it is loaded after the class above.
+App::import('Model', 'EventTemplateType');

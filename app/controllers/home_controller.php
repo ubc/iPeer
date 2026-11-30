@@ -237,7 +237,7 @@ class HomeController extends AppController
 
         foreach ($course_list as $row) {
             for ($i = 0; $i < count($row['Event']); $i++) {
-                if ($row['Event'][$i]['event_template_type_id'] == 3) {
+                if ($row['Event'][$i]['event_template_type_id'] == EventTemplateType::SURVEY) {
                     $row['Event'][$i]['student_count'] = $row['Course']['student_count'];
                 }
             }

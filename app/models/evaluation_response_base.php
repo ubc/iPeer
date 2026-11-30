@@ -10,7 +10,7 @@
  */
 class EvaluationResponseBase extends AppModel
 {
-    public static $types = array(1 => 'EvaluationSimple', 2 => 'EvaluationRubric', 4 => 'EvaluationMixeval');
+    public static $types = array(EventTemplateType::SIMPLE => 'EvaluationSimple', EventTemplateType::RUBRIC => 'EvaluationRubric', EventTemplateType::MIXEVAL => 'EvaluationMixeval');
     public $name = 'EvaluationResponseBase';
     public $useTable = false;
     public $actsAs = array('Containable', 'Traceable');

@@ -567,7 +567,7 @@ class CoursesController extends AppController
             return false;
         }
         $event = $this->Event->getAccessibleEventById($eventId, User::get('id'), User::getCourseFilterPermission(), []);
-        if (!$event || $event['Event']['event_template_type_id'] != 3 ||
+        if (!$event || $event['Event']['event_template_type_id'] != EventTemplateType::SURVEY ||
             ($courseId !== null && $event['Event']['course_id'] != $courseId)) {
             return false;
         }

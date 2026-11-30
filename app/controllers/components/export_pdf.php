@@ -82,7 +82,7 @@ Class ExportPdfComponent extends ExportBaseNewComponent
         $this->responseModel = ClassRegistry::init($this->responseModelName);
         
         // Rubric PDFs should be landscape in order to reduce PDF generation time and improve readability
-        $pdf_orientation = $event['Event']['event_template_type_id'] == 2 ? 'L' : 'P';
+        $pdf_orientation = $event['Event']['event_template_type_id'] == EventTemplateType::RUBRIC ? 'L' : 'P';
         $epdf = new XTCPDF($pdf_orientation);
         $epdf->setFontSubsetting(false);
         $epdf->SetFont('helvetica', '', 10);
@@ -97,14 +97,14 @@ Class ExportPdfComponent extends ExportBaseNewComponent
         $mixevalQuestionsForTable = [];
         $mixevalQuestionsForResults = [];
         switch ($event['Event']['event_template_type_id']) {
-            case 1:
+            case EventTemplateType::SIMPLE:
                 break;
-            case 2:
+            case EventTemplateType::RUBRIC:
                 $this->RubricsCriteria = ClassRegistry::init('RubricsCriteria');
                 $rubric_id = $event['Event']['template_id'];
                 $rubric_criteria = $this->RubricsCriteria->getCriteria($rubric_id);
                 break;
-            case 4:
+            case EventTemplateType::MIXEVAL:
                 $this->MixevalQuestion = ClassRegistry::init('MixevalQuestion');
                 
                 $mixevalQuestionsForTable = $this->MixevalQuestion->find('all', array(
@@ -171,13 +171,13 @@ Class ExportPdfComponent extends ExportBaseNewComponent
             if ($params['include']['grade_tables']) {
                 $table = '';
                 switch ($event['Event']['event_template_type_id']) {
-                    case 1:
+                    case EventTemplateType::SIMPLE:
                         $table = $this->_writeScoresTbl($event, $grpEventId, $grpId, $params, $evaluations, $unEnrolled, $names);
                         break;
-                    case 2:
+                    case EventTemplateType::RUBRIC:
                         $table = $this->_writeRubricResultsTbl($event, $grpEventId, $grpId, $params, $evaluations, $unEnrolled, $names, $rubric_criteria);
                         break;
-                    case 4:
+                    case EventTemplateType::MIXEVAL:
                         $table = $this->_writeMixResultsTbl($event, $grpEventId, $grpId, $params, $evaluations, $unEnrolled, $names, $mixevalQuestionsForTable);
                         break;
                 }
@@ -188,14 +188,14 @@ Class ExportPdfComponent extends ExportBaseNewComponent
             }
             $results = [];
             switch($event['Event']['event_template_type_id']) {
-                case 1:
+                case EventTemplateType::SIMPLE:
                     $results = $params['include']['comments'] ? $this->_writeComments($evaluations, $names) : array();
                     $header = $params['include']['comments'] ? '<h3>'.__('Comments', true).'</h3><br>' : '';
                     break;
-                case 2:
+                case EventTemplateType::RUBRIC:
                     $results = $this->_writeRubricEvalResults($event, $grpEventId, $grpId, $params, $evaluations, $unEnrolled, $names, $rubric_criteria);
                     break;
-                case 4:
+                case EventTemplateType::MIXEVAL:
                     $results = $this->_writeMixEvalResults($event, $grpEventId, $grpId, $params, $evaluations, $unEnrolled, $names, $mixevalQuestionsForResults);
                     break;
             }

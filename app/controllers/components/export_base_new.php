@@ -10,7 +10,7 @@
  */
 class ExportBaseNewComponent extends CakeObject
 {
-    public $eventType = array('1' => 'Simple Evaluation', '2' => 'Rubrics Evaluation', '4' => 'Mixed Evaluation');
+    public $eventType = array(EventTemplateType::SIMPLE => 'Simple Evaluation', EventTemplateType::RUBRIC => 'Rubrics Evaluation', EventTemplateType::MIXEVAL => 'Mixed Evaluation');
     public $detailModel = array(1 => false, 2 => 'EvaluationRubricDetail', 4 => 'EvaluationMixevalDetail');
     public $components = array('ExportHelper2', 'Penalty');
     public $responseModelName = null;
@@ -37,10 +37,26 @@ class ExportBaseNewComponent extends CakeObject
         $name = isset($params['file_name']) ? (string) $params['file_name'] : '';
         $name = preg_replace('/[^a-zA-Z0-9_\.-]/', '', preg_replace('/[\s]+/', '_', $name));
         if ($name === '') {
-            $name = date('m.d.y');
+            $name = $this->defaultFileName();
         }
 
         return $name.'.'.$extension;
+    }
+
+    /**
+     * The file name the export form suggests: "ipeer-", the event title or
+     * course name as a slug (if given), and the date as YYYY-MM-DD. For
+     * example "ipeer-term-1-evaluation-2026-11-30".
+     *
+     * @param string|null $title the event title or course name
+     *
+     * @return string the name, without an extension
+     */
+    function defaultFileName(?string $title = null): string
+    {
+        $slug = strtolower(trim(Inflector::slug((string) $title, '-'), '-'));
+        $slug = trim(substr($slug, 0, 60), '-');
+        return 'ipeer-'.($slug === '' ? '' : $slug.'-').date('Y-m-d');
     }
 
     /**
@@ -173,7 +189,7 @@ class ExportBaseNewComponent extends CakeObject
      */
     public function isRubric(array $event): bool
     {
-        return $event['Event']['event_template_type_id'] == 2;
+        return $event['Event']['event_template_type_id'] == EventTemplateType::RUBRIC;
     }
 
     /**
@@ -283,7 +299,7 @@ class ExportBaseNewComponent extends CakeObject
             }
 
             // comments for Rubric and Simple Evaluation
-            if ($event['Event']['event_template_type_id'] != 4 && $params['include']['comments']) {
+            if ($event['Event']['event_template_type_id'] != EventTemplateType::MIXEVAL && $params['include']['comments']) {
                 array_push($row, $response[$this->responseModelName]['comment']);
             }
 
