@@ -624,16 +624,21 @@ class EvaluationsController extends AppController
     }
 
     /**
-     * The URL of the evaluation form.
+     * Where to go after a save: the evaluation form. After the release
+     * window closes, the form does not open again, so a save in the grace
+     * time goes to the home page, which shows the message of the save.
      *
-     * @param mixed $eventId the event id
+     * @param array $event   the event (Event key)
      * @param mixed $groupId the group id (0 for a survey)
      *
      * @return string
      */
-    private function _formUrl($eventId, $groupId): string
+    private function _formUrl(array $event, $groupId): string
     {
-        $url = '/evaluations/makeEvaluation/'.$eventId;
+        if (time() > strtotime($event['Event']['release_date_end'])) {
+            return '/home/index';
+        }
+        $url = '/evaluations/makeEvaluation/'.$event['Event']['id'];
         return $groupId ? $url.'/'.$groupId : $url;
     }
 
@@ -872,7 +877,7 @@ class EvaluationsController extends AppController
             $minimum = min($points ?: [0]);
             if ($minimum < 0) {
                 $this->Session->setFlash(__('One or more of your group members have negative points. Please use positive numbers.', true));
-                $this->redirect($this->_formUrl($eventId, $groupId));
+                $this->redirect($this->_formUrl($event, $groupId));
                 return;
             }
 
@@ -894,7 +899,7 @@ class EvaluationsController extends AppController
             } else {
                 //Found error
                 $this->set('errmsg', __('Save Evaluation failure.', true));
-                $this->redirect($this->_formUrl($eventId, $groupId));
+                $this->redirect($this->_formUrl($event, $groupId));
             }//end if
         }
     }
@@ -978,7 +983,7 @@ class EvaluationsController extends AppController
             } else {
                 $this->Session->setFlash(
                     __('Survey save failed, please try again.', true));
-                $this->redirect($this->_formUrl($eventId, 0));
+                $this->redirect($this->_formUrl($event, 0));
                 return;
             }
         }
@@ -1183,7 +1188,7 @@ class EvaluationsController extends AppController
                 }
                 if ($targetEvaluatee === null) {
                     $this->Session->setFlash(__('Error: Invalid Id', true));
-                    $this->redirect($this->_formUrl($eventId, $groupId));
+                    $this->redirect($this->_formUrl($event, $groupId));
                     return;
                 }
             }
@@ -1203,7 +1208,7 @@ class EvaluationsController extends AppController
                 // validation has been modified to only return true
                 /*if (!$this->validRubricEvalComplete($this->params['form'])) {
                     $this->Session->setFlash(__('validRubricEvalCompleten failure', true));
-                    $this->redirect($this->_formUrl($eventId, $groupId));
+                    $this->redirect($this->_formUrl($event, $groupId));
                     return;
                 }*/
 
@@ -1222,14 +1227,14 @@ class EvaluationsController extends AppController
                     $suffix = empty($msg) ? '.' : ', but '.implode(' and ', $msg).'.';
                     $this->Session->setFlash(__('Your evaluation has been saved', true).$suffix);
                     if (!$this->RequestHandler->isAjax()) {
-                        $this->redirect($this->_formUrl($eventId, $groupId));
+                        $this->redirect($this->_formUrl($event, $groupId));
                     }
                     return;
                 } else {
                     //Found error
                     $this->Session->setFlash(__('Your evaluation was not saved successfully', true));
                     if (!$this->RequestHandler->isAjax()) {
-                        $this->redirect($this->_formUrl($eventId, $groupId));
+                        $this->redirect($this->_formUrl($event, $groupId));
                     }
                     return;
                 }
@@ -1281,7 +1286,7 @@ class EvaluationsController extends AppController
                         break;
                     }
                 }
-                $this->redirect($this->_formUrl($eventId, $groupId));
+                $this->redirect($this->_formUrl($event, $groupId));
                 return;
             }
         }
@@ -1377,7 +1382,7 @@ class EvaluationsController extends AppController
             $this->redirect('/home/index/', true);
             return;
         } else {
-            $this->redirect($this->_formUrl($eventId, $groupId));
+            $this->redirect($this->_formUrl($event, $groupId));
             return;
         }
     }
@@ -1527,7 +1532,7 @@ class EvaluationsController extends AppController
                     }
                     $evaluatee = $eval['Evaluation']['evaluatee_id'];
                     /*if (!$this->validMixevalEvalComplete($this->params['form'])) {
-                        $this->redirect($this->_formUrl($eventId, $groupId));
+                        $this->redirect($this->_formUrl($event, $groupId));
                         return;
                     }*/
                     if (!$this->Evaluation->saveMixevalEvaluation($eval)) {
@@ -1611,7 +1616,7 @@ class EvaluationsController extends AppController
                     ', ', array_slice($failures, 0, -1))), array_slice($failures, -1))));
                 $this->Session->setFlash(__('Error: It was unsuccessful to save evaluation(s) for ', true).$failures);
             }
-            $this->redirect($this->_formUrl($eventId, $groupId));
+            $this->redirect($this->_formUrl($event, $groupId));
         }
     }
 

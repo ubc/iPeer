@@ -850,3 +850,21 @@ test('answers that are saved but not submitted do not count', async ({ page, tes
     }))
   );
 });
+
+// Saves are accepted for a short time after the close. The form does not
+// open again then, so a section saved in that time goes to the home page,
+// with the message of the save.
+test('a section saved just after the close goes to the home page with its message', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertRubricEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await endSubmissions(testDatabase, eventId);
+
+  await fillRubricPanel(page, ED_MARKS[0]);
+  await saveSectionButton(page, ALEX).click();
+  await expect(page).toHaveURL(/\/home(\/index)?\/?$/);
+  await expect(flashMessage(page)).toHaveText(rubricSectionSaved({ submit: true }));
+});
