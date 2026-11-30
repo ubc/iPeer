@@ -293,6 +293,12 @@ class ExportPdfComponentTestCase extends CakeTestCase
         $this->assertIdentical($this->Pdf->defaultFileName('Term 1 Evaluation'), "ipeer-term-1-evaluation-$date");
         $this->assertIdentical($this->Pdf->defaultFileName('APSC 201 (2025 W2): Peer Évaluation!'), "ipeer-apsc-201-2025-w2-peer-evaluation-$date");
         $this->assertIdentical($this->Pdf->defaultFileName(''), "ipeer-$date");
+        // letters without a transliteration are left out, as fileName() does
+        $this->assertIdentical($this->Pdf->defaultFileName('中文同伴评估'), "ipeer-$date");
+        $this->assertIdentical($this->Pdf->defaultFileName('MECH 328 中文 Peer'), "ipeer-mech-328-peer-$date");
+        // the suggestion survives fileName() unchanged
+        $name = $this->Pdf->defaultFileName('APSC 201 (2025 W2): Peer Évaluation!');
+        $this->assertIdentical($this->Pdf->fileName(array('file_name' => $name), 'csv'), $name.'.csv');
         $this->assertIdentical($this->Pdf->defaultFileName(null), "ipeer-$date");
         // long titles are cut, without a dash at the end
         $this->assertTrue(strlen($this->Pdf->defaultFileName(str_repeat('word ', 30))) <= strlen("ipeer--$date") + 60);

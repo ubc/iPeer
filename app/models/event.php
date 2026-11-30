@@ -393,7 +393,7 @@ class Event extends AppModel
     function getCourseEvalEvent($courseId=null)
     {
         return $this->find('all', array(
-            'conditions' => array('course_id' => $courseId, 'event_template_type_id !=' => '3')
+            'conditions' => array('course_id' => $courseId, 'event_template_type_id !=' => EventTemplateType::SURVEY)
         ));
     }
 
@@ -483,7 +483,7 @@ class Event extends AppModel
     {
         return $this->find($type, array(
             'conditions' => array(
-                'Event.event_template_type_id' => 3,
+                'Event.event_template_type_id' => EventTemplateType::SURVEY,
                 'Event.template_id' => $templateId,
                 'Event.course_id' => $courseIds
             )
@@ -564,7 +564,7 @@ class Event extends AppModel
     function removeEventsBySurveyId($survey_id)
     {
         $events = $this->find('all', array(
-            'conditions' => array($this->name.'.event_template_type_id' => '3' , $this->name.'.template_id' => $survey_id)
+            'conditions' => array($this->name.'.event_template_type_id' => EventTemplateType::SURVEY, $this->name.'.template_id' => $survey_id)
         ));
         if (empty($events)) {
             return true;

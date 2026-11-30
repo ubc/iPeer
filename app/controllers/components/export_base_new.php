@@ -15,7 +15,7 @@ App::import('Model', 'EventTemplateType');
 class ExportBaseNewComponent extends CakeObject
 {
     public $eventType = array(EventTemplateType::SIMPLE => 'Simple Evaluation', EventTemplateType::RUBRIC => 'Rubrics Evaluation', EventTemplateType::MIXEVAL => 'Mixed Evaluation');
-    public $detailModel = array(1 => false, 2 => 'EvaluationRubricDetail', 4 => 'EvaluationMixevalDetail');
+    public $detailModel = array(EventTemplateType::SIMPLE => false, EventTemplateType::RUBRIC => 'EvaluationRubricDetail', EventTemplateType::MIXEVAL => 'EvaluationMixevalDetail');
     public $components = array('ExportHelper2', 'Penalty');
     public $responseModelName = null;
     public $responseModel = null;
@@ -28,7 +28,7 @@ class ExportBaseNewComponent extends CakeObject
      * Spaces become "_", and characters other than [a-zA-Z0-9_.-] are
      * removed. These are the rules that TCPDF 6.5 Output() used; TCPDF
      * 6.6 and later do not clean the name. If nothing is left, or no
-     * name was given, the name is the date (m.d.y).
+     * name was given, the name is defaultFileName() ("ipeer-" and the date).
      *
      * @param mixed  $params    export form params
      * @param string $extension file extension without the dot
@@ -58,7 +58,12 @@ class ExportBaseNewComponent extends CakeObject
      */
     function defaultFileName(?string $title = null): string
     {
-        $slug = strtolower(trim(Inflector::slug((string) $title, '-'), '-'));
+        // slug() transliterates what it can, such as accents, but keeps other
+        // letters (CJK, for example). Keep only the characters fileName()
+        // keeps, so the suggestion is the name of the download; the slug is
+        // then ASCII, so the cut cannot split a character.
+        $slug = strtolower(Inflector::slug((string) $title, '-'));
+        $slug = trim(preg_replace('/[^a-z0-9]+/', '-', $slug), '-');
         $slug = trim(substr($slug, 0, 60), '-');
         return 'ipeer-'.($slug === '' ? '' : $slug.'-').date('Y-m-d');
     }

@@ -231,24 +231,21 @@ Class ExportCsvComponent extends ExportBaseNewComponent
         $eventType = $event['Event']['event_template_type_id'];
 
         switch($eventType) {
-            // Simple Evaluation
-        case 1:
+        case EventTemplateType::SIMPLE:
             if (!$this->checkSimpleEvaluationParams($params)) {
                 return false;
             } else {
                 return true;
             }
             break;
-            //Rubrics Evaluation
-        case 2:
+        case EventTemplateType::RUBRIC:
             if (!$this->checkRubricsEvaluationParams($params)) {
                 return false;
             } else {
                 return true;
             }
             break;
-            // Mixed Evaluation
-        case 4:
+        case EventTemplateType::MIXEVAL:
             if (!$this->checkMixedEvaluationParams($params)) {
                 return false;
             } else {

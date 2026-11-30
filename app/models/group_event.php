@@ -238,7 +238,7 @@ class GroupEvent extends AppModel
         $eventTypeId = $this->castOrFail($eventTypeId, FILTER_VALIDATE_INT);
         $maxPercent = $this->castOrFail($maxPercent, FILTER_VALIDATE_FLOAT);
         $minPercent = $this->castOrFail($minPercent, FILTER_VALIDATE_FLOAT);
-        $eventTypeEval = array(1=>'evaluation_simples',2=>'evaluation_rubrics',4=>'evaluation_mixevals');
+        $eventTypeEval = array(EventTemplateType::SIMPLE => 'evaluation_simples', EventTemplateType::RUBRIC => 'evaluation_rubrics', EventTemplateType::MIXEVAL => 'evaluation_mixevals');
         $eventType = array(EventTemplateType::SIMPLE => 'simple_evaluations', EventTemplateType::RUBRIC => 'rubrics', EventTemplateType::MIXEVAL => 'mixevals');
         switch ($eventTypeId) {
         case EventTemplateType::SIMPLE:
@@ -263,7 +263,8 @@ class GroupEvent extends AppModel
     )
     ORDER BY GroupEvent.group_id');
             break;
-        case 2||4:
+        case EventTemplateType::RUBRIC:
+        case EventTemplateType::MIXEVAL:
             //echo $eventId.' '.$eventTypeId.' '.$maxPercent;
             return $this->query('SELECT GroupEvent.id,GroupEvent.group_id,GroupEvent.marked
                 FROM group_events AS GroupEvent
