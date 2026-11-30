@@ -8,6 +8,10 @@
  * @copyright 2012 All rights reserved.
  * @license   MIT {@link http://www.opensource.org/licenses/MIT}
  */
+// $eventType uses the template type constants, so the class must be loaded
+// before this component is created, also where no model is loaded (tests).
+App::import('Model', 'EventTemplateType');
+
 class ExportBaseNewComponent extends CakeObject
 {
     public $eventType = array(EventTemplateType::SIMPLE => 'Simple Evaluation', EventTemplateType::RUBRIC => 'Rubrics Evaluation', EventTemplateType::MIXEVAL => 'Mixed Evaluation');
