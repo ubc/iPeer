@@ -38,7 +38,7 @@
     <tr>
         <td>
         <?php echo $this->Form->create('EvaluationMixeval', array(
-            'url' => 'makeEvaluation/'.$event['Event']['id'].'/'.$event['Group']['id'].'/'.(empty($studentId) ? '' : $studentId)));?>
+            'url' => 'makeEvaluation/'.$event['Event']['id'].'/'.$event['Group']['id']));?>
         <input type="hidden" name="data[data][submitter_id]" value="<?php echo $userId ?>"/>
         <input type="hidden" name="data[data][event_id]" value="<?php echo $event['Event']['id']?>"/>
         <input type="hidden" name="data[data][template_id]" value="<?php echo $event['Event']['template_id']?>"/>
@@ -76,7 +76,8 @@
                                 'user'                  => $user,
                                 'evaluatee_count'       => $evaluatee_count,
                                 'self_eval'             => 0,
-                                'eval'                  => 'Evaluation'
+                                'eval'                  => 'Evaluation',
+                                'evaluatorId'           => $userId,
                                 );
                 echo $this->element('mixevals/view_mixeval_details', $params);
                 ?></section><br>
@@ -88,10 +89,19 @@
         <h1 id="self-title" class="title"><?php __("Self-Evaluation Questions")?></h1>
 
         <?php
-            $params['self_eval'] = 1;
-            $params['eval'] = 'Self-Evaluation';
-            $params['user'] = array('id' => $userId);
-            $params['self'] = $self;
+            // Built here, not taken from the peer loop: a template can have
+            // self-evaluation questions only.
+            $params = array('controller'            => 'mixevals',
+                            'zero_mark'             => $mixeval['Mixeval']['zero_mark'],
+                            'questions'             => $sorted_questions,
+                            'event'                 => $event,
+                            'user'                  => array('id' => $userId),
+                            'evaluatee_count'       => $evaluatee_count,
+                            'self_eval'             => 1,
+                            'eval'                  => 'Self-Evaluation',
+                            'evaluatorId'           => $userId,
+                            'self'                  => $self,
+                            );
             echo $this->element('mixevals/view_mixeval_details', $params);
         ?>
         </section>

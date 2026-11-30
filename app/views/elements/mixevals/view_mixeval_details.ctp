@@ -5,7 +5,7 @@ $evaluation = $self_eval ? $self : $evaluation;
 $details = $evaluation ? Set::combine($evaluation['EvaluationMixevalDetail'], '{n}.question_number', '{n}') : null;
 $peerNum = 1;
 echo "<input type='hidden' name=data[$user[id]][".$eval."][evaluatee_id] value='$user[id]'/>";
-echo "<input type='hidden' name=data[$user[id]][".$eval."][evaluator_id] value='".User::get('id')."'/>";
+echo "<input type='hidden' name=data[$user[id]][".$eval."][evaluator_id] value='".(int) $evaluatorId."'/>";
 echo "<input type='hidden' name=data[$user[id]][".$eval."][event_id] value='".$event['Event']['id']."'/>";
 echo "<input type='hidden' name=data[$user[id]][".$eval."][group_event_id] value='".$event['GroupEvent']['id']."'/>";
 echo "<input type='hidden' name=data[$user[id]][".$eval."][group_id] value='".$event['Group']['id']."'/>";

@@ -91,6 +91,8 @@ class ExtendedAuthTestCase extends ExtendedTestCase
             $urlParams['url'] = array_merge($params['data'], $urlParams['url']);
         } else {
             $Controller->data = $params['data'];
+            // The dispatcher also puts the posted data in params.
+            $urlParams['data'] = $params['data'];
         }
         if (isset($urlParams['prefix'])) {
             $action = $urlParams['prefix'].'_'.$action;

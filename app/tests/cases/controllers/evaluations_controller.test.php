@@ -532,4 +532,244 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'Error: You can release comments only for simple, rubric and mixed evaluations.');
     }
+
+    // Evaluation saves. In the fixtures, student 5 (redshirt0001) is in
+    // group 1 with 6, 7 and the tutor 35; group 2 has 31, 32, 33 and 7.
+    // Events 1 (simple), 2 (rubric) and 3 (mixed) are open, have both
+    // groups (group events 1-2, 3-4, 5-6) and no self-evaluation.
+
+    private function loginAsStudent()
+    {
+        $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
+    }
+
+    private function rowCount(string $model): int
+    {
+        return ClassRegistry::init($model)->find('count', ['recursive' => -1]);
+    }
+
+    private function simplePost(array $form = [], int $evaluator = 5): array
+    {
+        return [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => $form + [
+                'event_id' => 1, 'group_id' => 1, 'course_id' => 1,
+                'memberIDs' => [6, 7], 'points' => [150, 50], 'comments' => ['good', 'ok'],
+            ],
+            'data' => ['Evaluation' => ['evaluator_id' => $evaluator]],
+        ];
+    }
+
+    private function assertRefused(string $model, int $before)
+    {
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Error: Invalid Id');
+        $this->assertEqual($this->rowCount($model), $before);
+    }
+
+    function testSimpleSaveSavesTheOwnEvaluation()
+    {
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $score = ClassRegistry::init('EvaluationSimple')->field('score', [
+            'grp_event_id' => 1, 'evaluator' => 5, 'evaluatee' => 6,
+        ]);
+        $this->assertEqual($score, 150);
+    }
+
+    function testSimpleSaveRefusesPostedIdsThatDoNotMatch()
+    {
+        $cases = [
+            'another evaluator' => ['/evaluations/makeEvaluation/1/1', $this->simplePost([], 6)],
+            'an evaluatee of another group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 31]])],
+            'self without self-evaluation' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [5, 6]])],
+            'a non-integer evaluatee id' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, '7.5']])],
+            'the tutor of the group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 35]])],
+            'another event in the form' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['event_id' => 2])],
+            'a group the user is not in' => ['/evaluations/makeEvaluation/1/2', $this->simplePost(['group_id' => 2, 'memberIDs' => [31, 32]])],
+            'one evaluatee twice' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 6], 'points' => [0, 200]])],
+            'an evaluatee left out' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6], 'points' => [200], 'comments' => ['good']])],
+            'no evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [], 'points' => [], 'comments' => []])],
+            'more points than evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['points' => [100, 50, 50]])],
+        ];
+        foreach ($cases as $name => [$url, $post]) {
+            $before = $this->rowCount('EvaluationSimple');
+            $this->loginAsStudent();
+            $this->testAction($url, $post);
+            $message = $this->controller->Session->read('Message.flash');
+            $this->assertEqual($message['message'], 'Error: Invalid Id', $name);
+            $this->assertEqual($this->rowCount('EvaluationSimple'), $before, $name);
+        }
+    }
+
+    function testMakeEvaluationIgnoresAStudentIdFromAStudent()
+    {
+        $this->loginAsStudent();
+        $result = $this->testAction('/evaluations/makeEvaluation/1/1/6', ['return' => 'vars']);
+
+        $this->assertEqual($result['userId'], 5);
+        $memberIds = Set::extract('/User/id', $result['groupMembers']);
+        $this->assertFalse(in_array(5, array_map('intval', $memberIds), true));
+        $this->assertTrue(in_array(6, array_map('intval', $memberIds), true));
+    }
+
+    function testRubricSaveRefusesAGroupEventOfAnotherGroup()
+    {
+        $before = $this->rowCount('EvaluationRubric');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/2/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => [
+                'event_id' => 2, 'group_id' => 1, 'group_event_id' => 4, 'rubric_id' => 1,
+                'memberIDs' => [6, 7], '6' => 'Submit',
+                'selected_lom_6_1' => 1, 'selected_lom_6_2' => 1, 'selected_lom_6_3' => 1,
+                '6comments' => ['', '', ''],
+            ],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $this->assertRefused('EvaluationRubric', $before);
+    }
+
+    function testCompleteRubricRefusesAnotherEvaluator()
+    {
+        $before = $this->rowCount('EvaluationSubmission');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/completeEvaluationRubric', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => ['event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1],
+            'data' => ['Evaluation' => ['evaluator_id' => 6]],
+        ]);
+
+        $this->assertRefused('EvaluationSubmission', $before);
+        $this->assertEqual($this->field('GroupEvent', 'marked', 3), 'not reviewed');
+    }
+
+    function testMixevalSaveRefusesARowOfAnotherEvaluator()
+    {
+        $before = $this->rowCount('EvaluationMixeval');
+        $row = ['event_id' => 3, 'group_id' => 1, 'group_event_id' => 5, 'evaluatee_id' => 6, 'evaluator_id' => 6];
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/3/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'data' => [
+                'data' => ['submitter_id' => 5, 'event_id' => 3, 'template_id' => 1, 'grp_event_id' => 5, 'members' => 3],
+                6 => ['Evaluation' => $row, 'EvaluationMixeval' => [1 => ['selected_lom' => 1, 'grade' => 1]]],
+            ],
+        ]);
+
+        $this->assertRefused('EvaluationMixeval', $before);
+    }
+
+    private function closeEvent(int $eventId, int $secondsAgo)
+    {
+        ClassRegistry::init('Event')->updateAll(
+            ['Event.release_date_end' => "'".date('Y-m-d H:i:s', time() - $secondsAgo)."'"],
+            ['Event.id' => $eventId]
+        );
+    }
+
+    // A form that was open before the close can be saved for
+    // SAVE_GRACE_SECONDS (30 minutes).
+    function testSimpleSaveIsAcceptedInTheGraceTimeAfterTheClose()
+    {
+        $this->closeEvent(1, 15 * 60);
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $score = ClassRegistry::init('EvaluationSimple')->field('score', [
+            'grp_event_id' => 1, 'evaluator' => 5, 'evaluatee' => 6,
+        ]);
+        $this->assertEqual($score, 150);
+    }
+
+    function testSimpleSaveIsRefusedAfterTheGraceTime()
+    {
+        $this->closeEvent(1, 45 * 60);
+        $before = $this->rowCount('EvaluationSimple');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Error: Evaluation is unavailable');
+        $this->assertEqual($this->rowCount('EvaluationSimple'), $before);
+    }
+
+    // Staff cannot fill in an evaluation for a student either.
+    // instructor1 (user 2) teaches course 1; root is a superadmin.
+    private function loginAs(string $username)
+    {
+        $this->login = ['User' => ['username' => $username, 'password' => md5('ipeeripeer')]];
+    }
+
+    function testStaffCannotOpenTheFormOfAStudent()
+    {
+        foreach (['instructor1', 'root'] as $username) {
+            $this->loginAs($username);
+            $result = $this->testAction('/evaluations/makeEvaluation/1/1/5', ['return' => 'vars']);
+
+            $message = $this->controller->Session->read('Message.flash');
+            $this->assertEqual($message['message'], 'Error: Invalid Id', $username);
+            $this->assertFalse(isset($result['groupMembers']), $username);
+        }
+    }
+
+    function testStaffCannotSaveForAStudent()
+    {
+        $cases = [
+            'instructor, student id in the URL' => ['instructor1', '/evaluations/makeEvaluation/1/1/5'],
+            'superadmin, student id in the URL' => ['root', '/evaluations/makeEvaluation/1/1/5'],
+            'instructor, student only as the posted evaluator' => ['instructor1', '/evaluations/makeEvaluation/1/1'],
+        ];
+        foreach ($cases as $name => [$username, $url]) {
+            $before = $this->rowCount('EvaluationSimple');
+            $this->loginAs($username);
+            $this->testAction($url, $this->simplePost());
+            $message = $this->controller->Session->read('Message.flash');
+            $this->assertEqual($message['message'], 'Error: Invalid Id', $name);
+            $this->assertEqual($this->rowCount('EvaluationSimple'), $before, $name);
+        }
+    }
+
+    function testStaffCannotCompleteARubricForAStudent()
+    {
+        $before = $this->rowCount('EvaluationSubmission');
+        $this->loginAs('instructor1');
+        $this->testAction('/evaluations/completeEvaluationRubric', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => ['event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1, 'student_id' => 5],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $this->assertRefused('EvaluationSubmission', $before);
+    }
+
+    function testCompleteRubricRefusesAStudentIdFromAStudent()
+    {
+        $before = $this->rowCount('EvaluationSubmission');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/completeEvaluationRubric', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => ['event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1, 'student_id' => 6],
+            'data' => ['Evaluation' => ['evaluator_id' => 6]],
+        ]);
+
+        $this->assertRefused('EvaluationSubmission', $before);
+    }
+
+    function testStudentCannotSaveForAClassmate()
+    {
+        $before = $this->rowCount('EvaluationSimple');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1/6', $this->simplePost(['memberIDs' => [5, 7]], 6));
+
+        $this->assertRefused('EvaluationSimple', $before);
+    }
 }

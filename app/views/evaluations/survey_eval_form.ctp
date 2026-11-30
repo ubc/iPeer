@@ -5,14 +5,7 @@ if (!empty($event['Event']['description'])) { ?>
 <div id='description'><?php echo $event['Event']['description'] ?></div>
 <?php }
 echo '<h2>' . $event['Event']['title'] . '</h2>';
-if (empty($studentId)) {
-	echo $form->create('SurveyInput',
-	    array('url' => "makeEvaluation/$eventId"));
-}
-else {
-	echo $form->create('SurveyInput',
-			array('url' => "makeEvaluation/$eventId/0/$studentId"));
-}
+echo $form->create('SurveyInput', array('url' => "makeEvaluation/$eventId"));
 
 foreach ($questions as $i => $q) {
     echo $html->div('prompt', $i + 1 .' '. $q['Question']['prompt']);

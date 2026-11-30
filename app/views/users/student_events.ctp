@@ -1,18 +1,14 @@
 <div id='StudentHome'>
 <?php
-function getUpcomingTableArray($html, $events, $studentId) {
+// Staff see this page for a student. Evaluation titles are plain text:
+// nobody can fill in an evaluation for another user.
+function getUpcomingTableArray($events) {
     $ret = array();
     foreach ($events as $event) {
         $tmp = array();
+        $tmp[] = h($event['Event']['title']);
         if (isset($event['Group']['group_name'])) {
-            $tmp[] = $html->link($event['Event']['title'],
-                '/evaluations/makeEvaluation/'.$event['Event']['id'].'/'.
-                $event['Group']['id'].'/'.$studentId);
             $tmp[] = $event['Group']['group_name'];
-        }
-        else {
-            $tmp[] = $html->link($event['Event']['title'],
-                '/evaluations/makeEvaluation/'.$event['Event']['id'].'/0/'.$studentId);
         }
         $tmp[] = $event['Course']['course'];
         $tmp[] = Toolkit::formatDate($event['Event']['due_date']);
@@ -32,8 +28,8 @@ function getUpcomingTableArray($html, $events, $studentId) {
     return $ret;
 }
 
-$evalUpcoming = getUpcomingTableArray($html, $evals['upcoming'], $studentId);
-$surveyUpcoming = getUpcomingTableArray($html, $surveys['upcoming'], $studentId);
+$evalUpcoming = getUpcomingTableArray($evals['upcoming']);
+$surveyUpcoming = getUpcomingTableArray($surveys['upcoming']);
 
 function getNonUpcomingTableArray($html, $events, $studentId) {
     $ret = array();
@@ -56,21 +52,7 @@ function getNonUpcomingTableArray($html, $events, $studentId) {
         else {
             // we're not in the result release period, notify user when they can
             // view the results
-            if ($event['Event']['is_released']) {
-                // can let students edit their submissions
-                if (isset($event['Group']['group_name'])) {
-                    $tmp[] = $html->link($event['Event']['title'],
-                        '/evaluations/makeEvaluation/'.$event['Event']['id'].
-                        '/'. $event['Group']['id'].'/'.$studentId);
-                }
-                else {
-                    $tmp[] = $html->link($event['Event']['title'],
-                        '/evaluations/makeEvaluation/'.$event['Event']['id'].'/0/'.$studentId);
-                }
-            }
-            else {
-                $tmp[] = $event['Event']['title'];
-            }
+            $tmp[] = h($event['Event']['title']);
             $tmp[] = "<span class='orangered'>" .
                 $event['Event']['result_release_date_begin'] . "</span>";
         }

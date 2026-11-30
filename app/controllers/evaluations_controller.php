@@ -13,6 +13,15 @@ use caliper\CaliperHooks;
  */
 class EvaluationsController extends AppController
 {
+    /**
+     * How long after the release window closes a form that was already open
+     * can still be saved. We add this additional padding to reduce the support
+     * cases where students claim they were working on the evaluation before the
+     * deadline window, but they only managed to actually click the save button
+     * slightly after the window closed.
+     */
+    const SAVE_GRACE_SECONDS = 1800; // 30 mins
+
     public $helpers = array('Html', 'Ajax', 'Javascript', 'Time', 'Evaluation');
     public $Sanitize;
 
@@ -584,12 +593,11 @@ class EvaluationsController extends AppController
      *
      * @param mixed $eventId   event id
      * @param mixed $objectId  object id
-     * @param mixed $studentId student id
      *
      * @access public
      * @return void
      */
-    function makeEvaluation($eventId, $objectId = null, $studentId = null) {
+    function makeEvaluation($eventId, $objectId = null) {
         // invalid event ids
         if (!is_numeric($eventId) || null == ($event = $this->Event->getEventById($eventId))) {
             $this->Session->setFlash(__('Error: Invalid Id', true));
@@ -601,18 +609,130 @@ class EvaluationsController extends AppController
         $templateTypeId = $this->Event->field('event_template_type_id');
         switch($templateTypeId) {
         case 1:
-            $this->_makeSimpleEvaluation($event, $objectId, $studentId);
+            $this->_makeSimpleEvaluation($event, $objectId);
             break;
         case 2:
-            $this->_makeRubricEvaluation($event, $objectId, $studentId);
+            $this->_makeRubricEvaluation($event, $objectId);
             break;
         case 3:
-            $this->_makeSurveyEvaluation($event, $studentId);
+            $this->_makeSurveyEvaluation($event);
             break;
         case 4:
-            $this->_makeMixevalEvaluation($event, $objectId, $studentId);
+            $this->_makeMixevalEvaluation($event, $objectId);
             break;
         }
+    }
+
+    /**
+     * The URL of the evaluation form.
+     *
+     * @param mixed $eventId the event id
+     * @param mixed $groupId the group id (0 for a survey)
+     *
+     * @return string
+     */
+    private function _formUrl($eventId, $groupId): string
+    {
+        $url = '/evaluations/makeEvaluation/'.$eventId;
+        return $groupId ? $url.'/'.$groupId : $url;
+    }
+
+    /**
+     * Check a posted evaluation before anything is saved. The URL names the
+     * event and the group, and the session names the evaluator. The group
+     * must be in the event, the evaluator must be a member of the group, and
+     * the event must be open. Each posted id must name the same row as the
+     * server does. Each evaluatee must be one that the form lists (enrolled
+     * members, no tutors, the evaluator only with self-evaluation), given as
+     * a plain integer. With $allListed, the evaluatees must be exactly the
+     * listed ones, each once (the form posts them all at once). Saves are
+     * accepted until SAVE_GRACE_SECONDS after the release window closes.
+     *
+     * On refusal, this sets the flash, logs a warning and redirects.
+     *
+     * @param array $event      the event (Event key)
+     * @param mixed $groupId    the group id from the URL
+     * @param int   $evaluatorId the signed-in user
+     * @param array $posted     posted ids, as [name, value] pairs. A name can
+     *                          repeat. Names: event_id, group_id,
+     *                          group_event_id, evaluator_id, template_id
+     * @param array $evaluatees the posted evaluatee ids
+     * @param bool  $allListed  true when the post must name every listed
+     *                          evaluatee exactly once
+     *
+     * @return array|null the GroupEvent row, or null when refused
+     */
+    private function _checkEvaluationPost(array $event, $groupId, int $evaluatorId, array $posted, array $evaluatees, bool $allListed = false): ?array
+    {
+        $userId = $evaluatorId;
+        $groupEvent = null;
+        $members = [];
+        if (is_numeric($groupId)) {
+            $groupEvent = $this->GroupEvent->getGroupEventByEventIdGroupId($event['Event']['id'], $groupId);
+            $members = $this->GroupsMembers->find('list', [
+                'conditions' => ['GroupsMembers.group_id' => $groupId],
+                'fields' => ['GroupsMembers.user_id'],
+            ]);
+        }
+        $members = array_map('intval', array_values($members));
+
+        $reason = null;
+        if (empty($groupEvent)) {
+            $reason = 'the group is not in the event';
+        } elseif (!in_array($userId, $members, true)) {
+            $reason = 'the user is not a member of the group';
+        } else {
+            $expected = [
+                'event_id' => $event['Event']['id'],
+                'group_id' => $groupId,
+                'group_event_id' => $groupEvent['GroupEvent']['id'],
+                'evaluator_id' => $userId,
+                'template_id' => $event['Event']['template_id'],
+            ];
+            foreach ($posted as [$name, $value]) {
+                if (!is_scalar($value) || (string) $value !== (string) $expected[$name]) {
+                    $reason = "the posted $name does not match";
+                    break;
+                }
+            }
+            // The evaluatees the form lists: enrolled members, no tutors, and
+            // the evaluator only when the event has self-evaluation.
+            $listed = array_map('intval', Set::extract('/User/id',
+                $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], $userId)));
+            foreach ($evaluatees as $evaluatee) {
+                if ($reason !== null) {
+                    break;
+                }
+                if (!ctype_digit((string) $evaluatee) || !in_array((int) $evaluatee, $listed, true)) {
+                    $reason = 'an evaluatee is not on the form';
+                }
+            }
+            if ($reason === null && $allListed) {
+                $given = array_map('intval', $evaluatees);
+                sort($given);
+                sort($listed);
+                if ($given !== $listed) {
+                    $reason = 'the evaluatees are not the ones on the form';
+                }
+            }
+        }
+        if ($reason !== null) {
+            CakeLog::write('warning', 'Evaluation save refused for user '.User::get('id').", evaluator $userId, event {$event['Event']['id']}: $reason");
+            $this->Session->setFlash(__('Error: Invalid Id', true));
+            $this->redirect('/home/index');
+            return null;
+        }
+
+        // The form cannot be opened after the release window closes. A form
+        // that was open before the close can still be saved for a short time.
+        $now = time();
+        if ($now < strtotime($event['Event']['release_date_begin']) ||
+            $now > strtotime($event['Event']['release_date_end']) + self::SAVE_GRACE_SECONDS) {
+            $this->Session->setFlash(__('Error: Evaluation is unavailable', true));
+            $this->redirect('/home/index');
+            return null;
+        }
+        return $groupEvent;
     }
 
     /**
@@ -639,21 +759,21 @@ class EvaluationsController extends AppController
      *
      * @param mixed $event     event object
      * @param mixed $groupId   group id
-     * @param mixed $studentId student id
      *
      * @access public
      * @return void
      */
-    function _makeSimpleEvaluation($event, $groupId, $studentId = null)
+    function _makeSimpleEvaluation($event, $groupId)
     {
         $this->autoRender = false;
         $eventId = $event['Event']['id'];
+        $evaluatorId = (int) User::get('id');
 
         if (empty($this->params['data'])) {
-            $userId = User::get('id');
+            $userId = $evaluatorId;
 
             $grpMem = $this->GroupsMembers->find('first', array(
-                'conditions' => array('GroupsMembers.user_id' => empty($studentId) ? $userId : $studentId,
+                'conditions' => array('GroupsMembers.user_id' => $userId,
                     'GroupsMembers.group_id' => $groupId)));
 
             // filter out users that don't have access to this eval, invalid ids
@@ -673,10 +793,10 @@ class EvaluationsController extends AppController
             }
 
             // students can submit again
-            $submission = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, empty($studentId) ? User::get('id') : $studentId);
+            $submission = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, $userId);
             if (!empty($submission)) {
                 // load the submitted values
-                $evaluation =  $this->EvaluationSimple->getSubmittedResultsByGroupIdEventIdAndEvaluator($groupId, $eventId, empty($studentId) ? User::get('id') : $studentId);
+                $evaluation =  $this->EvaluationSimple->getSubmittedResultsByGroupIdEventIdAndEvaluator($groupId, $eventId, $userId);
                 foreach ($evaluation as $eval) {
                     $this->data['Evaluation']['point'.$eval['EvaluationSimple']['evaluatee']] = $eval['EvaluationSimple']['score'];
                     $this->data['Evaluation']['comment_'.$eval['EvaluationSimple']['evaluatee']] = $eval['EvaluationSimple']['comment'];
@@ -703,12 +823,12 @@ class EvaluationsController extends AppController
             $this->set('title_for_layout', $this->Course->getCourseName($courseId, 'S').__(' > Evaluate Peers', true));
 
             //Set userId, first_name, last_name
-            $this->set('userId', empty($studentId) ? $userId : $studentId);
-            $this->set('fullName', $this->Auth->user('full_name'));
+            $this->set('userId', $userId);
+            $this->set('fullName', User::get('full_name'));
 
 
             //Get Members for this evaluation
-            $groupMembers = $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], empty($studentId) ? $userId : $studentId);
+            $groupMembers = $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], $userId);
             $this->set('groupMembers', $groupMembers);
 
             // enough points to distribute amongst number of members - 1 (evaluator does not evaluate him or herself)
@@ -727,27 +847,31 @@ class EvaluationsController extends AppController
             $this->set('courseId', $courseId);
             $this->render('simple_eval_form');
         } else {
-            $eventId = $this->params['form']['event_id'];
-            $groupId = $this->params['form']['group_id'];
-            $courseId = $this->params['form']['course_id'];
-            $evaluator = $this->params['data']['Evaluation']['evaluator_id'];
+            $form = $this->params['form'];
+            $memberIds = (array) ($form['memberIDs'] ?? []);
+            if (count((array) ($form['points'] ?? [])) !== count($memberIds)) {
+                // One points value per evaluatee, or the check below refuses.
+                $memberIds[] = 'invalid';
+            }
+            $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
+                ['event_id', $form['event_id'] ?? null],
+                ['group_id', $form['group_id'] ?? null],
+                ['evaluator_id', $this->params['data']['Evaluation']['evaluator_id'] ?? null],
+            ], $memberIds, true);
+            if ($groupEvent === null) {
+                return;
+            }
+            $evaluator = $evaluatorId;
             // check that all points given are not negative numbers
-            $minimum = min($this->params['form']['points']);
+            $minimum = min((array) ($form['points'] ?? [0]));
             if ($minimum < 0) {
                 $this->Session->setFlash(__('One or more of your group members have negative points. Please use positive numbers.', true));
-                $this->redirect("/evaluations/makeEvaluation/$eventId/$groupId");
+                $this->redirect($this->_formUrl($eventId, $groupId));
                 return;
             }
 
-            //Get the target event
-            $this->Event->id = $eventId;
-            $event = $this->Event->read();
-
             //Get simple evaluation tool
             $this->SimpleEvaluation->id = $event['Event']['template_id'];
-
-            //Get the target group event
-            $groupEvent = $this->GroupEvent->getGroupEventByEventIdGroupId($eventId, $groupId);
 
             //Get the target event submission
             $evaluationSubmission = $this->EvaluationSubmission->getEvalSubmissionByGrpEventIdSubmitter($groupEvent['GroupEvent']['id'],
@@ -763,10 +887,8 @@ class EvaluationsController extends AppController
                 $this->redirect('/home/index/', true);
             } else {
                 //Found error
-                //Validate the error why the Event->save() method returned false
-                $this->validateErrors($this->Event);
                 $this->set('errmsg', __('Save Evaluation failure.', true));
-                $this->redirect("/evaluations/makeEvaluation/$eventId/$groupId");
+                $this->redirect($this->_formUrl($eventId, $groupId));
             }//end if
         }
     }
@@ -781,27 +903,20 @@ class EvaluationsController extends AppController
      * redirect to evaluation/makeEvaluation on failure.
      *
      * @param mixed $event     event - The survey event that we're processing.
-     * @param mixed $studentId student id
      *
      * @access public
      * @return void
      */
-    function _makeSurveyEvaluation ($event, $studentId = null)
+    function _makeSurveyEvaluation ($event)
     {
         //TODO Move validation to parent, since it's shared among all
         $surveyId = $event['Event']['template_id'];
         $eventId = $event['Event']['id'];
-        $userId = $this->Auth->user('id');
+        $userId = (int) User::get('id');
         $courseId = $event['Event']['course_id'];
-        if (empty($studentId)) {
-            // Make sure user is a student in this course
-            $ret = $this->UserEnrol->field('id',
-                array('course_id' => $courseId, 'user_id' => $userId ));
-        } else {
-            // Make sure user has access to the course (eg. instructor, admin)
-            $ret = $this->Course->getAccessibleCourseById($courseId, $userId,
-                User::getCourseFilterPermission(), array('Instructor', 'Department'));
-        }
+        // Make sure user is a student in this course
+        $ret = $this->UserEnrol->field('id',
+            array('course_id' => $courseId, 'user_id' => $userId ));
         if (!$ret) {
                 $this->Session->setFlash(__('Error: Invalid Id', true));
                 $this->redirect('/home/index');
@@ -829,7 +944,7 @@ class EvaluationsController extends AppController
         // Process form submit
         if (!empty($this->data)) {
             // We need an evaluation submission entry
-            $sub['EvaluationSubmission']['submitter_id'] = empty($studentId) ? $userId : $studentId;
+            $sub['EvaluationSubmission']['submitter_id'] = $userId;
             $sub['EvaluationSubmission']['submitted'] = 1;
             $sub['EvaluationSubmission']['date_submitted'] =
                 date('Y-m-d H:i:s');
@@ -877,7 +992,7 @@ class EvaluationsController extends AppController
             } else {
                 $this->Session->setFlash(
                     __('Survey save failed, please try again.', true));
-                $this->redirect('evaluations/makeEvaluation/'.$eventId);
+                $this->redirect($this->_formUrl($eventId, 0));
                 return;
             }
         }
@@ -890,7 +1005,6 @@ class EvaluationsController extends AppController
         $this->set('questions', $this->Survey->getQuestions($surveyId));
         $this->set('event', $this->Event->findById($eventId));
         $this->set('userId', $userId);
-        $this->set('studentId', $studentId);
         $this->set('eventId', $event['Event']['id']);
         $this->render('survey_eval_form');
     }
@@ -900,15 +1014,15 @@ class EvaluationsController extends AppController
      *
      * @param mixed $event     event object
      * @param mixed $groupId   group id
-     * @param mixed $studentId student id
      *
      * @access public
      * @return void
      */
-    function _makeRubricEvaluation ($event, $groupId, $studentId = null)
+    function _makeRubricEvaluation ($event, $groupId)
     {
         $this->autoRender = false;
         $eventId = $event['Event']['id'];
+        $evaluatorId = (int) User::get('id');
 
         if (empty($this->params['data'])) {
             $rubricId = $event['Event']['template_id'];
@@ -920,7 +1034,7 @@ class EvaluationsController extends AppController
             // if group id provided does not match the group id the user belongs to or
             // template type is not rubric - they are redirected
             if (!is_numeric($groupId) || !in_array($groupId, $groups) ||
-                !$this->GroupsMembers->checkMembershipInGroup($groupId, empty($studentId) ? User::get('id') : $studentId)) {
+                !$this->GroupsMembers->checkMembershipInGroup($groupId, $evaluatorId)) {
                 $this->Session->setFlash(__('Error: Invalid Id', true));
                 $this->redirect('/home/index');
                 return;
@@ -957,7 +1071,7 @@ class EvaluationsController extends AppController
             $this->set('viewData', $rubricEvalViewData);
             $this->set('title_for_layout', $this->Course->getCourseName($courseId, 'S').__(' > Evaluate Peers', true));
 
-            $rubricDetail = $this->Evaluation->loadRubricEvaluationDetail($event, $studentId);
+            $rubricDetail = $this->Evaluation->loadRubricEvaluationDetail($event);
             $this->set('groupMembers', $rubricDetail['groupMembers']);
             $this->set('userIds', implode(',', Set::extract('/User/id', $rubricDetail['groupMembers'])));
             $this->set('evaluateeCount', $rubricDetail['evaluateeCount']);
@@ -988,19 +1102,22 @@ class EvaluationsController extends AppController
             $this->set('allDone', $allDone);
             $this->set('comReq', $comReq);
 
-            if (!empty($studentId)) {
-                $this->set('studentId', $studentId);
-            }
-
             $this->set('fullName', User::get('full_name'));
-            $this->set('userId', User::get('id'));
+            $this->set('userId', $evaluatorId);
 
             $this->render('rubric_eval_form');
         } else {
-            $eventId = $this->params['form']['event_id'];
-            $groupId = $this->params['form']['group_id'];
-
-            $event = $this->Event->findById($eventId);
+            $form = $this->params['form'];
+            $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
+                ['event_id', $form['event_id'] ?? null],
+                ['group_id', $form['group_id'] ?? null],
+                ['group_event_id', $form['group_event_id'] ?? null],
+                ['evaluator_id', $this->params['data']['Evaluation']['evaluator_id'] ?? null],
+                ['template_id', $form['rubric_id'] ?? null],
+            ], (array) ($form['memberIDs'] ?? []));
+            if ($groupEvent === null) {
+                return;
+            }
 
             // Student View Mode
             if(isset($this->params['form']['memberIDs'])){
@@ -1012,11 +1129,16 @@ class EvaluationsController extends AppController
                         break;
                     }
                 }
+                if ($targetEvaluatee === null) {
+                    $this->Session->setFlash(__('Error: Invalid Id', true));
+                    $this->redirect($this->_formUrl($eventId, $groupId));
+                    return;
+                }
 
                 // validation has been modified to only return true
                 /*if (!$this->validRubricEvalComplete($this->params['form'])) {
                     $this->Session->setFlash(__('validRubricEvalCompleten failure', true));
-                    $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+                    $this->redirect($this->_formUrl($eventId, $groupId));
                     return;
                 }*/
 
@@ -1025,7 +1147,7 @@ class EvaluationsController extends AppController
                     $comments = $this->params['form'][$targetEvaluatee.'comments'];
                     $filter = array_filter(array_map('trim', $comments)); // filter out blank comments
                     $msg = array();
-                    $sub = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, User::get('id'));
+                    $sub = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, $evaluatorId);
                     if ($event['Event']['com_req'] && (count($filter) < count($comments))) {
                         $msg[] = __('some comments are missing', true);
                     }
@@ -1035,16 +1157,14 @@ class EvaluationsController extends AppController
                     $suffix = empty($msg) ? '.' : ', but '.implode(' and ', $msg).'.';
                     $this->Session->setFlash(__('Your evaluation has been saved', true).$suffix);
                     if (!$this->RequestHandler->isAjax()) {
-                        $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+                        $this->redirect($this->_formUrl($eventId, $groupId));
                     }
                     return;
                 } else {
                     //Found error
-                    //Validate the error why the Event->save() method returned false
-                    $this->validateErrors($this->Event);
                     $this->Session->setFlash(__('Your evaluation was not saved successfully', true));
                     if (!$this->RequestHandler->isAjax()) {
-                        $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+                        $this->redirect($this->_formUrl($eventId, $groupId));
                     }
                     return;
                 }
@@ -1061,7 +1181,7 @@ class EvaluationsController extends AppController
                     }
                 }
 
-                $evaluator = $this->params['data']['Evaluation']['evaluator_id'];
+                $evaluator = $evaluatorId;
                 $groupMembers = $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], $evaluator);
 
                 // Criteria will be null if the submitted section was 'General Comments'
@@ -1081,7 +1201,7 @@ class EvaluationsController extends AppController
                         $comments = $this->params['form'][$targetEvaluatee.'comments'];
                         $filter = array_filter(array_map('trim', $comments)); // filter out blank comments
                         $msg = array();
-                        $sub = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, User::get('id'));
+                        $sub = $this->EvaluationSubmission->getEvalSubmissionByEventIdGroupIdSubmitter($eventId, $groupId, $evaluatorId);
                         if ($event['Event']['com_req'] && (count($filter) < count($comments))) {
                             $msg[] = __('some comments are missing', true);
                         }
@@ -1092,13 +1212,11 @@ class EvaluationsController extends AppController
                         $this->Session->setFlash(__('Your evaluation has been saved', true).$suffix);
                     } else {
                         //Found error
-                        //Validate the error why the Event->save() method returned false
-                        $this->validateErrors($this->Event);
                         $this->Session->setFlash(__('Your evaluation was not saved successfully', true));
                         break;
                     }
                 }
-                $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+                $this->redirect($this->_formUrl($eventId, $groupId));
                 return;
             }
         }
@@ -1131,20 +1249,30 @@ class EvaluationsController extends AppController
     {
         $status = true;
 
-        $eventId = $this->params['form']['event_id'];
-        $groupId = $this->params['form']['group_id'];
-        $evaluator = $this->params['data']['Evaluation']['evaluator_id'];
+        // This form has no ids in its URL, so the posted event is the root.
+        // _checkEvaluationPost() checks the rest against it.
+        $form = $this->params['form'];
+        $eventId = $form['event_id'] ?? null;
+        $event = is_numeric($eventId) ? $this->Event->getEventById($eventId) : null;
+        if (empty($event) || $event['Event']['event_template_type_id'] != 2) {
+            $this->Session->setFlash(__('Error: Invalid Id', true));
+            $this->redirect('/home/index');
+            return;
+        }
+        $evaluatorId = (int) User::get('id');
+        $groupId = $form['group_id'] ?? null;
+        $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
+            ['group_event_id', $form['group_event_id'] ?? null],
+            ['evaluator_id', $this->params['data']['Evaluation']['evaluator_id'] ?? null],
+            ['template_id', $form['rubric_id'] ?? null],
+        ], []);
+        if ($groupEvent === null) {
+            return;
+        }
+        $evaluator = $evaluatorId;
+        $groupEventId = $groupEvent['GroupEvent']['id'];
         $evaluators = $this->GroupsMembers->findAllByGroupId($groupId);
         $evaluators = Set::extract('/GroupsMembers/user_id', $evaluators);
-
-        /*$studentId = $this->params['form']['student_id'];
-        if (!empty($studentId)) {
-            $evaluator = $studentId;
-        }*/
-        $groupEventId = $this->params['form']['group_event_id'];
-        //Get the target group event
-        $groupEvent = $this->GroupEvent->getGroupEventByEventIdGroupId($eventId, $groupId);
-        $this->GroupEvent->id = $groupEvent['GroupEvent']['group_id'];
 
         // if no submission exists, create one
         //Get the target event submission
@@ -1184,7 +1312,7 @@ class EvaluationsController extends AppController
             $this->redirect('/home/index/', true);
             return;
         } else {
-            $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+            $this->redirect($this->_formUrl($eventId, $groupId));
             return;
         }
     }
@@ -1195,15 +1323,15 @@ class EvaluationsController extends AppController
      *
      * @param mixed $event     event object
      * @param mixed $groupId   group id
-     * @param mixed $studentId student id
      *
      * @access public
      * @return void
      */
-    function _makeMixevalEvaluation ($event, $groupId, $studentId = null)
+    function _makeMixevalEvaluation ($event, $groupId)
     {
         $this->autoRender = false;
         $eventId = $event['Event']['id'];
+        $evaluatorId = (int) User::get('id');
 
         if (empty($this->params['data'])) {
 
@@ -1218,7 +1346,7 @@ class EvaluationsController extends AppController
 
             $group = array();
             $group_events = $this->GroupEvent->getGroupEventByEventId($eventId);
-            $userId = empty($studentId) ? User::get('id') : $studentId;
+            $userId = $evaluatorId;
             foreach ($group_events as $events) {
                 if ($this->GroupsMembers->checkMembershipInGroup($events['GroupEvent']['group_id'], $userId) !== 0) {
                     $group[] = $events['GroupEvent']['group_id'];
@@ -1274,38 +1402,71 @@ class EvaluationsController extends AppController
             $this->set('enrol', $enrol);
             $this->set('userId', $userId);
 
-            if (!empty($studentId)) {
-                $this->set('studentId', $studentId);
-            }
-
             $this->render('mixeval_eval_form');
         } else {
-            $data = $this->data['data'];
+            $data = $this->data['data'] ?? [];
             unset($this->data['data']);
-            $mixeval = $this->Mixeval->findById($data['template_id']);
-            $groupEventId = $data['grp_event_id'];
-            $evaluator = empty($studentId) ? $data['submitter_id'] : $studentId;
+            $userId = $evaluatorId;
+            $posted = [
+                ['event_id', $data['event_id'] ?? null],
+                ['template_id', $data['template_id'] ?? null],
+                ['group_event_id', $data['grp_event_id'] ?? null],
+                ['evaluator_id', $data['submitter_id'] ?? null],
+            ];
+            // The form shows the self-evaluation section only with these.
+            $selfSection = $event['Event']['self_eval'] &&
+                $this->Mixeval->field('self_eval', ['Mixeval.id' => $event['Event']['template_id']]) > 0 &&
+                $this->UserEnrol->field('id', ['course_id' => $event['Event']['course_id'], 'user_id' => $userId]);
+            // Each row is data[<evaluatee id>][Evaluation] (peers) or
+            // data[<own id>][Self-Evaluation], with its own copy of the ids.
+            $peers = [];
+            $rowsMatch = true;
+            foreach ($this->data as $key => $row) {
+                foreach (['Evaluation', 'Self-Evaluation'] as $section) {
+                    if (!isset($row[$section])) {
+                        continue;
+                    }
+                    $ids = (array) $row[$section];
+                    foreach (['event_id', 'group_id', 'group_event_id', 'evaluator_id'] as $name) {
+                        $posted[] = [$name, $ids[$name] ?? null];
+                    }
+                    $evaluatee = $ids['evaluatee_id'] ?? null;
+                    if ((string) $key !== (string) $evaluatee) {
+                        $rowsMatch = false;
+                    } elseif ($section === 'Evaluation') {
+                        $peers[] = $evaluatee;
+                    } elseif ((int) $evaluatee !== $userId || !$selfSection) {
+                        $rowsMatch = false;
+                    }
+                }
+            }
+            if (!$rowsMatch) {
+                // An unknown evaluatee id makes the check below refuse.
+                $peers[] = 'invalid';
+            }
+            $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, $posted, $peers);
+            if ($groupEvent === null) {
+                return;
+            }
+            $mixeval = $this->Mixeval->findById($event['Event']['template_id']);
+            $groupEventId = $groupEvent['GroupEvent']['id'];
+            $evaluator = $userId;
             $required = true;
             $failures = array();
 
             // check peer evaluation questions
             if ($mixeval['Mixeval']['peer_question'] > 0) {
-                foreach ($this->data as $userId => $eval) {
+                foreach ($this->data as $memberId => $eval) {
                     if (!isset($eval['Evaluation'])) {
                         continue; // only has self-evaluation so skip
                     }
-                    if (!empty($studentId)) {
-                        $eval['Evaluation']['evaluator_id'] = $studentId;
-                    }
-                    $eventId = $eval['Evaluation']['event_id'];
-                    $groupId = $eval['Evaluation']['group_id'];
                     $evaluatee = $eval['Evaluation']['evaluatee_id'];
                     /*if (!$this->validMixevalEvalComplete($this->params['form'])) {
-                        $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+                        $this->redirect($this->_formUrl($eventId, $groupId));
                         return;
                     }*/
                     if (!$this->Evaluation->saveMixevalEvaluation($eval)) {
-                        $failures[] = $userId;
+                        $failures[] = $memberId;
                     }
                     $evalMixeval = $this->EvaluationMixeval->getEvalMixevalByGrpEventIdEvaluatorEvaluatee(
                         $groupEventId, $evaluator, $evaluatee);
@@ -1321,9 +1482,7 @@ class EvaluationsController extends AppController
             // check self evaluation questions
             // second condition to exclude tutors
             if ($mixeval['Mixeval']['self_eval'] > 0 && isset($this->data[$evaluator]['Self-Evaluation'])) {
-                $evaluatee = empty($studentId) ? User::get('id') : $studentId;
-                $eventId = $this->data[$evaluatee]['Self-Evaluation']['event_id'];
-                $groupId = $this->data[$evaluatee]['Self-Evaluation']['group_id'];
+                $evaluatee = $userId;
                 $this->data[$evaluatee]['Evaluation'] = $this->data[$evaluatee]['Self-Evaluation'];
                 if (!$this->Evaluation->saveMixevalEvaluation($this->data[$evaluatee])) {
                     $failures[] = $evaluatee;
@@ -1346,7 +1505,7 @@ class EvaluationsController extends AppController
                         $this->EvaluationSubmission->id = null;
                         $evaluationSubmission['EvaluationSubmission']['grp_event_id'] = $groupEventId;
                         $evaluationSubmission['EvaluationSubmission']['event_id'] = $eventId;
-                        $evaluationSubmission['EvaluationSubmission']['submitter_id'] = empty($studentId) ? $evaluator : $studentId;
+                        $evaluationSubmission['EvaluationSubmission']['submitter_id'] = $evaluator;
                         $evaluationSubmission['EvaluationSubmission']['date_submitted'] = date('Y-m-d H:i:s');
                         $evaluationSubmission['EvaluationSubmission']['submitted'] = 1;
                         if (!$this->EvaluationSubmission->save($evaluationSubmission)) {
@@ -1366,7 +1525,7 @@ class EvaluationsController extends AppController
                     //Check to see if all members are completed this evaluation
                     if ($memberCompletedNo == $evaluators) {
                         $this->GroupEvent->id = $groupEventId;
-                        $groupEvent['GroupEvent']['marked'] = 'to review';
+                        $groupEvent = ['GroupEvent' => ['id' => $groupEventId, 'marked' => 'to review']];
                         if (!$this->GroupEvent->save($groupEvent)) {
                             $this->Session->setFlash(__('Error', true));
                         } else {
@@ -1387,7 +1546,7 @@ class EvaluationsController extends AppController
                     ', ', array_slice($failures, 0, -1))), array_slice($failures, -1))));
                 $this->Session->setFlash(__('Error: It was unsuccessful to save evaluation(s) for ', true).$failures);
             }
-            $this->redirect('/evaluations/makeEvaluation/'.$eventId.'/'.$groupId);
+            $this->redirect($this->_formUrl($eventId, $groupId));
         }
     }
 

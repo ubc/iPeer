@@ -533,12 +533,11 @@ class EvaluationComponent extends CakeObject
      * Rubric Evaluation functions
      *
      * @param mixed $event
-     * @param mixed $studentId
      *
      * @access public
      * @return void
      */
-    function loadRubricEvaluationDetail($event, $studentId = null)
+    function loadRubricEvaluationDetail($event)
     {
         $this->EvaluationRubric = new EvaluationRubric;
         $this->GroupsMembers = new GroupsMembers;
@@ -548,7 +547,7 @@ class EvaluationComponent extends CakeObject
 
         $Session = new SessionComponent();
         $user = $Session->read('Auth.User');//User or Admin or
-        $evaluator = empty($studentId) ? $user['id'] : $studentId;
+        $evaluator = $user['id'];
         $result = array();
         //Get Members for this evaluation
         $groupMembers = $this->User->getEventGroupMembersNoTutors(
@@ -946,17 +945,16 @@ class EvaluationComponent extends CakeObject
      * Mixeval Evaluation functions
      *
      * @param mixed $event
-     * @param mixed $studentId
      *
      * @access public
      * @return void
      */
-    function loadMixEvaluationDetail ($event, $studentId = null)
+    function loadMixEvaluationDetail ($event)
     {
         $this->EvaluationMixeval = ClassRegistry::init('EvaluationMixeval');
         $this->User = ClassRegistry::init('User');
 
-        $evaluator = empty($studentId) ? $this->Auth->user('id') : $studentId;
+        $evaluator = $this->Auth->user('id');
 
         //Get Members for this evaluation
         $groupMembers = $this->User->getEventGroupMembersNoTutors(
