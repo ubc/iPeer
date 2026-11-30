@@ -8,7 +8,10 @@ echo '<h2>' . $event['Event']['title'] . '</h2>';
 echo $form->create('SurveyInput', array('url' => "makeEvaluation/$eventId"));
 
 foreach ($questions as $i => $q) {
-    echo $html->div('prompt', $i + 1 .' '. $q['Question']['prompt']);
+    // Each question is a group named by its prompt.
+    $promptId = "survey-question-$i";
+    echo "<div role='group' aria-labelledby='$promptId'>";
+    echo $html->div('prompt', $i + 1 .' '. $q['Question']['prompt'], array('id' => $promptId));
     if ($q['Question']['type'] == 'M') {
         echo $form->input(
             "$i.response_id",
@@ -29,13 +32,14 @@ foreach ($questions as $i => $q) {
             )
         );
     } else if ($q['Question']['type'] == 'S') {
-        echo $form->text("$i.response_text");
+        echo $form->text("$i.response_text", array('aria-labelledby' => $promptId));
     } else if ($q['Question']['type'] == 'L') {
-        echo $form->textarea("$i.response_text");
+        echo $form->textarea("$i.response_text", array('aria-labelledby' => $promptId));
     }
     echo $form->hidden("$i.event_id", array('value' => $eventId));
     echo $form->hidden("$i.user_id", array('value' => $userId));
     echo $form->hidden("$i.question_id",array('value' => $q['Question']['id']));
+    echo '</div>';
 }
 
 echo $form->end('Submit');

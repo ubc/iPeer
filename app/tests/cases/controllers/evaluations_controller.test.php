@@ -593,6 +593,8 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
             'an evaluatee left out' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6], 'points' => [200], 'comments' => ['good']])],
             'no evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [], 'points' => [], 'comments' => []])],
             'more points than evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['points' => [100, 50, 50]])],
+            'points that are not numbers' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['points' => ['abc', 200]])],
+            'one evaluatee as a single value' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => 6, 'points' => 200, 'comments' => 'good'])],
         ];
         foreach ($cases as $name => [$url, $post]) {
             $before = $this->rowCount('EvaluationSimple');
@@ -771,5 +773,242 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $this->testAction('/evaluations/makeEvaluation/1/1/6', $this->simplePost(['memberIDs' => [5, 7]], 6));
 
         $this->assertRefused('EvaluationSimple', $before);
+    }
+
+    // Successful saves. These show that the checks accept what the forms post.
+
+    function testRubricSectionSaveSavesTheOwnEvaluation()
+    {
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/2/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => [
+                'event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1,
+                'memberIDs' => [6, 7], '6' => 'Submit',
+                'selected_lom_6_1' => 1, 'selected_lom_6_2' => 2, 'selected_lom_6_3' => 3,
+                '6comments' => ['one', 'two', 'three'], '6gen_comment' => 'general',
+            ],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertPattern('/^Your evaluation has been saved/', $message['message']);
+        $row = ClassRegistry::init('EvaluationRubric')->find('first', [
+            'conditions' => ['grp_event_id' => 3, 'evaluator' => 5, 'evaluatee' => 6],
+            'recursive' => -1,
+        ]);
+        $this->assertFalse(empty($row));
+        $details = ClassRegistry::init('EvaluationRubricDetail')->find('count', [
+            'conditions' => ['evaluation_rubric_id' => $row['EvaluationRubric']['id']],
+        ]);
+        $this->assertEqual($details, 3);
+    }
+
+    // Each section save posts every member of the form. A member who left
+    // the group after the form opened does not stop the save of another.
+    function testRubricSectionSaveIgnoresAMemberWhoLeftTheGroup()
+    {
+        ClassRegistry::init('GroupsMembers')->deleteAll(['group_id' => 1, 'user_id' => 7], false);
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/2/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => [
+                'event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1,
+                'memberIDs' => [6, 7], '6' => 'Submit',
+                'selected_lom_6_1' => 1, 'selected_lom_6_2' => 2, 'selected_lom_6_3' => 3,
+                '6comments' => ['one', 'two', 'three'], '6gen_comment' => 'general',
+            ],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertPattern('/^Your evaluation has been saved/', $message['message']);
+        $this->assertTrue(ClassRegistry::init('EvaluationRubric')->field('id', [
+            'grp_event_id' => 3, 'evaluator' => 5, 'evaluatee' => 6,
+        ]));
+    }
+
+    function testCompleteRubricSubmitsTheOwnEvaluation()
+    {
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/completeEvaluationRubric', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => ['event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Your Evaluation was submitted successfully.');
+        $submitted = ClassRegistry::init('EvaluationSubmission')->field('submitted', [
+            'grp_event_id' => 3, 'submitter_id' => 5,
+        ]);
+        $this->assertEqual($submitted, 1);
+    }
+
+    // Answers to the 5 required questions of mixed evaluation 1: three
+    // ratings (1-3), a sentence (4) and a paragraph (5).
+    private function mixevalAnswers(): array
+    {
+        return [
+            1 => ['selected_lom' => 3], 2 => ['selected_lom' => 4], 3 => ['selected_lom' => 5],
+            4 => ['question_comment' => 'yes'], 5 => ['question_comment' => 'a lot'],
+        ];
+    }
+
+    private function mixevalRow(int $evaluatee): array
+    {
+        return ['event_id' => 3, 'group_id' => 1, 'group_event_id' => 5, 'evaluatee_id' => $evaluatee, 'evaluator_id' => 5];
+    }
+
+    private function assertMixevalSubmitted(array $evaluatees)
+    {
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Your Evaluation was submitted successfully.');
+        foreach ($evaluatees as $evaluatee) {
+            $row = ClassRegistry::init('EvaluationMixeval')->find('first', [
+                'conditions' => ['grp_event_id' => 5, 'evaluator' => 5, 'evaluatee' => $evaluatee],
+                'recursive' => -1,
+            ]);
+            $this->assertFalse(empty($row), "evaluatee $evaluatee");
+            $details = ClassRegistry::init('EvaluationMixevalDetail')->find('count', [
+                'conditions' => ['evaluation_mixeval_id' => $row['EvaluationMixeval']['id'] ?? 0],
+            ]);
+            $this->assertEqual($details, 5, "evaluatee $evaluatee");
+        }
+        $submitted = ClassRegistry::init('EvaluationSubmission')->field('submitted', [
+            'grp_event_id' => 5, 'submitter_id' => 5,
+        ]);
+        $this->assertEqual($submitted, 1);
+    }
+
+    function testMixevalSaveSubmitsTheOwnEvaluation()
+    {
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/3/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'data' => [
+                'data' => ['submitter_id' => 5, 'event_id' => 3, 'template_id' => 1, 'grp_event_id' => 5, 'members' => 2],
+                6 => ['Evaluation' => $this->mixevalRow(6), 'EvaluationMixeval' => $this->mixevalAnswers()],
+                7 => ['Evaluation' => $this->mixevalRow(7), 'EvaluationMixeval' => $this->mixevalAnswers()],
+            ],
+        ]);
+
+        $this->assertMixevalSubmitted([6, 7]);
+    }
+
+    // Surveys. Event 4 asks survey 1 (questions 1-2, multiple choice);
+    // event 5 asks survey 2 (question 3 multiple choice, 4 checkboxes,
+    // 5 one line, 6 paragraph). Student 5 answered neither.
+
+    private function surveyPost(array $inputs): array
+    {
+        return ['fixturize' => true, 'method' => 'post', 'data' => ['SurveyInput' => $inputs]];
+    }
+
+    private function surveyAnswers(int $eventId): array
+    {
+        return ClassRegistry::init('SurveyInput')->find('all', [
+            'conditions' => ['event_id' => $eventId, 'user_id' => 5],
+            'fields' => ['question_id', 'response_id', 'response_text'],
+            'order' => ['question_id', 'response_id'],
+            'recursive' => -1,
+        ]);
+    }
+
+    function testSurveySaveSavesEachQuestionType()
+    {
+        $this->loginAsStudent();
+        $ids = ['event_id' => 5, 'user_id' => 5];
+        $this->testAction('/evaluations/makeEvaluation/5', $this->surveyPost([
+            $ids + ['question_id' => 3, 'response_id' => 8],
+            $ids + ['question_id' => 4, 'response_id' => ['', 11, 13]],
+            $ids + ['question_id' => 5, 'response_text' => 'one line'],
+            $ids + ['question_id' => 6, 'response_text' => 'a paragraph'],
+        ]));
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Your survey was submitted successfully!');
+        $this->assertEqual(array_column($this->surveyAnswers(5), 'SurveyInput'), [
+            ['question_id' => 3, 'response_id' => 8, 'response_text' => 'B'],
+            ['question_id' => 4, 'response_id' => 11, 'response_text' => 'choose me'],
+            ['question_id' => 4, 'response_id' => 13, 'response_text' => 'me please'],
+            ['question_id' => 5, 'response_id' => null, 'response_text' => 'one line'],
+            ['question_id' => 6, 'response_id' => null, 'response_text' => 'a paragraph'],
+        ]);
+        $submitted = ClassRegistry::init('EvaluationSubmission')->field('submitted', [
+            'event_id' => 5, 'submitter_id' => 5,
+        ]);
+        $this->assertEqual($submitted, 1);
+    }
+
+    // The posted ids of each row are not used: the answers belong to the
+    // signed-in user and the event of the URL, and are always new rows.
+    function testSurveySaveIgnoresThePostedRowIds()
+    {
+        $seedRow = ClassRegistry::init('SurveyInput')->find('first', ['conditions' => ['SurveyInput.id' => 1], 'recursive' => -1]);
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/4', $this->surveyPost([
+            ['id' => 1, 'event_id' => 5, 'user_id' => 6, 'question_id' => 1, 'response_id' => 2],
+            ['event_id' => 4, 'user_id' => 6, 'question_id' => 2, 'response_id' => 6],
+        ]));
+
+        $this->assertEqual(Set::extract('/SurveyInput/question_id', $this->surveyAnswers(4)), [1, 2]);
+        $this->assertEqual(ClassRegistry::init('SurveyInput')->find('count', ['conditions' => ['user_id' => 6]]), 0);
+        $this->assertEqual(ClassRegistry::init('SurveyInput')->find('first', ['conditions' => ['SurveyInput.id' => 1], 'recursive' => -1]), $seedRow);
+    }
+
+    // A survey posted just after the close is saved, as an evaluation is.
+    function testSurveySaveIsAcceptedInTheGraceTimeAfterTheClose()
+    {
+        $this->closeEvent(4, 15 * 60);
+        $this->loginAsStudent();
+        $ids = ['event_id' => 4, 'user_id' => 5];
+        $this->testAction('/evaluations/makeEvaluation/4', $this->surveyPost([
+            $ids + ['question_id' => 1, 'response_id' => 1],
+            $ids + ['question_id' => 2, 'response_id' => 5],
+        ]));
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Your survey was submitted successfully!');
+        $this->assertEqual(Set::extract('/SurveyInput/question_id', $this->surveyAnswers(4)), [1, 2]);
+    }
+
+    function testSurveySaveIsRefusedAfterTheGraceTime()
+    {
+        $this->closeEvent(4, 45 * 60);
+        $before = $this->rowCount('SurveyInput');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/4', $this->surveyPost([
+            ['event_id' => 4, 'user_id' => 5, 'question_id' => 1, 'response_id' => 1],
+        ]));
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Error: Survey is unavailable');
+        $this->assertEqual($this->rowCount('SurveyInput'), $before);
+    }
+
+    function testSurveySaveRefusesAnswersThatDoNotMatchTheSurvey()
+    {
+        $ids = ['event_id' => 4, 'user_id' => 5];
+        $cases = [
+            'a question of another survey' => [$ids + ['question_id' => 3, 'response_id' => 8]],
+            'a response of another question' => [$ids + ['question_id' => 1, 'response_id' => 5]],
+            'one question twice' => [$ids + ['question_id' => 1, 'response_id' => 1], $ids + ['question_id' => 1, 'response_id' => 2]],
+            'checkboxes for a multiple choice question' => [$ids + ['question_id' => 1, 'response_id' => [1, 2]]],
+            'no question id' => [$ids + ['response_id' => 1]],
+        ];
+        foreach ($cases as $name => $inputs) {
+            $before = $this->rowCount('SurveyInput');
+            $this->loginAsStudent();
+            $this->testAction('/evaluations/makeEvaluation/4', $this->surveyPost($inputs));
+            $message = $this->controller->Session->read('Message.flash');
+            $this->assertEqual($message['message'], 'Error: Invalid Id', $name);
+            $this->assertEqual($this->rowCount('SurveyInput'), $before, $name);
+            $this->assertFalse(ClassRegistry::init('EvaluationSubmission')->field('id', ['event_id' => 4, 'submitter_id' => 5]), $name);
+        }
     }
 }

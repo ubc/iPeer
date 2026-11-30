@@ -8,9 +8,9 @@ function getUpcomingTableArray($events) {
         $tmp = array();
         $tmp[] = h($event['Event']['title']);
         if (isset($event['Group']['group_name'])) {
-            $tmp[] = $event['Group']['group_name'];
+            $tmp[] = h($event['Group']['group_name']);
         }
-        $tmp[] = $event['Course']['course'];
+        $tmp[] = h($event['Course']['course']);
         $tmp[] = Toolkit::formatDate($event['Event']['due_date']);
 
         $due = $event['Event']['due_in'];
@@ -58,9 +58,9 @@ function getNonUpcomingTableArray($html, $events, $studentId) {
         }
         if (isset($event['Group']['group_name'])) {
             // NOTE: surveys don't have group names
-            $tmp[] = $event['Group']['group_name'];
+            $tmp[] = h($event['Group']['group_name']);
         }
-        $tmp[] = $event['Course']['course'];
+        $tmp[] = h($event['Course']['course']);
         $tmp[] = Toolkit::formatDate($event['Event']['due_date']);
         if (!empty($event['EvaluationSubmission'])) {
             // expired events have no submissions

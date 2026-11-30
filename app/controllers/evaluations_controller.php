@@ -717,7 +717,7 @@ class EvaluationsController extends AppController
             }
         }
         if ($reason !== null) {
-            CakeLog::write('warning', 'Evaluation save refused for user '.User::get('id').", evaluator $userId, event {$event['Event']['id']}: $reason");
+            CakeLog::write('warning', "Evaluation save refused for user $userId, event {$event['Event']['id']}: $reason");
             $this->Session->setFlash(__('Error: Invalid Id', true));
             $this->redirect('/home/index');
             return null;
@@ -848,10 +848,16 @@ class EvaluationsController extends AppController
             $this->render('simple_eval_form');
         } else {
             $form = $this->params['form'];
-            $memberIds = (array) ($form['memberIDs'] ?? []);
-            if (count((array) ($form['points'] ?? [])) !== count($memberIds)) {
-                // One points value per evaluatee, or the check below refuses.
-                $memberIds[] = 'invalid';
+            // memberIDs, points and comments are lists of the same length,
+            // and each points value is a number or empty. Otherwise the check
+            // below refuses the post.
+            $memberIds = $form['memberIDs'] ?? [];
+            $points = $form['points'] ?? [];
+            $comments = $form['comments'] ?? [];
+            if (!is_array($memberIds) || !is_array($points) || !is_array($comments) ||
+                count($points) !== count($memberIds) || count($comments) !== count($memberIds) ||
+                array_filter($points, fn($p) => !is_scalar($p) || ($p !== '' && !is_numeric($p)))) {
+                $memberIds = ['invalid'];
             }
             $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
                 ['event_id', $form['event_id'] ?? null],
@@ -863,7 +869,7 @@ class EvaluationsController extends AppController
             }
             $evaluator = $evaluatorId;
             // check that all points given are not negative numbers
-            $minimum = min((array) ($form['points'] ?? [0]));
+            $minimum = min($points ?: [0]);
             if ($minimum < 0) {
                 $this->Session->setFlash(__('One or more of your group members have negative points. Please use positive numbers.', true));
                 $this->redirect($this->_formUrl($eventId, $groupId));
@@ -922,10 +928,12 @@ class EvaluationsController extends AppController
                 $this->redirect('/home/index');
                 return;
         }
-        // Students can't submit outside of release date range
+        // Students can't submit outside of release date range. A form that
+        // was open before the close can still be saved for a short time.
         $now = time();
+        $grace = empty($this->data) ? 0 : self::SAVE_GRACE_SECONDS;
         if ($now < strtotime($event['Event']['release_date_begin']) ||
-            $now > strtotime($event['Event']['release_date_end'])) {
+            $now > strtotime($event['Event']['release_date_end']) + $grace) {
             $this->Session->setFlash(__('Error: Survey is unavailable', true));
             $this->redirect('/home/index');
             return;
@@ -949,39 +957,17 @@ class EvaluationsController extends AppController
             $sub['EvaluationSubmission']['date_submitted'] =
                 date('Y-m-d H:i:s');
             $sub['EvaluationSubmission']['event_id'] = $eventId;
-            // Cakephp doesn't know how to deal with the checkboxes response for
-            // "Choose any of..." questions, so have to manually correct data
-            // to create a separate SurveyInput entry for each selected chkbox
-            $chkboxResps = array();
-            foreach ($this->data['SurveyInput'] as $key => &$input) {
-                if (!isset($input['response_id'])) {
-                    continue;
-                }
-                if (is_array($input['response_id'])) {
-                    // the "Choose any of..." questions that has chkboxes
-                    foreach ($input['response_id'] as $respId) {
-                        $tmp = array();
-                        $tmp['event_id'] = $input['event_id'];
-                        $tmp['user_id'] = $input['user_id'];
-                        $tmp['question_id'] = $input['question_id'];
-                        $tmp['response_id'] = $respId;
-                        $tmp['response_text'] = $this->Response->field(
-                            'response', array('id' => $respId));
-                        $chkboxResps[] = $tmp;
-                    }
-                    unset($this->data['SurveyInput'][$key]);
-                }
-                else {
-                    // "Multiple choice" question, just fill in response text
-                    $input['response_text'] = $this->Response->field(
-                        'response', array('id' => $input['response_id']));
-                }
+            $inputs = $this->_surveyInputRows($this->Survey->getQuestions($surveyId),
+                $this->data['SurveyInput'] ?? null, (int) $eventId, $userId);
+            if ($inputs === null) {
+                CakeLog::write('warning', "Survey save refused for user $userId, event $eventId: the posted answers do not match the survey");
+                $this->Session->setFlash(__('Error: Invalid Id', true));
+                $this->redirect('/home/index');
+                return;
             }
-            $this->data['SurveyInput'] = array_merge($this->data['SurveyInput'],
-                $chkboxResps);
             // Try to save SurveyInput first and then the EvaluationSubmission
             // since SurveyInput fails safe (we'll just have some extra entries)
-            if ($this->SurveyInput->saveAll($this->data['SurveyInput']) &&
+            if ((empty($inputs) || $this->SurveyInput->saveAll($inputs)) &&
                 $this->EvaluationSubmission->save($sub)
             ) {
                 CaliperHooks::submit_survey($eventId, $userId);
@@ -1007,6 +993,81 @@ class EvaluationsController extends AppController
         $this->set('userId', $userId);
         $this->set('eventId', $event['Event']['id']);
         $this->render('survey_eval_form');
+    }
+
+    /**
+     * Build the SurveyInput rows to save from a posted survey form. Only the
+     * answers are taken from the post: the event and the user come from the
+     * server, and a posted row id or other field is dropped. Each question
+     * must be in the survey, once, and each chosen response must be one of
+     * the question's options. A "choose any of" question (checkboxes) gives
+     * one row for each chosen response. A question with no answer gives a
+     * row with no response, as the form did before.
+     *
+     * @param array $questions the survey questions, from Survey::getQuestions()
+     * @param mixed $posted    the posted data['SurveyInput']
+     * @param int   $eventId   the event id
+     * @param int   $userId    the signed-in user
+     *
+     * @return array|null the rows, or null when the post does not match
+     */
+    private function _surveyInputRows(array $questions, $posted, int $eventId, int $userId): ?array
+    {
+        if (!is_array($posted)) {
+            return null;
+        }
+        $byId = [];
+        foreach ($questions as $q) {
+            $byId[(int) $q['Question']['id']] = $q;
+        }
+        $rows = [];
+        $seen = [];
+        foreach ($posted as $input) {
+            $questionId = is_array($input) ? ($input['question_id'] ?? null) : null;
+            if (!is_scalar($questionId) || !ctype_digit((string) $questionId) ||
+                !isset($byId[(int) $questionId]) || isset($seen[(int) $questionId])) {
+                return null;
+            }
+            $questionId = (int) $questionId;
+            $seen[$questionId] = true;
+            $question = $byId[$questionId];
+            $options = $question['ResponseOptions'] ?? [];
+            $row = ['event_id' => $eventId, 'user_id' => $userId, 'question_id' => $questionId];
+            $type = $question['Question']['type'];
+            if ($type === 'M' || $type === 'C') {
+                $chosen = $input['response_id'] ?? '';
+                if ($type === 'C' && is_array($chosen)) {
+                    $chosen = array_values(array_filter($chosen, fn($id) => $id !== ''));
+                } elseif ($chosen === '' || $chosen === null) {
+                    $chosen = [];
+                } elseif ($type === 'M' && is_scalar($chosen)) {
+                    $chosen = [$chosen];
+                } else {
+                    return null;
+                }
+                if (empty($chosen)) {
+                    $rows[] = $row;
+                    continue;
+                }
+                foreach ($chosen as $responseId) {
+                    if (!is_scalar($responseId) || !ctype_digit((string) $responseId) ||
+                        !isset($options[(int) $responseId])) {
+                        return null;
+                    }
+                    $rows[] = $row + [
+                        'response_id' => (int) $responseId,
+                        'response_text' => $options[(int) $responseId],
+                    ];
+                }
+            } else {
+                $text = $input['response_text'] ?? '';
+                if (!is_scalar($text)) {
+                    return null;
+                }
+                $rows[] = $row + ['response_text' => (string) $text];
+            }
+        }
+        return $rows;
     }
 
     /**
@@ -1108,24 +1169,15 @@ class EvaluationsController extends AppController
             $this->render('rubric_eval_form');
         } else {
             $form = $this->params['form'];
-            $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
-                ['event_id', $form['event_id'] ?? null],
-                ['group_id', $form['group_id'] ?? null],
-                ['group_event_id', $form['group_event_id'] ?? null],
-                ['evaluator_id', $this->params['data']['Evaluation']['evaluator_id'] ?? null],
-                ['template_id', $form['rubric_id'] ?? null],
-            ], (array) ($form['memberIDs'] ?? []));
-            if ($groupEvent === null) {
-                return;
-            }
-
-            // Student View Mode
-            if(isset($this->params['form']['memberIDs'])){
-                // find out whose evaluation is submitted
-                $targetEvaluatee = null;
-                foreach ($this->params['form']['memberIDs'] as $userId) {
-                    if (isset($this->params['form'][$userId])) {
-                        $targetEvaluatee = $userId;
+            // Student View Mode: each "Save This Section" posts every member
+            // of the form, but saves only the member whose button was
+            // clicked. Only that member is checked, so a change to the group
+            // after the form opened does not refuse the save of another one.
+            $targetEvaluatee = null;
+            if (isset($form['memberIDs'])) {
+                foreach ((array) $form['memberIDs'] as $memberId) {
+                    if (is_scalar($memberId) && isset($form[$memberId])) {
+                        $targetEvaluatee = $memberId;
                         break;
                     }
                 }
@@ -1134,6 +1186,19 @@ class EvaluationsController extends AppController
                     $this->redirect($this->_formUrl($eventId, $groupId));
                     return;
                 }
+            }
+            $groupEvent = $this->_checkEvaluationPost($event, $groupId, $evaluatorId, [
+                ['event_id', $form['event_id'] ?? null],
+                ['group_id', $form['group_id'] ?? null],
+                ['group_event_id', $form['group_event_id'] ?? null],
+                ['evaluator_id', $this->params['data']['Evaluation']['evaluator_id'] ?? null],
+                ['template_id', $form['rubric_id'] ?? null],
+            ], $targetEvaluatee === null ? [] : [$targetEvaluatee]);
+            if ($groupEvent === null) {
+                return;
+            }
+
+            if ($targetEvaluatee !== null) {
 
                 // validation has been modified to only return true
                 /*if (!$this->validRubricEvalComplete($this->params['form'])) {

@@ -787,3 +787,37 @@ test('students answer the self-evaluation questions, and tutors do not get them'
   await expect(ownAnswer(1).getByRole('radio', { checked: true })).toHaveAttribute('value', '7.00');
   await expect(ownAnswer(2)).toHaveText(['n/a']);
 });
+
+// A template can have self-evaluation questions only. The form then has no
+// peer sections, and the student submits their own answers.
+const SELF_ONLY: Mixeval = {
+  name: 'Self-Evaluation Only',
+  availability: 'Private',
+  zeroMark: false,
+  selfEval: true,
+  peer: [],
+  self: WITH_SELF.self,
+};
+
+test('a template with only self-evaluation questions can be submitted', async ({
+  page,
+  testDatabase,
+}) => {
+  await insertMixeval(testDatabase, SELF_ONLY, USERS.instructor1);
+  const eventId = await insertMixedEvent(testDatabase, {
+    template: SELF_ONLY.name,
+    selfEval: 'Enabled',
+  });
+
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await expect(page.getByRole('heading', { name: 'Self-Evaluation Questions' })).toBeVisible();
+  await fillMixevalForm(page, [{ member: ED, self: true, answers: { 1: 2, 2: 'I did great.' } }]);
+  await submitEvaluation(page, submitMixevalButton(page));
+  await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId, 'Detail');
+  const selfPanel = page.locator('#panelSelf');
+  await expect(questionAnswers(selfPanel, 2)).toHaveText([`${ED}:I did great.`]);
+});
