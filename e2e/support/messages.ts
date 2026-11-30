@@ -133,6 +133,11 @@ export const SUBMISSION = {
     'Your answers have been saved. Please answer all the required questions before it can be considered submitted.',
   negativePoints:
     'One or more of your group members have negative points. Please use positive numbers.',
+  // A save after a regroup while the form was open.
+  groupChanged:
+    'Your group changed while you filled in this form. Please check the members and save again.',
+  // A save with ids that the form cannot post.
+  invalidId: 'Error: Invalid Id',
 } as const;
 
 // The message of a saved rubric section. It says what is left to do, as

@@ -5,6 +5,7 @@ import {
   login,
   pageTitle,
   withConfirmation,
+  goodMessage,
 } from '../support/helpers';
 import type { TestDatabase } from '../support/db';
 import {
@@ -15,6 +16,7 @@ import {
   type NewEvent,
 } from '../support/events';
 import { findId, userId } from '../support/insert';
+import { assignToGroup } from '../support/groups';
 import {
   LEFT_GROUP,
   NOT_SUBMITTED,
@@ -34,6 +36,7 @@ import {
   fillAndLeave,
   fillRubricPanel,
   insertRubricSubmission,
+  leaveGroup,
   openEvaluation,
   openResults,
   openRubricPanel,
@@ -49,7 +52,7 @@ import {
   submitRubricButton,
   type RubricMark,
 } from '../support/student';
-import { rubricSectionSaved } from '../support/messages';
+import { SUBMISSION, rubricSectionSaved } from '../support/messages';
 import { collapse, expectTextIgnoringSpace, expectTextInOrder } from '../support/text';
 
 // Ported from app/tests/cases/system/student_rubric.test.php. As in
@@ -867,4 +870,113 @@ test('a section saved just after the close goes to the home page with its messag
   await saveSectionButton(page, ALEX).click();
   await expect(page).toHaveURL(/\/home(\/index)?\/?$/);
   await expect(flashMessage(page)).toHaveText(rubricSectionSaved({ submit: true }));
+});
+
+// ---------------------------------------------------------------------------
+// Regroups. An instructor can change the groups while an event is open.
+
+test('after a member leaves, a student can change a saved section', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertRubricEvent(testDatabase);
+  await insertMarks(testDatabase, eventId, STUDENTS.ed.username, ED_MARKS);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.matt.username);
+
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(rubricPanelHeader(page, ALEX)).toHaveText('Alex Student ( Saved )');
+  await expect(rubricPanelHeader(page, MATT)).toHaveCount(0);
+  const changed: RubricMark = { ...ED_MARKS[0], levels: [3, 3, 4], general: 'good, still' };
+  await fillRubricPanel(page, changed);
+  await saveRubricSection(page, ALEX, rubricSectionSaved());
+  await expectRubricPanel(page, changed);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId, 'Detail');
+  await openEvaluateePanel(page, ALEX);
+  await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
+    detailCells(ED, marksFor(ALEX, [changed]))
+  );
+});
+
+test('a section of a member who left while the form was open is not saved', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertRubricEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillRubricPanel(page, ED_MARKS[0]);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.alex.username);
+  await saveSectionButton(page, ALEX).click();
+
+  // Back on the form, which now lists Matt only.
+  await expect(flashMessage(page)).toHaveText(SUBMISSION.groupChanged);
+  await expect(page).toHaveURL(new RegExp(`/evaluations/makeEvaluation/${eventId}/${GROUP.id}$`));
+  await expect(rubricPanelHeader(page, MATT)).toBeVisible();
+  await expect(rubricPanelHeader(page, ALEX)).toHaveCount(0);
+});
+
+// The whole flow of a regroup after a submission, with the group changed
+// through the group edit page.
+test('after the instructor adds a member, a submitted student evaluates them too', async ({
+  page,
+  testDatabase,
+}) => {
+  const HUI = STUDENTS.hui.name;
+  const eventId = await insertRubricEvent(testDatabase);
+
+  // Ed saves each section and submits through the form.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillRubricPanel(page, ED_MARKS[0]);
+  await saveRubricSection(page, ALEX, rubricSectionSaved({ submit: true }));
+  await fillRubricPanel(page, ED_MARKS[1]);
+  await saveRubricSection(page, MATT, rubricSectionSaved({ submit: true }));
+  await submitEvaluation(page, submitRubricButton(page));
+  await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
+
+  // The instructor adds Hui to the group.
+  await login(page, USERS.instructor1);
+  await page.goto(`/groups/edit/${GROUP.id}`);
+  await assignToGroup(page, [STUDENTS.hui]);
+  await page.getByRole('button', { name: 'Edit Group', exact: true }).click();
+  await expect(goodMessage(page)).toBeVisible();
+
+  // Hui has not submitted, and nobody has marks for Hui: the Detail page
+  // has a panel only for a member who received marks.
+  await openGroupResults(page, eventId, 'Detail');
+  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI);
+  await expect(evaluateePanel(page, ALEX)).toBeVisible();
+  await expect(evaluateePanel(page, HUI)).toHaveCount(0);
+
+  // Ed opens the submitted evaluation again. It has a section for Hui, not
+  // saved yet. A save of a submitted evaluation does not ask for a submit.
+  // The home page still lists the evaluation as submitted: it does not show
+  // that there is a new member to evaluate.
+  await login(page, STUDENTS.ed.username);
+  await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(rubricPanelHeader(page, ALEX)).toHaveText('Alex Student ( Saved )');
+  await expect(rubricPanelHeader(page, HUI)).toHaveText('Hui Student - (click to expand)');
+  const huiMark: RubricMark = {
+    member: HUI,
+    levels: [4, 3, 5],
+    comments: ['joined in quickly', 'helps others', 'always on time'],
+    general: 'a good addition',
+  };
+  await fillRubricPanel(page, huiMark);
+  await saveRubricSection(page, HUI, rubricSectionSaved());
+  await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
+
+  // Ed's marks are complete again.
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId, 'Detail');
+  await openEvaluateePanel(page, HUI);
+  await expect(evaluatorRow(page, HUI, ED).getByRole('cell')).toHaveText(detailCells(ED, huiMark));
+  await openEvaluateePanel(page, ALEX);
+  await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
+    detailCells(ED, marksFor(ALEX, ED_MARKS))
+  );
 });

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '../support/test';
 import { flashMessage, goodMessage, labelledTable, login, pageTitle } from '../support/helpers';
 import { waitForAjaxList } from '../support/ajax-list';
+import { assignToGroup } from '../support/groups';
 import type { TestDatabase } from '../support/db';
 import {
   endSubmissions,
@@ -26,6 +27,8 @@ import {
   fillAndLeave,
   fillSimpleEvaluation,
   insertSimpleSubmission,
+  leaveGroup,
+  moveToGroup,
   openEvaluation,
   openResults,
   setRelativeWeight,
@@ -524,4 +527,220 @@ test('an event without details shows the rating only', async ({ page, testDataba
   await login(page, STUDENTS.alex.username);
   await openResults(page, TITLE, GROUP.name);
   await expectSimpleResult(page, { rating: '120.00' });
+});
+
+// A tutor of the group evaluates every student and is not evaluated, so the
+// tutor's form lists all three students: 300 points.
+test('a tutor submits the evaluation through the form', async ({ page, testDatabase }) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  const marks: SimpleMark[] = [
+    { member: ED, points: 85, comment: 'Does his fair share of work' },
+    { member: ALEX, points: 140, comment: 'Knows what he is doing' },
+    { member: MATT, points: 75, comment: 'Does his work efficiently' },
+  ];
+  await login(page, TUTORS.tutor1.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, marks);
+  await expectSimpleStatus(page, ALL_FILLED);
+  await submitEvaluation(page);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expectRow(page, TUTOR, ['85.00', '140.00', '75.00']);
+  await expectComments(page, TUTOR, marks);
+});
+
+// With self-evaluation on, a student also gives points to themself: Ed
+// evaluates three members and distributes 300 points.
+test('a student evaluates themself too when self-evaluation is on', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertSimpleEvent(testDatabase, { selfEval: 'Enabled' });
+  const marks: SimpleMark[] = [
+    { member: ED, points: 70, comment: 'I did my part' },
+    { member: ALEX, points: 135, comment: 'A very great group member' },
+    { member: MATT, points: 95, comment: 'Very responsible.' },
+  ];
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, marks);
+  await expectSimpleStatus(page, ALL_FILLED);
+  await submitEvaluation(page);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expectRow(page, ED, ['70.00', '135.00', '95.00']);
+  await expectComments(page, ED, marks);
+});
+
+// ---------------------------------------------------------------------------
+// Regroups. An instructor can change the groups while an event is open.
+
+const LAZY = MECH328_GROUPS.lazyEngineers;
+
+test('after a member leaves, a student can change their submitted evaluation', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  await insertMarks(testDatabase, eventId, STUDENTS.ed.username, ED_MARKS);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.matt.username);
+
+  // The form lists the members as they are now: Alex only, 100 points.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(simplePoints(page, ALEX)).toBeVisible();
+  await expect(simplePoints(page, MATT)).toHaveCount(0);
+  const mark: SimpleMark = { member: ALEX, points: 100, comment: 'Still a great member' };
+  await fillSimpleEvaluation(page, [mark]);
+  await expectSimpleStatus(page, ALL_FILLED);
+  await submitEvaluation(page);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expectComments(page, ED, [mark]);
+});
+
+test('a student moved to another group submits in the new group', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  await insertMarks(testDatabase, eventId, STUDENTS.ed.username, ED_MARKS);
+  await moveToGroup(testDatabase, GROUP.id, LAZY.id, STUDENTS.ed.username);
+
+  // Ed evaluates the four other members of Lazy Engineers: 400 points.
+  const marks: SimpleMark[] = [
+    { member: 'Hui Student', points: 110, comment: 'Helpful' },
+    { member: 'Bowinn Student', points: 90, comment: 'Quiet but solid' },
+    { member: 'Joe Student', points: 125, comment: 'Led the meetings' },
+    { member: MATT, points: 75, comment: 'Joined late' },
+  ];
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, LAZY.name);
+  await fillSimpleEvaluation(page, marks);
+  await expectSimpleStatus(page, ALL_FILLED);
+  await submitEvaluation(page);
+
+  await login(page, USERS.instructor1);
+  await page.goto(`/evaluations/viewEvaluationResults/${eventId}/${LAZY.id}`);
+  await expect(pageTitle(page)).toHaveText(`${fullName(COURSES.mech328)} > ${TITLE} > Results`);
+  await expectComments(page, ED, marks);
+});
+
+test('a save after a member left while the form was open asks to check the members', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, ED_MARKS);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.matt.username);
+  await submitButton(page).click();
+
+  // Back on the form, which now lists Alex only. Nothing was saved.
+  await expect(flashMessage(page)).toHaveText(SUBMISSION.groupChanged);
+  await expect(page).toHaveURL(new RegExp(`/evaluations/makeEvaluation/${eventId}/${GROUP.id}$`));
+  await expect(simplePoints(page, MATT)).toHaveCount(0);
+  await expect(simplePoints(page, ALEX)).toHaveValue('0');
+
+  const mark: SimpleMark = { member: ALEX, points: 100, comment: 'Still a great member' };
+  await fillSimpleEvaluation(page, [mark]);
+  await submitEvaluation(page);
+  await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
+});
+
+test('a save after the student moved while the form was open goes to the new group', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, ED_MARKS);
+  await moveToGroup(testDatabase, GROUP.id, LAZY.id, STUDENTS.ed.username);
+  await submitButton(page).click();
+
+  await expect(flashMessage(page)).toHaveText(SUBMISSION.groupChanged);
+  await expect(page).toHaveURL(new RegExp(`/evaluations/makeEvaluation/${eventId}/${LAZY.id}$`));
+  await expect(simplePoints(page, 'Hui Student')).toBeVisible();
+  await expect(simplePoints(page, ALEX)).toHaveCount(0);
+});
+
+// A post that the form cannot make is refused without a save.
+test('a changed event id in the form is refused', async ({ page, testDatabase }) => {
+  const eventId = await insertSimpleEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, ED_MARKS);
+  await page
+    .locator('input[type=hidden][name="event_id"]')
+    .evaluate((input) => ((input as HTMLInputElement).value = '1'));
+  await submitButton(page).click();
+
+  await expect(flashMessage(page)).toHaveText(SUBMISSION.invalidId);
+  await expectOnHome(page, 'Due', TITLE, GROUP.name);
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expect(evaluatorHeading(page, ED)).toHaveCount(0);
+});
+
+// The whole flow of a regroup after a submission, with the group changed
+// through the group edit page.
+test('after the instructor adds a member, a submitted student evaluates them too', async ({
+  page,
+  testDatabase,
+}) => {
+  const HUI = STUDENTS.hui.name;
+  const eventId = await insertSimpleEvent(testDatabase);
+
+  // Ed submits through the form.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillSimpleEvaluation(page, ED_MARKS);
+  await submitEvaluation(page);
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expectRow(page, ED, ['-', '120.00', '80.00']);
+
+  // The instructor adds Hui to the group.
+  await page.goto(`/groups/edit/${GROUP.id}`);
+  await assignToGroup(page, [STUDENTS.hui]);
+  await page.getByRole('button', { name: 'Edit Group', exact: true }).click();
+  await expect(goodMessage(page)).toBeVisible();
+
+  // Ed's submission has no mark for Hui, and Hui has not submitted.
+  await openGroupResults(page, eventId);
+  const columns = (await memberColumns(page).allTextContents()).map((c) => c.trim());
+  expect(columns).toContain(HUI);
+  const cell = (member: string) => rowCells(page, ED).nth(columns.indexOf(member));
+  await expect(cell(HUI)).toHaveText('-');
+  await expect(cell(ALEX)).toHaveText('120.00');
+  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI);
+
+  // Ed opens the submitted evaluation again. The form lists Hui with no
+  // points: three members now, so 300 points.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(simplePoints(page, HUI)).toHaveValue('0');
+  await expectSimpleStatus(
+    page,
+    'Please allocate 100 more points. There are still 1 comments to be filled.'
+  );
+  await expect(submitButton(page)).toBeDisabled();
+  const huiMark: SimpleMark = { member: HUI, points: 100, comment: 'Settled in quickly' };
+  await fillSimpleEvaluation(page, [huiMark]);
+  await expectSimpleStatus(page, ALL_FILLED);
+  await submitEvaluation(page);
+
+  // Ed's row is complete again.
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId);
+  await expect(cell(HUI)).toHaveText('100.00');
+  await expect(cell(ALEX)).toHaveText('120.00');
+  await expect(cell(MATT)).toHaveText('80.00');
+  await expectComments(page, ED, [...ED_MARKS, huiMark]);
 });

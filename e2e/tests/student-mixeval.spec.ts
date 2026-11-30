@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '../support/test';
-import { flashMessage, labelledTable, login, pageTitle } from '../support/helpers';
+import { flashMessage, goodMessage, labelledTable, login, pageTitle } from '../support/helpers';
 import type { TestDatabase } from '../support/db';
 import {
   endSubmissions,
@@ -9,6 +9,7 @@ import {
   type NewEvent,
 } from '../support/events';
 import { userId } from '../support/insert';
+import { assignToGroup } from '../support/groups';
 import { insertMixeval, type Mixeval } from '../support/mixevals';
 import {
   LEFT_GROUP,
@@ -28,6 +29,7 @@ import {
   fillMixevalForm,
   insertMixevalSubmission,
   mixevalQuestion,
+  leaveGroup,
   openEvaluation,
   openResults,
   questionAnswers,
@@ -820,4 +822,101 @@ test('a template with only self-evaluation questions can be submitted', async ({
   await openGroupResults(page, eventId, 'Detail');
   const selfPanel = page.locator('#panelSelf');
   await expect(questionAnswers(selfPanel, 2)).toHaveText([`${ED}:I did great.`]);
+});
+
+// ---------------------------------------------------------------------------
+// Regroups. An instructor can change the groups while an event is open.
+
+test('after a member leaves, a student can change their submitted evaluation', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertMixedEvent(testDatabase);
+  await insertMarks(testDatabase, eventId, STUDENTS.ed.username, ED_MARKS);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.matt.username);
+
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(page.getByRole('region', { name: ALEX, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: MATT, exact: true })).toHaveCount(0);
+  const changed: MixevalMark = {
+    member: ALEX,
+    answers: { ...ED_MARKS[0].answers, 5: 'more than ever' },
+  };
+  await fillMixevalForm(page, [changed]);
+  await submitEvaluation(page, submitMixevalButton(page));
+
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId, 'Detail');
+  await openEvaluateePanel(page, ALEX);
+  await expect(panelAnswers(page, ALEX, 5)).toHaveText([/more than ever$/]);
+});
+
+test('a save after a member left while the form was open asks to check the members', async ({
+  page,
+  testDatabase,
+}) => {
+  const eventId = await insertMixedEvent(testDatabase);
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillMixevalForm(page, ED_MARKS);
+  await leaveGroup(testDatabase, GROUP.id, STUDENTS.matt.username);
+  await submitMixevalButton(page).click();
+
+  // Back on the form, which now lists Alex only. Nothing was saved.
+  await expect(flashMessage(page)).toHaveText(SUBMISSION.groupChanged);
+  await expect(page).toHaveURL(new RegExp(`/evaluations/makeEvaluation/${eventId}/${GROUP.id}$`));
+  await expect(page.getByRole('region', { name: MATT, exact: true })).toHaveCount(0);
+  await expectOnHome(page, 'Due', TITLE, GROUP.name);
+});
+
+// The whole flow of a regroup after a submission, with the group changed
+// through the group edit page.
+test('after the instructor adds a member, a submitted student evaluates them too', async ({
+  page,
+  testDatabase,
+}) => {
+  const HUI = STUDENTS.hui.name;
+  const eventId = await insertMixedEvent(testDatabase);
+
+  // Ed submits through the form.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name);
+  await fillMixevalForm(page, ED_MARKS);
+  await submitEvaluation(page, submitMixevalButton(page));
+
+  // The instructor adds Hui to the group.
+  await login(page, USERS.instructor1);
+  await page.goto(`/groups/edit/${GROUP.id}`);
+  await assignToGroup(page, [STUDENTS.hui]);
+  await page.getByRole('button', { name: 'Edit Group', exact: true }).click();
+  await expect(goodMessage(page)).toBeVisible();
+
+  // Hui has not submitted, and nobody has answered about Hui: Ed is the
+  // only one who submitted.
+  await openGroupResults(page, eventId, 'Detail');
+  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI);
+  await openEvaluateePanel(page, HUI);
+  await expect(panelAnswers(page, HUI, 5)).toHaveText(['N/A']);
+
+  // Ed opens the submitted evaluation again. It has questions about Hui,
+  // with no answers yet.
+  await login(page, STUDENTS.ed.username);
+  await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
+  await expect(page.getByRole('region', { name: HUI, exact: true })).toBeVisible();
+  await expectMixevalForm(page, ED_MARKS);
+  const huiMark: MixevalMark = {
+    member: HUI,
+    answers: { 1: 3, 2: 4, 3: 5, 4: 'yes', 5: 'fits in well' },
+  };
+  await fillMixevalForm(page, [huiMark]);
+  await submitEvaluation(page, submitMixevalButton(page));
+
+  // Ed's answers are complete again. Ed is still the only one who answered.
+  await login(page, USERS.instructor1);
+  await openGroupResults(page, eventId, 'Detail');
+  await openEvaluateePanel(page, HUI);
+  await expect(panelAnswers(page, HUI, 5)).toHaveText([/fits in well$/]);
+  await openEvaluateePanel(page, ALEX);
+  await expect(panelAnswers(page, ALEX, 5)).toHaveText([/definitely$/]);
 });

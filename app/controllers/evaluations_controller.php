@@ -653,7 +653,11 @@ class EvaluationsController extends AppController
      * listed ones, each once (the form posts them all at once). Saves are
      * accepted until SAVE_GRACE_SECONDS after the release window closes.
      *
-     * On refusal, this sets the flash, logs a warning and redirects.
+     * On refusal, this logs a warning, sets the flash and redirects. When
+     * the group changed after the form opened (the evaluator moved to
+     * another group of the event, or a member joined or left), it goes back
+     * to the current form with a message that says so. Any other refusal
+     * goes to the home page with "Error: Invalid Id".
      *
      * @param array $event      the event (Event key)
      * @param mixed $groupId    the group id from the URL
@@ -681,11 +685,29 @@ class EvaluationsController extends AppController
         }
         $members = array_map('intval', array_values($members));
 
+        // A refusal for a group change sends the student back to the form
+        // with a message: a regroup while the form was open is normal. Any
+        // other refusal is a post that the form cannot make.
         $reason = null;
+        $groupChanged = false;
+        $formGroupId = $groupId;
         if (empty($groupEvent)) {
             $reason = 'the group is not in the event';
         } elseif (!in_array($userId, $members, true)) {
             $reason = 'the user is not a member of the group';
+            $newGroupId = $this->GroupsMembers->field('GroupsMembers.group_id', [
+                'GroupsMembers.user_id' => $userId,
+                'GroupsMembers.group_id' => Set::extract('/GroupEvent/group_id',
+                    $this->GroupEvent->find('all', [
+                        'conditions' => ['GroupEvent.event_id' => $event['Event']['id']],
+                        'fields' => ['GroupEvent.group_id'],
+                        'recursive' => -1,
+                    ])),
+            ]);
+            if ($newGroupId) {
+                $groupChanged = true;
+                $formGroupId = $newGroupId;
+            }
         } else {
             $expected = [
                 'event_id' => $event['Event']['id'],
@@ -700,31 +722,44 @@ class EvaluationsController extends AppController
                     break;
                 }
             }
-            // The evaluatees the form lists: enrolled members, no tutors, and
-            // the evaluator only when the event has self-evaluation.
-            $listed = array_map('intval', Set::extract('/User/id',
-                $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], $userId)));
-            foreach ($evaluatees as $evaluatee) {
-                if ($reason !== null) {
-                    break;
+            if ($reason === null) {
+                $given = [];
+                foreach ($evaluatees as $evaluatee) {
+                    if (!is_scalar($evaluatee) || !ctype_digit((string) $evaluatee)) {
+                        $reason = 'an evaluatee id is not an integer';
+                        break;
+                    }
+                    $given[] = (int) $evaluatee;
                 }
-                if (!ctype_digit((string) $evaluatee) || !in_array((int) $evaluatee, $listed, true)) {
-                    $reason = 'an evaluatee is not on the form';
+                if ($reason === null && count(array_unique($given)) !== count($given)) {
+                    $reason = 'an evaluatee is posted twice';
                 }
             }
-            if ($reason === null && $allListed) {
-                $given = array_map('intval', $evaluatees);
+            if ($reason === null) {
+                // The evaluatees the form lists: enrolled members, no tutors,
+                // and the evaluator only when the event has self-evaluation.
+                $listed = array_map('intval', Set::extract('/User/id',
+                    $this->User->getEventGroupMembersNoTutors($groupId, $event['Event']['self_eval'], $userId)));
                 sort($given);
                 sort($listed);
-                if ($given !== $listed) {
+                if (array_diff($given, $listed)) {
+                    $reason = 'an evaluatee is not on the form';
+                    $groupChanged = true;
+                } elseif ($allListed && $given !== $listed) {
                     $reason = 'the evaluatees are not the ones on the form';
+                    $groupChanged = true;
                 }
             }
         }
         if ($reason !== null) {
             CakeLog::write('warning', "Evaluation save refused for user $userId, event {$event['Event']['id']}: $reason");
-            $this->Session->setFlash(__('Error: Invalid Id', true));
-            $this->redirect('/home/index');
+            if ($groupChanged) {
+                $this->Session->setFlash(__('Your group changed while you filled in this form. Please check the members and save again.', true));
+                $this->redirect($this->_formUrl($event, $formGroupId));
+            } else {
+                $this->Session->setFlash(__('Error: Invalid Id', true));
+                $this->redirect('/home/index');
+            }
             return null;
         }
 

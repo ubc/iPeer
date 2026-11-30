@@ -583,15 +583,9 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
     {
         $cases = [
             'another evaluator' => ['/evaluations/makeEvaluation/1/1', $this->simplePost([], 6)],
-            'an evaluatee of another group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 31]])],
-            'self without self-evaluation' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [5, 6]])],
             'a non-integer evaluatee id' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, '7.5']])],
-            'the tutor of the group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 35]])],
             'another event in the form' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['event_id' => 2])],
-            'a group the user is not in' => ['/evaluations/makeEvaluation/1/2', $this->simplePost(['group_id' => 2, 'memberIDs' => [31, 32]])],
             'one evaluatee twice' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 6], 'points' => [0, 200]])],
-            'an evaluatee left out' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6], 'points' => [200], 'comments' => ['good']])],
-            'no evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [], 'points' => [], 'comments' => []])],
             'more points than evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['points' => [100, 50, 50]])],
             'points that are not numbers' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['points' => ['abc', 200]])],
             'one evaluatee as a single value' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => 6, 'points' => 200, 'comments' => 'good'])],
@@ -604,6 +598,106 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
             $this->assertEqual($message['message'], 'Error: Invalid Id', $name);
             $this->assertEqual($this->rowCount('EvaluationSimple'), $before, $name);
         }
+    }
+
+    const GROUP_CHANGED = 'Your group changed while you filled in this form. Please check the members and save again.';
+
+    private function assertGroupChanged(string $model, int $before, string $name = '')
+    {
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], self::GROUP_CHANGED, $name);
+        $this->assertEqual($this->rowCount($model), $before, $name);
+    }
+
+    // Posts that do not match the group as it is now, as after a regroup
+    // while the form was open. They are refused with a message that says so.
+    function testSimpleSaveRefusesAPostForAGroupThatChanged()
+    {
+        $cases = [
+            'an evaluatee of another group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 31]])],
+            'self without self-evaluation' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [5, 6]])],
+            'the tutor of the group' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6, 35]])],
+            'a group the user is not in now' => ['/evaluations/makeEvaluation/1/2', $this->simplePost(['group_id' => 2, 'memberIDs' => [31, 32]])],
+            'an evaluatee left out' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [6], 'points' => [200], 'comments' => ['good']])],
+            'no evaluatees' => ['/evaluations/makeEvaluation/1/1', $this->simplePost(['memberIDs' => [], 'points' => [], 'comments' => []])],
+        ];
+        foreach ($cases as $name => [$url, $post]) {
+            $before = $this->rowCount('EvaluationSimple');
+            $this->loginAsStudent();
+            $this->testAction($url, $post);
+            $this->assertGroupChanged('EvaluationSimple', $before, $name);
+        }
+    }
+
+    // A member who left after the form opened.
+    function testSimpleSaveRefusesAPostWithAMemberWhoLeft()
+    {
+        ClassRegistry::init('GroupsMembers')->deleteAll(['group_id' => 1, 'user_id' => 7], false);
+        $before = $this->rowCount('EvaluationSimple');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $this->assertGroupChanged('EvaluationSimple', $before);
+    }
+
+    // A student moved to another group after the form opened.
+    function testSimpleSaveRefusesAPostOfAStudentWhoMoved()
+    {
+        ClassRegistry::init('GroupsMembers')->updateAll(['GroupsMembers.group_id' => 2], ['GroupsMembers.group_id' => 1, 'GroupsMembers.user_id' => 5]);
+        $before = $this->rowCount('EvaluationSimple');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $this->assertGroupChanged('EvaluationSimple', $before);
+    }
+
+    function testRubricSectionSaveRefusesAMemberWhoLeft()
+    {
+        ClassRegistry::init('GroupsMembers')->deleteAll(['group_id' => 1, 'user_id' => 6], false);
+        $before = $this->rowCount('EvaluationRubric');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/2/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'form' => [
+                'event_id' => 2, 'group_id' => 1, 'group_event_id' => 3, 'rubric_id' => 1,
+                'memberIDs' => [6, 7], '6' => 'Submit',
+                'selected_lom_6_1' => 1, 'selected_lom_6_2' => 2, 'selected_lom_6_3' => 3,
+                '6comments' => ['one', 'two', 'three'], '6gen_comment' => 'general',
+            ],
+            'data' => ['Evaluation' => ['evaluator_id' => 5]],
+        ]);
+
+        $this->assertGroupChanged('EvaluationRubric', $before);
+    }
+
+    function testMixevalSaveRefusesAMemberWhoLeft()
+    {
+        ClassRegistry::init('GroupsMembers')->deleteAll(['group_id' => 1, 'user_id' => 7], false);
+        $before = $this->rowCount('EvaluationMixeval');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/3/1', [
+            'fixturize' => true,
+            'method' => 'post',
+            'data' => [
+                'data' => ['submitter_id' => 5, 'event_id' => 3, 'template_id' => 1, 'grp_event_id' => 5, 'members' => 2],
+                6 => ['Evaluation' => $this->mixevalRow(6), 'EvaluationMixeval' => $this->mixevalAnswers()],
+                7 => ['Evaluation' => $this->mixevalRow(7), 'EvaluationMixeval' => $this->mixevalAnswers()],
+            ],
+        ]);
+
+        $this->assertGroupChanged('EvaluationMixeval', $before);
+    }
+
+    // A student in no group of the event is not a group change.
+    function testSimpleSaveOfAStudentInNoGroupOfTheEventIsInvalid()
+    {
+        ClassRegistry::init('GroupsMembers')->deleteAll(['user_id' => 5], false);
+        $before = $this->rowCount('EvaluationSimple');
+        $this->loginAsStudent();
+        $this->testAction('/evaluations/makeEvaluation/1/1', $this->simplePost());
+
+        $this->assertRefused('EvaluationSimple', $before);
     }
 
     function testMakeEvaluationIgnoresAStudentIdFromAStudent()
