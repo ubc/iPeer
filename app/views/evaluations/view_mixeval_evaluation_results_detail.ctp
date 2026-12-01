@@ -87,7 +87,7 @@ if ($viewReleaseBtns && array_filter((array) $evalResult)) { ?>
         <div id="panelSelfHeader" class="panelheader">
             <?php echo __('Self-Evaluation', true)?>
         </div>
-        <div style="height: 200px;text-align: center;" id="panel1Content" class="panelContent">
+        <div style="height: 200px;text-align: center;" id="panelSelfContent" class="panelContent">
             <div id='mixeval_result'>
             <?php
             $zero_mark = $mixeval['Mixeval']['zero_mark'];
@@ -107,7 +107,7 @@ if ($viewReleaseBtns && array_filter((array) $evalResult)) { ?>
             <div id="panel<?php echo $evaluteeId?>Header" class="panelheader">
                 <?php echo __('Evaluatee', true).': '.$memberList[$evaluteeId]?>
             </div>
-            <div style="height: 200px;text-align: center;" id="panel1Content" class="panelContent">
+            <div style="height: 200px;text-align: center;" id="panel<?php echo $evaluteeId?>Content" class="panelContent">
             <br><b><?php
             $scores = array_intersect_key($scores, $required);
             $deduction = number_format(array_sum($scores) * $penalty[$evaluteeId]/100, 2);

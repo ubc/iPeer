@@ -10,7 +10,7 @@ echo $html->script('ricoaccordion');
 <?php echo $this->element('evaluations/view_event_info', array('controller'=>'evaluations', 'event'=>$event));?>
 <br>
 
-<h3><?php __('Summary')?>
+<h3><span id='detail-summary'><?php __('Summary')?></span>
   (<?php echo $this->Html->link(__('Basic', true), "/evaluations/viewEvaluationResults/".$event['Event']['id']."/".$event['Group']['id']."/Basic")?> |
     <?php echo $html->link(__('Detail', true), "/evaluations/viewEvaluationResults/".$event['Event']['id']."/".$event['Group']['id']."/Detail")?> )</h3>
 
@@ -48,7 +48,7 @@ if (!empty($notInGroup)) {
     <input type="hidden" name="display_format" value="Detail" />
 <br>
 <?php if (!empty($scoreRecords)) { ?>
-<table class="standardtable">
+<table class="standardtable" aria-labelledby="detail-summary">
     <?php echo $html->tableHeaders($this->Evaluation->getRubricSummaryTableHeader($rubric['Rubric']['total_marks'], $rubric['RubricsCriteria']));?>
     <?php echo $html->tableCells($this->Evaluation->getRubricSummaryTable($memberList, Set::extract($notInGroup, '/User/id'), $scoreRecords, $penalties, $rubric['Rubric']['total_marks'])); ?>
     <tr align="center"><td colspan="<?php echo $rubric['Rubric']['criteria']+2; ?>">
@@ -93,7 +93,7 @@ if ($viewReleaseBtns && !empty($scoreRecords)) { ?>
         <div id="panel<?php echo $userId?>Header" class="panelheader">
             <?php echo __('Evaluatee: ', true).$memberList[$userId];?>
         </div>
-        <div style="height: 200px;text-align: center;" id="panel1Content" class="panelContent">
+        <div style="height: 200px;text-align: center;" id="panel<?php echo $userId?>Content" class="panelContent">
             <br><?php
                 $deduction = number_format($row['total'] * ($penalties[$userId] / 100), 2);
                 $percent = ($rubric['Rubric']['total_marks'] > 0) ? number_format($scaled[$userId]/$rubric['Rubric']['total_marks']*100) : 0;

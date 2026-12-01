@@ -244,7 +244,7 @@ class EvaluationHelper extends AppHelper
      */
     function getReviewButton($event, $displayFormat)
     {
-        $button = '<form name="evalForm" id="evalForm" method="POST" action="'.$this->Html->url('markEventReviewed').'">'.
+        $button = '<form method="POST" action="'.$this->Html->url('markEventReviewed').'">'.
               '<input type="hidden" name="event_id" value="'.$event['Event']['id'].'" />'.
               '<input type="hidden" name="group_id" value="'.$event['Group']['id'].'" />'.
               '<input type="hidden" name="course_id" value="'.$event['Event']['course_id'].'" />'.
@@ -290,7 +290,7 @@ class EvaluationHelper extends AppHelper
     {
         $body = array();
         unset($status['grades']);
-        $button = '<form name="evalForm" id="evalForm" method="POST" action="'.$this->Html->url('markCommentRelease').'">'.
+        $button = '<form method="POST" action="'.$this->Html->url('markCommentRelease').'">'.
             '<input type="hidden" name="group_event_id" value="'.$grpEventId.'" />';
         
         foreach ($status as $id => $details) {

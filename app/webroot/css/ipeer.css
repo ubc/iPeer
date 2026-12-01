@@ -264,6 +264,12 @@ strong {
 .standardtable tr:last-child td:last-child, .standardtable thead:only-child tr:last-child th:last-child {
     border-bottom-right-radius: 4px;
 }
+/* A table with a body for each group, such as each evaluator: only the last
+   row of the table has no line under it and round corners. */
+.standardtable tbody:not(:last-child) > tr:last-child > td {
+    border-bottom: solid 1px #e9e9e9;
+    border-radius: 0;
+}
 
 .progressbar,
 .progressbar-wrapper {

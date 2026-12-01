@@ -36,7 +36,8 @@ if(!isset($viewMode)){
         <?php else: ?>
             <input type="hidden" name="selected_lom_<?php echo $userId.'_'.$i?>" value="" size="4" >
         <?php endif ?>
-    <tr>
+    <?php // The browser tests find a criterion by its number. ?>
+    <tr data-criterion="<?php echo (int) $i ?>">
         <th style="text-align: left; padding: 0.5em;">
             <?php echo '<font id="'.h($userId).'criteria'.h($i).'">'.h($criteria['criteria'])?></font><br><br>
             <i><?php echo $criteria['multiplier']?><?php __(' mark(s)')?></i>
@@ -51,8 +52,15 @@ if(!isset($viewMode)){
             if (isset($evaluation['EvaluationDetail'][$i-1]['EvaluationRubricDetail']['selected_lom'])) {
                 if ($evaluation['EvaluationDetail'][$i-1]['EvaluationRubricDetail']['selected_lom'] == $lom['lom_num']) $check = "checked";
             }?>
+            <?php
+            // Named by the level and its text, such as 'Level 3: Good'.
+            // h() gives '' for text that is not valid UTF-8; then the level alone.
+            $level = sprintf(__('Level %d', true), $lom['lom_num']);
+            $levelName = h($level.($lom['lom_comment'] === '' || $lom['lom_comment'] === null ? '' : ': '.$lom['lom_comment'])) ?: $level;
+            ?>
             <div>
                 <input name="<?php echo $userId.'criteria_points_'.$i?>" type="radio" value="<?php echo $mark_value?>"
+                    aria-label="<?php echo $levelName ?>"
                     onClick="document.evalForm.selected_lom_<?php echo $userId."_".$i?>.value=<?php echo $lom['lom_num']?>;document.evalForm.member_<?php echo $userId; ?>_updated.value=1;"
                     <?php echo $check?>/>
             </div>
@@ -68,6 +76,7 @@ if(!isset($viewMode)){
         <?php if ($evaluate): ?>
         <td>
             <textarea cols="20" rows="2" name="<?php echo $userId?>comments[]"
+                aria-labelledby="<?php echo h($userId).'criteria'.h($i) ?>"
                 class="char-limited"
                 maxlength="5000"
                 data-counter-id="eval-criteria-comment-<?php echo $userId.'-'.$i?>"
@@ -84,8 +93,8 @@ if(!isset($viewMode)){
         <?php if (!$evaluate): ?>
         <td colspan="<?php echo $LOM_num+1?>" align="right"><?php __('Total Marks')?>: <?php echo $data['Rubric']['total_marks']?></td>
         <?php else: ?>
-        <td colspan="<?php echo $LOM_num+2?>" align="center" class="tableheader2"><?php echo __('General Comments', true).$reqCom ?><br>
-            <textarea cols="80" rows="2" name="<?php echo $userId?>gen_comment"
+        <td colspan="<?php echo $LOM_num+2?>" align="center" class="tableheader2"><label for="gen-comment-<?php echo $userId?>"><?php echo __('General Comments', true).$reqCom ?></label><br>
+            <textarea cols="80" rows="2" name="<?php echo $userId?>gen_comment" id="gen-comment-<?php echo $userId?>"
                 class="char-limited"
                 maxlength="5000"
                 data-counter-id="eval-gen-comment-<?php echo $userId?>"

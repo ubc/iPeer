@@ -154,10 +154,10 @@ test('an inactive course gets limited access and is listed apart', async ({ page
   await expect(page.getByRole('link', { name: 'List Evaluation Events' })).toBeVisible();
 
   await page.goto('/home');
-  const inactive = page.locator(
-    "xpath=//h2[normalize-space()='Inactive Courses']/following-sibling::div[@class='course']"
-  );
-  await expect(inactive.filter({ hasText: 'EECE 450 101 - Course To Deactivate' })).toHaveCount(1);
+  const inactive = page.getByRole('region', { name: 'Inactive Courses', exact: true });
+  await expect(
+    inactive.getByRole('heading', { name: 'EECE 450 101 - Course To Deactivate', exact: true })
+  ).toHaveCount(1);
 });
 
 test('an admin can delete a course', async ({ page }) => {

@@ -84,7 +84,7 @@ if (!empty($results['Dropped'])) {
         else if (in_array($member['User']['id'], $results['Incomplete'])) {
             $class = "class='red'";
         }
-        echo "<th $class>" . $member['User']['full_name'] . '</th>';
+        echo "<th scope='col' data-member-id='".(int) $member['User']['id']."' $class>" . $member['User']['full_name'] . '</th>';
     }
     ?>
 </tr>
@@ -100,8 +100,8 @@ foreach ($results['evaluators'] as $evaluatorId => $evaluator) {
     else if (in_array($evaluatorId, $results['Incomplete'])) {
         $class = "class='red'";
     }
-    echo '<tr>';
-    echo "<th $class>" . $evaluator['User']['full_name'] . '</th>';
+    echo "<tr data-evaluator-id='".(int) $evaluatorId."'>";
+    echo "<th scope='row' $class>" . $evaluator['User']['full_name'] . '</th>';
     foreach ($results['evaluatees'] as $evaluatee) {
         $evaluateeId = $evaluatee['User']['id'];
         $score = '-';
@@ -122,7 +122,7 @@ foreach ($results['evaluators'] as $evaluatorId => $evaluator) {
 </tr>
 
 <tr>
-    <th><?php __('Total'); ?></th>
+    <th scope='row'><?php __('Total'); ?></th>
 <?php
 // then the total for each user
 foreach ($results['evaluatees'] as $evaluatee) {
@@ -137,7 +137,7 @@ foreach ($results['evaluatees'] as $evaluatee) {
 </tr>
 
 <tr>
-    <th><?php __('Penalty'); ?> </th>
+    <th scope='row'><?php __('Penalty'); ?> </th>
 <?php
 // the penalty for each user
 foreach ($results['evaluatees'] as $evaluatee) {
@@ -158,7 +158,7 @@ foreach ($results['evaluatees'] as $evaluatee) {
 </tr>
 
 <tr>
-    <th><?php __('Final Mark'); ?></th>
+    <th scope='row'><?php __('Final Mark'); ?></th>
 <?php
 // the final mark for each user
 foreach ($results['evaluatees'] as $evaluatee) {
@@ -173,7 +173,7 @@ foreach ($results['evaluatees'] as $evaluatee) {
 </tr>
 
 <tr>
-    <th><?php __('# of Evaluator(s)')?></th>
+    <th scope='row'><?php __('# of Evaluator(s)')?></th>
 <?php
 // the number of evaluators for each user
 foreach ($results['evaluatees'] as $evaluatee) {
@@ -188,7 +188,7 @@ foreach ($results['evaluatees'] as $evaluatee) {
 </tr>
 
 <tr>
-    <th><?php __('Average Received')?></th>
+    <th scope='row'><?php __('Average Received')?></th>
 <?php
 // the average for each user
 foreach ($results['evaluatees'] as $evaluatee) {
@@ -280,12 +280,12 @@ if (isset($results['Submissions'])) {
             $class = "class='blue'";
         }
         $evaluatorInfo = $results['evaluators'][$evaluatorId]['User'];
-        echo "<h3 $class>Evaluator: ".$evaluatorInfo['full_name'].'</h3>';
+        echo "<h3 $class id='simple-comments-".(int) $evaluatorId."'>Evaluator: ".$evaluatorInfo['full_name'].'</h3>';
         $headers = array(__('Evaluatee', true), __('Comment', true));
         if ($viewReleaseBtns) {
             $headers[] = __('Released', true);
         }
-        echo "<table class='standardtable'>";
+        echo "<table class='standardtable' aria-labelledby='simple-comments-".(int) $evaluatorId."' data-evaluator-id='".(int) $evaluatorId."'>";
         echo $html->tableHeaders($headers);
         $cells = array();
         foreach ($evaluator as $evaluateeId => $evalMark) {
@@ -299,7 +299,7 @@ if (isset($results['Submissions'])) {
             $evaluateeInfo = $results['evaluators'][$evaluateeId]['User'];
             $tmp = array();
             $tmp[] = array($evaluateeInfo['full_name'],
-                array('width' => '15%', 'class' => $class));
+                array('width' => '15%', 'class' => $class, 'data-member-id' => (int) $evaluateeId));
             $tmp[] = isset($evalMark['comment']) ? $evalMark['comment'] : '-';
             
             if ($viewReleaseBtns) {

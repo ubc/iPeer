@@ -4,6 +4,7 @@ import type { TestDatabase } from './db';
 import { goodMessage, labelledTable } from './helpers';
 import { appTime, insertRow, userId } from './insert';
 import { SUBMISSION } from './messages';
+import type { Member } from './seed';
 
 // The student side of a peer evaluation: the evaluation list on the home
 // page, the evaluation form, and the results page. Tutors use the same pages.
@@ -23,13 +24,14 @@ export function peerEvaluationTable(page: Page, section: HomeSection): Locator {
 }
 
 // The row of an event for one group. A student in two groups of a course has
-// one row for each group, with the same event title. The first cell is the
-// title, a link only when the page has something to open, so the cell text
-// is matched and not the link.
+// one row for each group, with the same event title. The title is a link only
+// when the page has something to open, so the cell is matched and not the
+// link. The title is the first cell, so a group with the same name as the
+// event does not match another row.
 export function homeRow(page: Page, section: HomeSection, title: string, group: string): Locator {
   return peerEvaluationTable(page, section)
     .getByRole('row')
-    .filter({ has: page.locator(`xpath=./td[1][normalize-space()='${title}']`) })
+    .filter({ has: page.locator(':scope > td:first-child').getByText(title, { exact: true }) })
     .filter({ has: page.getByRole('cell', { name: group, exact: true }) });
 }
 
@@ -168,22 +170,21 @@ export async function fillAndLeave(field: Locator, value: string): Promise<void>
 // ---------------------------------------------------------------------------
 // Simple evaluations: points to distribute, and a comment for each member.
 
-export type SimpleMark = { member: string; points: number; comment: string };
+export type SimpleMark = { member: Member; points: number; comment: string };
 
-// The row of one member in the simple evaluation form. Each row holds a small
-// table for the slider, so only the rows of the outer table count.
-function simpleMemberRow(page: Page, member: string): Locator {
-  return page
-    .locator('#evalForm > table > tbody > tr')
-    .filter({ has: page.locator(`xpath=./td[1][normalize-space()='${member}']`) });
+// The fields of one member in the simple evaluation form, by the user id.
+export function simplePoints(page: Page, member: Member): Locator {
+  return page.locator(`#point${member.id}`);
 }
 
-export function simplePoints(page: Page, member: string): Locator {
-  return simpleMemberRow(page, member).locator('input[name="points[]"]');
+export function simpleComment(page: Page, member: Member): Locator {
+  return page.locator(`#comment${member.id}`);
 }
 
-export function simpleComment(page: Page, member: string): Locator {
-  return simpleMemberRow(page, member).locator('input[name="comments[]"]');
+// The row of one member, with the slider. Each row holds a small table for
+// the slider, and only the outer row holds the fields.
+function simpleMemberRow(page: Page, member: Member): Locator {
+  return page.getByRole('row').filter({ has: simplePoints(page, member) });
 }
 
 // The text under the members, such as 'Please allocate 200 more points.' The
@@ -201,9 +202,9 @@ export async function expectSimpleStatus(page: Page, status: string): Promise<vo
 // Drags the slider of a member to a relative weight from 1 to 10. The slider
 // maps the track, less the width of the handle, to the values 0 to 9, and
 // shows the value plus one.
-export async function setRelativeWeight(page: Page, member: string, weight: number): Promise<void> {
+export async function setRelativeWeight(page: Page, member: Member, weight: number): Promise<void> {
   await test.step(
-    `Set the weight of ${member} to ${weight}`,
+    `Set the weight of ${member.name} to ${weight}`,
     async () => {
       const row = simpleMemberRow(page, member);
       // The mouse uses window coordinates and does not scroll, so the slider
@@ -212,7 +213,7 @@ export async function setRelativeWeight(page: Page, member: string, weight: numb
       const track = await row.locator('[id^="track"]').boundingBox();
       const handle = await row.locator('[id^="handle"]').boundingBox();
       if (!track || !handle) {
-        throw new Error(`no slider for ${member}`);
+        throw new Error(`no slider for ${member.name}`);
       }
       const y = handle.y + handle.height / 2;
       const target = track.x + ((weight - 1) / 9) * (track.width - handle.width) + handle.width / 2;
@@ -249,8 +250,9 @@ export async function expectSimpleForm(page: Page, marks: readonly SimpleMark[])
     'Expect the simple evaluation values',
     async () => {
       for (const mark of marks) {
-        await expect(simplePoints(page, mark.member), mark.member).toHaveValue(String(mark.points));
-        await expect(simpleComment(page, mark.member), mark.member).toHaveValue(mark.comment);
+        const { name } = mark.member;
+        await expect(simplePoints(page, mark.member), name).toHaveValue(String(mark.points));
+        await expect(simpleComment(page, mark.member), name).toHaveValue(mark.comment);
       }
     },
     { box: true }
@@ -259,8 +261,7 @@ export async function expectSimpleForm(page: Page, marks: readonly SimpleMark[])
 
 // Writes the rows that a submit of the simple evaluation form writes (see
 // saveSimpleEvaluation in app/controllers/components/evaluation.php), for the
-// tests whose subject is not the form. The marks name the members as the form
-// shows them.
+// tests whose subject is not the form.
 export async function insertSimpleSubmission(
   testDatabase: TestDatabase,
   eventId: string,
@@ -291,16 +292,11 @@ export async function insertSimpleSubmission(
       };
 
       for (const mark of marks) {
-        const [members] = await connection.query<RowDataPacket[]>(
-          "SELECT id FROM users WHERE CONCAT(first_name, ' ', last_name) = ?",
-          [mark.member]
-        );
-        expect(members, `the user ${mark.member}`).toHaveLength(1);
         // Before a release, the event's auto-release setting decides whether
         // the grade and the comment show.
         await insertRow(testDatabase, 'evaluation_simples', {
           evaluator: evaluatorId,
-          evaluatee: String(members[0].id),
+          evaluatee: mark.member.id,
           score: mark.points,
           comment: mark.comment,
           release_status: groupEvent.auto_release,
@@ -408,7 +404,7 @@ export async function expectSimpleResult(page: Page, result: SimpleResult): Prom
 // A level is the column of the rubric, from 1. The comments go with the
 // criteria, in order.
 export type RubricMark = {
-  member: string;
+  member: Member;
   levels: readonly number[];
   comments: readonly string[];
   general: string;
@@ -416,45 +412,46 @@ export type RubricMark = {
 
 // The panel of one member. The accordion keeps the closed panels in the page,
 // so a locator in a closed panel finds hidden elements.
-export function rubricPanel(page: Page, member: string): Locator {
-  return page.locator(`#accordion > div.panelName[data-fullname="${member}"]`);
+export function rubricPanel(page: Page, member: Member): Locator {
+  return page.locator(`#accordion > #panel${member.id}`);
 }
 
 // The accordion changes the class of a header when its panel opens, so the
 // header is found by its id, such as panel6Header.
-export function rubricPanelHeader(page: Page, member: string): Locator {
+export function rubricPanelHeader(page: Page, member: Member): Locator {
   return rubricPanel(page, member).locator('div[id$="Header"]');
 }
 
-// The row of a criterion in the panel of a member, by the text of the
-// criterion.
-function rubricCriterionRow(page: Page, member: string, criterion: number): Locator {
-  return rubricPanel(page, member)
-    .locator('table.standardtable > tbody > tr')
-    .filter({ has: page.locator(`xpath=./th/font[contains(@id, 'criteria${criterion}')]`) });
+// The row of a criterion in the panel of a member, by the number of the
+// criterion, from 1.
+function rubricCriterionRow(page: Page, member: Member, criterion: number): Locator {
+  return rubricPanel(page, member).locator(`tr[data-criterion="${criterion}"]`);
 }
 
 // The name of a criterion in the panel. The form colours it red when the
 // member has no level for it at a save.
-export function rubricCriterion(page: Page, member: string, criterion: number): Locator {
-  return rubricCriterionRow(page, member, criterion).locator('xpath=./th/font');
+export function rubricCriterion(page: Page, member: Member, criterion: number): Locator {
+  return rubricCriterionRow(page, member, criterion).locator('th > font');
 }
 
-export function rubricLevel(page: Page, member: string, criterion: number, level: number): Locator {
-  return rubricCriterionRow(page, member, criterion)
-    .getByRole('radio')
-    .nth(level - 1);
+// The radio button of a level, named by the level and its text, such as
+// 'Level 3: Good'.
+export function rubricLevel(page: Page, member: Member, criterion: number, level: number): Locator {
+  return rubricCriterionRow(page, member, criterion).getByRole('radio', {
+    name: new RegExp(`^Level ${level}(:|$)`),
+  });
 }
 
-export function rubricComment(page: Page, member: string, criterion: number): Locator {
-  return rubricCriterionRow(page, member, criterion).locator('textarea');
+export function rubricComment(page: Page, member: Member, criterion: number): Locator {
+  return rubricCriterionRow(page, member, criterion).getByRole('textbox');
 }
 
-export function rubricGeneralComment(page: Page, member: string): Locator {
-  return rubricPanel(page, member).locator('textarea[name$="gen_comment"]');
+// Its label adds '(required)' when the event requires comments.
+export function rubricGeneralComment(page: Page, member: Member): Locator {
+  return rubricPanel(page, member).getByRole('textbox', { name: /^General Comments/ });
 }
 
-export function saveSectionButton(page: Page, member: string): Locator {
+export function saveSectionButton(page: Page, member: Member): Locator {
   return rubricPanel(page, member).getByRole('button', { name: 'Save This Section' });
 }
 
@@ -465,9 +462,9 @@ export function submitRubricButton(page: Page): Locator {
 
 // Opens the panel of a member. The accordion slides the panel open, so the
 // fields can be used only at the end of the animation.
-export async function openRubricPanel(page: Page, member: string): Promise<void> {
+export async function openRubricPanel(page: Page, member: Member): Promise<void> {
   await test.step(
-    `Open the panel of ${member}`,
+    `Open the panel of ${member.name}`,
     async () => {
       // The inline Rico.Accordion script hides the closed panels. Before it
       // runs, a panel can look open, the click is skipped, and the script
@@ -492,7 +489,7 @@ export async function openRubricPanel(page: Page, member: string): Promise<void>
 // 0 or '' is left as it is.
 export async function fillRubricPanel(page: Page, mark: RubricMark): Promise<void> {
   await test.step(
-    `Fill in the rubric for ${mark.member}`,
+    `Fill in the rubric for ${mark.member.name}`,
     async () => {
       await openRubricPanel(page, mark.member);
       for (const [index, level] of mark.levels.entries()) {
@@ -510,9 +507,9 @@ export async function fillRubricPanel(page: Page, mark: RubricMark): Promise<voi
 }
 
 // Saves the panel of a member, and expects the message of the save.
-export async function saveRubricSection(page: Page, member: string, message: string) {
+export async function saveRubricSection(page: Page, member: Member, message: string) {
   await test.step(
-    `Save the section of ${member}`,
+    `Save the section of ${member.name}`,
     async () => {
       await saveSectionButton(page, member).click();
       await expect(page).toHaveURL(/\/evaluations\/makeEvaluation\/\d+\/\d+$/);
@@ -524,16 +521,21 @@ export async function saveRubricSection(page: Page, member: string, message: str
 
 export async function expectRubricPanel(page: Page, mark: RubricMark): Promise<void> {
   await test.step(
-    `Expect the rubric values for ${mark.member}`,
+    `Expect the rubric values for ${mark.member.name}`,
     async () => {
       await openRubricPanel(page, mark.member);
       for (const [index, level] of mark.levels.entries()) {
-        const radios = rubricCriterionRow(page, mark.member, index + 1).getByRole('radio');
-        for (let column = 1; column <= (await radios.count()); column++) {
-          const radio = radios.nth(column - 1);
-          await (column === level
-            ? expect(radio, `criterion ${index + 1}`).toBeChecked()
-            : expect(radio, `criterion ${index + 1}`).not.toBeChecked());
+        const criterion = index + 1;
+        // One level at most is checked, so a checked level is the only one.
+        const checked = rubricCriterionRow(page, mark.member, criterion).getByRole('radio', {
+          checked: true,
+        });
+        await expect(checked, `criterion ${criterion}`).toHaveCount(level > 0 ? 1 : 0);
+        if (level > 0) {
+          await expect(
+            rubricLevel(page, mark.member, criterion, level),
+            `criterion ${criterion}`
+          ).toBeChecked();
         }
       }
       for (const [index, comment] of mark.comments.entries()) {
@@ -587,12 +589,7 @@ export async function insertRubricSubmission(
       };
 
       for (const mark of marks) {
-        expect(mark.levels, `levels for ${mark.member}`).toHaveLength(criteria.length);
-        const [members] = await connection.query<RowDataPacket[]>(
-          "SELECT id FROM users WHERE CONCAT(first_name, ' ', last_name) = ?",
-          [mark.member]
-        );
-        expect(members, `the user ${mark.member}`).toHaveLength(1);
+        expect(mark.levels, `levels for ${mark.member.name}`).toHaveLength(criteria.length);
         // The grade of a level, as the save computes it.
         const grades = mark.levels.map(
           (level, index) =>
@@ -601,7 +598,7 @@ export async function insertRubricSubmission(
         );
         const rubricRowId = await insertRow(testDatabase, 'evaluation_rubrics', {
           evaluator: evaluatorId,
-          evaluatee: String(members[0].id),
+          evaluatee: mark.member.id,
           comment: mark.general,
           score: grades.reduce((sum, grade) => sum + grade, 0),
           comment_release: groupEvent.auto_release,

@@ -187,12 +187,12 @@
     <tr>
         <th width="20%"><?php __('Member(s)')?></th>
         <th width="20%"><?php __('Relative Weight')?></th>
-        <th width="15%"><?php __('Mark')?></th>
-        <th><?php __('Comment')?>  <?php echo $event['Event']['com_req']? '<font color=red>*</font>' : __('(Optional)', true) ;?></th>
+        <th width="15%" id="simple-mark"><?php __('Mark')?></th>
+        <th><span id="simple-comment"><?php __('Comment')?></span>  <?php echo $event['Event']['com_req']? '<font color=red>*</font>' : __('(Optional)', true) ;?></th>
     </tr>
 <?php foreach ($groupMembers as $row): $user = $row['User'];?>
     <tr>
-        <td><?php echo $user['first_name'].' '.$user['last_name']?>
+        <td id="simple-member-<?php echo $user['id']?>"><?php echo $user['first_name'].' '.$user['last_name']?>
       <input type="hidden" name="memberIDs[]" value="<?php echo $user['id']?>"/></td>
       <td width="110">
         <table><tr>
@@ -206,9 +206,9 @@
       <td width="5">Max.</td>
       </tr></table>
                 </td>
-                 <td><input type="text" name="points[]" id="point<?php echo $user['id']?>" value="<?php echo empty($this->data['Evaluation']['point'.$user['id']])? '0' : $this->data['Evaluation']['point'.$user['id']] ?>" size="5" onchange="updateCount(<?php echo $remaining?>,<?php echo $event['Event']['com_req']?>);">
+                 <td><input type="text" name="points[]" id="point<?php echo $user['id']?>" aria-labelledby="simple-member-<?php echo $user['id']?> simple-mark" value="<?php echo empty($this->data['Evaluation']['point'.$user['id']])? '0' : $this->data['Evaluation']['point'.$user['id']] ?>" size="5" onchange="updateCount(<?php echo $remaining?>,<?php echo $event['Event']['com_req']?>);">
     </td>
-                 <td><input type="text" name="comments[]" id="comment<?php echo $user['id']?>" value="<?php echo empty($this->data['Evaluation']['comment_'.$user['id']])? '' : $this->data['Evaluation']['comment_'.$user['id']] ?>" size="50" onchange="updateCount(<?php echo $remaining?>,<?php echo $event['Event']['com_req']?>);">
+                 <td><input type="text" name="comments[]" id="comment<?php echo $user['id']?>" aria-labelledby="simple-member-<?php echo $user['id']?> simple-comment" value="<?php echo empty($this->data['Evaluation']['comment_'.$user['id']])? '' : $this->data['Evaluation']['comment_'.$user['id']] ?>" size="50" onchange="updateCount(<?php echo $remaining?>,<?php echo $event['Event']['com_req']?>);">
       <script type="text/javascript" language="javascript">
 
             function onSlide(v){

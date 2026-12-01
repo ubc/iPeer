@@ -83,8 +83,8 @@ test('a simple evaluation with auto-release shows the grades and comments at onc
 }) => {
   const eventId = await insertAutoReleaseEvent(testDatabase, {});
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ED.username, [
-    { member: ALEX.name, points: 120, comment: 'A very great group member' },
-    { member: MATT.name, points: 80, comment: 'Very responsible.' },
+    { member: ALEX, points: 120, comment: 'A very great group member' },
+    { member: MATT, points: 80, comment: 'Very responsible.' },
   ]);
   await endSubmissions(testDatabase, eventId);
 
@@ -112,12 +112,12 @@ test('a late submitter sees their late penalty in the results', async ({ page, t
     penalties: [{ days: '1', percent: '10' }],
   });
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ED.username, [
-    { member: ALEX.name, points: 120, comment: 'A very great group member' },
-    { member: MATT.name, points: 80, comment: 'Very responsible.' },
+    { member: ALEX, points: 120, comment: 'A very great group member' },
+    { member: MATT, points: 80, comment: 'Very responsible.' },
   ]);
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ALEX.username, [
-    { member: ED.name, points: 100, comment: 'Hardworking' },
-    { member: MATT.name, points: 100, comment: 'A great leader' },
+    { member: ED, points: 100, comment: 'Hardworking' },
+    { member: MATT, points: 100, comment: 'A great leader' },
   ]);
   await endSubmissions(testDatabase, eventId);
 
@@ -144,13 +144,13 @@ test('a rubric evaluation with auto-release shows the grades and comments at onc
   });
   const marks: RubricMark[] = [
     {
-      member: ALEX.name,
+      member: ALEX,
       levels: [5, 4, 4],
       comments: ['active', 'helpful', 'on time'],
       general: 'good job',
     },
     {
-      member: MATT.name,
+      member: MATT,
       levels: [3, 4, 5],
       comments: ['some', 'kind', 'early'],
       general: 'amazing',
@@ -173,18 +173,21 @@ test('a rubric evaluation with auto-release shows the grades and comments at onc
   await expect(received.locator('#panelResultsHeader')).toHaveText(
     'Evaluation Results From Your Teammates. (Randomly Ordered)'
   );
-  // Ed's evaluation is a row of criteria, then a row with the general
-  // comment. The first cell of the criteria row is not a criterion.
-  const rows = received.locator('table').locator('xpath=./tbody/tr[td]');
-  await expect(rows).toHaveCount(2);
+  // Ed's evaluation is the one body of the table: a row of criteria, then a
+  // row with the general comment. The first cell of the criteria row is the
+  // student, not a criterion.
+  const evaluation = received.locator('table > tbody');
+  await expect(evaluation).toHaveCount(1);
+  await expect(evaluation.getByRole('row')).toHaveCount(2);
+  const [criteria, general] = await evaluation.getByRole('row').all();
   const [toAlex] = marks;
   await expectTextIgnoringSpace(
-    rows.nth(0).locator('xpath=./td[position() > 1]'),
+    criteria.getByRole('cell').filter({ hasText: 'Comment:' }),
     toAlex.comments.map(
       (comment, index) => `Points: Grade: ${toAlex.levels[index]}.00 Comment: ${comment}`
     )
   );
-  await expectTextIgnoringSpace(rows.nth(1), `General Comment: ${toAlex.general}`);
+  await expectTextIgnoringSpace(general, `General Comment: ${toAlex.general}`);
 });
 
 test('a mixed evaluation with auto-release shows the grades and comments at once', async ({

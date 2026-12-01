@@ -54,7 +54,7 @@ if (isset($course_list['A']))
 // print inactive courses
 if (isset($course_list['I']))
 {
-  echo "<h2>Inactive Courses</h2>";
+  echo "<section aria-labelledby='home-inactive'><h2 id='home-inactive'>Inactive Courses</h2>";
   foreach ($course_list['I'] as $course)
   {
     $courseid = $course['Course']['id'];
@@ -71,6 +71,7 @@ if (isset($course_list['I']))
     echo "</h4>";
     echo "</div>";
   }
+  echo "</section>";
 }
 
 ?>

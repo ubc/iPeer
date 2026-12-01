@@ -264,14 +264,15 @@ export async function endSubmissions({ connection }: TestDatabase, eventId: stri
   );
 }
 
-// The value that the event view page shows next to a heading, such as
-// 'Due Date'. Only the heading cell is matched, so a value with the same text
-// as a heading cannot select the wrong row.
+// The value that the event view page shows next to a row header, such as
+// 'Due Date'. Only the row header is matched, so a value with the same text
+// as a heading cannot select the wrong row. The release dates hold a small
+// table, so only the cells of the row itself count.
 export function viewField(page: Page, heading: string): Locator {
   return page
-    .locator('table.standardtable > tbody > tr')
-    .filter({ has: page.locator('xpath=./th').getByText(heading, { exact: true }) })
-    .locator('xpath=./td');
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: heading, exact: true }) })
+    .locator(':scope > td');
 }
 
 // Filters the event list of the open course page by title. The list shows 20
