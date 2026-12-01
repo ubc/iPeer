@@ -1,6 +1,7 @@
 <div id="syncCanvasWrapper"><?php
 
 $javascript->link(Router::url('/js/synccanvas.js', true), false);
+$javascript->link(Router::url('/js/submit_once.js', true), false);
 
 if (is_null($canvasGroupCategoryId)) :
 
@@ -35,7 +36,17 @@ if (is_null($canvasGroupCategoryId)) :
 
 elseif (empty($disableSync)):
 
-    echo $this->Form->create(null, array("id" => "syncCanvasForm", "class"=>"sync-screen", "url" => $formUrl));
+    echo $this->Form->create(null, [
+        'id' => 'syncCanvasForm',
+        'class' => 'sync-screen submit-once',
+        'url' => $formUrl,
+        'data-wait-message' => __('Syncing groups with Canvas. This can take up to a minute. Please keep this page open.', true),
+        // Same key as the import forms: import and sync change the groups of
+        // the course. The export button has its own key.
+        'data-submit-once-key' => 'groups-' . (int) $courseId,
+        'data-recent-seconds' => 30,
+        'data-recent-message' => __("Groups were just imported or synced for this course, possibly in another tab. To avoid duplicates, open the course's group list and check the groups before you try again.", true),
+    ]);
 
     if (!empty($groupsAndUsers)) {
         echo $this->Form->input('formType', array(
@@ -233,16 +244,22 @@ elseif (empty($disableSync)):
                 </tr>
                 <tr class="submit-buttons-row">
                     <td>
-                        <?php echo $this->Form->button(__("Export selected groups to Canvas <span class='syncIcon'>&rarr;</span>", true), array("class" => "submit", "onclick" => "jQuery('#GroupSyncType').val('export'); jQuery('#syncCanvasForm').submit();")); ?>
+                        <?php echo $this->Form->button(__("Export selected groups to Canvas <span class='syncIcon'>&rarr;</span>", true), array(
+                            "class" => "submit",
+                            "onclick" => "jQuery('#GroupSyncType').val('export');",
+                            // An export only changes Canvas, so it does not block imports.
+                            "data-submit-once-key" => 'canvas-export-' . (int) $courseId,
+                            "data-recent-message" => __('Groups were just exported to Canvas for this course, possibly in another tab. To avoid duplicates in Canvas, check the Canvas groups before you try again.', true),
+                        )); ?>
                     </td>
                     <td>&nbsp;</td>
                     <td>
-                        <?php echo $this->Form->button(__("<span class='syncIcon' style='float:left;'>&larr;</span> Import selected groups from Canvas", true), array("class" => "submit", "onclick" => "jQuery('#GroupSyncType').val('import'); jQuery('#syncCanvasForm').submit();")); ?>
+                        <?php echo $this->Form->button(__("<span class='syncIcon' style='float:left;'>&larr;</span> Import selected groups from Canvas", true), array("class" => "submit", "onclick" => "jQuery('#GroupSyncType').val('import');")); ?>
                     </td>
                 </tr>
                 <tr class="sync-button-row">
                     <td colspan="3">
-                        <?php echo $this->Form->button(__("Sync All Groups", true), array("class" => "submit", "onclick" => "jQuery('#GroupSyncType').val('sync'); jQuery('#syncCanvasForm').submit();")); ?>
+                        <?php echo $this->Form->button(__("Sync All Groups", true), array("class" => "submit", "onclick" => "jQuery('#GroupSyncType').val('sync');")); ?>
                     </td>
                 </tr>
             </tfoot>

@@ -1,4 +1,15 @@
 <div id='groupsimport'>
+<?php
+echo $this->Html->script('submit_once', ['inline' => false]);
+// Refuse a second import into the same course for a few seconds, in any tab.
+// The key ends with the course id from the form, so it also works when the
+// course is chosen from the list.
+$submitOnceKey = [
+    'data-submit-once-key' => 'groups-',
+    'data-submit-once-key-field' => 'data[Group][Course]',
+    'data-recent-message' => __("Groups were just imported or synced for this course, possibly in another tab. To avoid duplicates, check the course's groups before you try again.", true),
+];
+?>
 
     <?php if ($importFrom == 'file'): ?>
 
@@ -27,8 +38,14 @@
     <h2><?php __('Import')?></h2>
 
     <?php
-    echo $this->Form->create(null, array('type' => 'file', 'url' => $formUrl));
-    echo $this->Form->input('file', array('type' => 'file', 'name' => 'file'));
+    echo $this->Form->create(null, [
+        'type' => 'file',
+        'url' => $formUrl,
+        'class' => 'submit-once',
+        'data-wait-message' => __('Importing groups. Please keep this page open.', true),
+    ] + $submitOnceKey);
+    // The extensions that GroupsController allows for the upload.
+    echo $this->Form->input('file', array('type' => 'file', 'name' => 'file', 'accept' => '.csv,.txt'));
     echo $this->Form->input('identifiers', array(
         'type' => 'radio',
         'options' => array('student_no' => 'Student No.', 'username' => 'Username'),
@@ -64,7 +81,17 @@
     <br><br>
 
     <?php
-    echo $this->Form->create(null, array("id" => "syncCanvasForm", "class"=>"prepare", "url" => $formUrl ));
+    // Until a Canvas course is linked, this form only chooses the Canvas
+    // course and imports nothing, so it gets no wait message and no key.
+    echo $this->Form->create(null, [
+        'id' => 'syncCanvasForm',
+        'class' => 'prepare submit-once',
+        'url' => $formUrl,
+    ] + (empty($canvasCourseId) ? [] : [
+        'data-wait-message' => __('Importing groups from Canvas. This can take up to a minute. Please keep this page open.', true),
+        // A Canvas import takes longer than a CSV import.
+        'data-recent-seconds' => 30,
+    ] + $submitOnceKey));
 
     if (!empty($courseId)) {
         echo $this->Form->hidden('Course', array('value' => $courseId));

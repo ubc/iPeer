@@ -342,6 +342,25 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
     function testImport() {
     }
 
+    function testImportUpdateRemovesMemberFromThatGroupOnly() {
+        // redshirt0003 (user 7) is in Reapers (group 1) and Lazy Engineers (group 2).
+        $this->testAction('/groups/index/1', ['return' => 'vars']);
+        $lines = [
+            ['redshirt0001', 'Reapers'],
+            ['redshirt0002', 'Reapers'],
+            ['tutor1', 'Reapers'],
+        ];
+
+        $this->controller->_addGroupByImport($lines, 1, true, 'username', false);
+
+        $members = ClassRegistry::init('GroupsMembers');
+        $reapers = $members->find('list', [
+            'conditions' => ['group_id' => 1], 'fields' => ['user_id']]);
+        sort($reapers);
+        $this->assertEqual($reapers, [5, 6, 35]);
+        $this->assertTrue($members->hasAny(['group_id' => 2, 'user_id' => 7]));
+    }
+
     function testExport() {
     }
 }
