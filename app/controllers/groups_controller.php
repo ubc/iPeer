@@ -896,7 +896,7 @@ class GroupsController extends AppController
 
             if ($update) {
                 $diff = array_diff($old, array_keys($members));
-                $this->GroupsMembers->deleteAll(array('user_id' => $diff));
+                $this->GroupsMembers->deleteAll(['group_id' => $groupId, 'user_id' => $diff]);
             }
 
             $stu = array_keys($members);

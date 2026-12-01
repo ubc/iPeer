@@ -73,6 +73,13 @@ export const UPLOAD = {
   wrongExtension: 'extension is not allowed.',
 } as const;
 
+// Shown next to the Import button, not as a flash message.
+export const GROUP_IMPORT = {
+  sentRecently:
+    'Groups were just imported or synced for this course, possibly in another tab. ' +
+    "To avoid duplicates, check the course's groups before you try again.",
+} as const;
+
 export const EVENT = {
   added: 'Add event successful!',
   addFailed: 'Add event failed.',
