@@ -69,6 +69,22 @@ class AppModel extends Model
     {
         return $this->errorMessage;
     }
+
+    /**
+     * The id of the one row the model works on ($this->id), or null when
+     * $this->id is not one positive whole number: no id, or a list of ids
+     * (delete() accepts a list). A cast such as (int) would turn a list into
+     * 1 and no id into 0, and so point at other rows.
+     *
+     * In a delete, call it in beforeDelete() and keep the result for
+     * afterDelete(): any find() on the model between them (core delete() runs
+     * one for a model with belongsTo) makes a list of ids its first id.
+     */
+    protected function singleId(): ?int
+    {
+        $id = filter_var($this->id, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        return $id === false ? null : $id;
+    }
 }
 
 // EventTemplateType has the template type constants, used across the app.

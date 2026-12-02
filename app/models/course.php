@@ -14,9 +14,11 @@ use caliper\CaliperHooks;
 class Course extends AppModel
 {
     /**
-     * The groups of the course being deleted, read before the delete removes
-     * them. afterDelete() deletes the scheduled emails to these groups.
+     * The course being deleted (null when the delete is not of one course)
+     * and its groups, read before the delete removes them. afterDelete()
+     * deletes the scheduled emails of the course and to these groups.
      */
+    private ?int $deletingId = null;
     private array $deletedGroupIds = array();
 
     const FILTER_PERMISSION_SUPERADMIN = 0;
@@ -740,7 +742,12 @@ class Course extends AppModel
      */
 	function afterDelete() {
         parent::afterDelete();
-        $this->deleteScheduledEmails((int) $this->id, $this->deletedGroupIds);
+        if ($this->deletingId === null) {
+            CakeLog::write('warning', 'Course delete: no single id, so its scheduled emails stay');
+        } else {
+            $this->deleteScheduledEmails($this->deletingId, $this->deletedGroupIds);
+        }
+        $this->deletingId = null;
         $this->deletedGroupIds = array();
         CaliperHooks::course_after_delete($this);
 	}
@@ -769,8 +776,9 @@ class Course extends AppModel
      * @link http://book.cakephp.org/1.3/en/The-Manual/Developing-with-CakePHP/Models.html#Callback-Methods#beforeDelete-1054
      */
 	function beforeDelete($cascade = true) {
-        $this->deletedGroupIds = array_values($this->Group->find('list', array(
-            'conditions' => array('Group.course_id' => $this->id),
+        $this->deletingId = $this->singleId();
+        $this->deletedGroupIds = $this->deletingId === null ? array() : array_values($this->Group->find('list', array(
+            'conditions' => array('Group.course_id' => $this->deletingId),
             'fields' => array('Group.id', 'Group.id'),
             'recursive' => -1,
         )));

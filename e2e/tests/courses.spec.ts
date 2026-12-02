@@ -218,7 +218,7 @@ async function courseRowCounts(
 ): Promise<Record<string, number>> {
   // IN () is not valid SQL, so an empty list becomes a list with no real id.
   const list = (values: number[]) => (values.length > 0 ? values : [0]);
-  const checks: Record<string, [string, readonly unknown[]]> = {
+  const checks: Record<string, [string, unknown[]]> = {
     courses: ['SELECT COUNT(*) AS n FROM courses WHERE id = ?', [courseId]],
     events: ['SELECT COUNT(*) AS n FROM events WHERE id IN (?)', [list(ids.events)]],
     groups: ['SELECT COUNT(*) AS n FROM `groups` WHERE id IN (?)', [list(ids.groups)]],
@@ -287,11 +287,15 @@ test('deleting a course with evaluations leaves none of its rows', async ({
   testDatabase,
 }) => {
   const course = COURSES.mech328;
-  // A scheduled email of the course and one of its events. No model
-  // association links these to the course: the delete callbacks of Course
-  // and Event remove them.
+  // A scheduled email of the course, and one of its events with no course
+  // id, so that only the Event clean-up can remove it. No model association
+  // links these to the course: the delete callbacks of Course and Event
+  // remove them.
   const [eventId] = (await courseRowIds(testDatabase, course.id)).events;
-  for (const links of [{ course_id: course.id }, { course_id: course.id, event_id: eventId }]) {
+  for (const [emailCourseId, emailEventId] of [
+    [course.id, null],
+    [null, eventId],
+  ]) {
     await insertRow(testDatabase, 'email_schedules', {
       subject: 'Reminder',
       content: 'Hello',
@@ -301,7 +305,8 @@ test('deleting a course with evaluations leaves none of its rows', async ({
       sent: 0,
       creator_id: 1,
       created: appTime(),
-      ...links,
+      course_id: emailCourseId,
+      event_id: emailEventId,
     });
   }
   const ids = await courseRowIds(testDatabase, course.id);
