@@ -235,6 +235,11 @@ strong {
 .standardtable tr td:first-child {
     border-left: none;
 }
+/* When the first header cell spans two rows, the first cell of the next row
+   is not at the edge of the table, so it keeps its line. */
+.standardtable tr:has(> th:first-child[rowspan]) + tr > th:first-child {
+    border-left: solid 1px #ddd;
+}
 .standardtable tr:last-child td {
     border-bottom: none;
 }

@@ -41,6 +41,7 @@ import {
   openEvaluation,
   openResults,
   setRelativeWeight,
+  simpleComment,
   simplePoints,
   submitButton,
   submitEvaluation,
@@ -237,6 +238,13 @@ test('a student weighs the members, distributes the points and submits', async (
     penalty,
     'From the due date to 1 days(s) late, 10% will be deducted. 10% is deducted afterwards.'
   );
+
+  // Each field is named by its member and its column. The red mark of a
+  // required comment is not part of the name.
+  for (const member of [ALEX, MATT]) {
+    await expect(simplePoints(page, member)).toHaveAccessibleName(`${member.name} Mark`);
+    await expect(simpleComment(page, member)).toHaveAccessibleName(`${member.name} Comment`);
+  }
 
   await expect(submitButton(page)).toBeDisabled();
   await expectSimpleStatus(
