@@ -479,4 +479,23 @@ class GroupEvent extends AppModel
         }
         return $result;
     }
+
+    /**
+     * Deletes the rubric and mixed evaluations of a deleted group event, with
+     * their details. They are not in $hasMany, so that a GroupEvent find does
+     * not read them too. Without this, a group delete leaves them behind (an
+     * event delete reaches them through Event). This runs also for a delete
+     * without cascade: with the group event gone, nothing can use them.
+     */
+    function afterDelete()
+    {
+        parent::afterDelete();
+        $groupEventId = (int) $this->id;
+        ClassRegistry::init('EvaluationRubric')->deleteAll(
+            array('EvaluationRubric.grp_event_id' => $groupEventId), true, false
+        );
+        ClassRegistry::init('EvaluationMixeval')->deleteAll(
+            array('EvaluationMixeval.grp_event_id' => $groupEventId), true, false
+        );
+    }
 }

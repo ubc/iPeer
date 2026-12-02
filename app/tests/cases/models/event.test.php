@@ -19,7 +19,7 @@ class EventTestCase extends CakeTestCase
         'app.mixeval_question', 'app.mixeval_question_type', 'mixeval_question_desc',
         'app.survey_input', 'app.evaluation_rubric',
         'app.evaluation_rubric_detail', 'app.evaluation_mixeval_detail',
-        'app.evaluation_mixeval', 'app.sys_parameter'
+        'app.evaluation_mixeval', 'app.sys_parameter', 'app.email_schedule'
     );
     public $Course = null;
 

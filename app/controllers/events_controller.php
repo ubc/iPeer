@@ -511,9 +511,13 @@ class EventsController extends AppController
                     $this->data['Event']['Mixeval'];
             }
 
-            // if all groups unselected - delete groupEvents
+            // All groups unselected: delete the event's group events. With callbacks
+            // (third argument = true), so that GroupEvent::afterDelete() also deletes the
+            // rubric and mixed evaluations of those groups, with their details; the
+            // default deleteAll() only cascades to the submissions and simple
+            // evaluations.
             if (empty($this->data['Group']['Group'])) {
-                $this->GroupEvent->deleteAll(array('GroupEvent.event_id' => $eventId));
+                $this->GroupEvent->deleteAll(array('GroupEvent.event_id' => $eventId), true, true);
             }
 
             // update submitted evaluations release status if auto-release status has been changed

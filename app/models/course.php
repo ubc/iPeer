@@ -13,6 +13,12 @@ use caliper\CaliperHooks;
 
 class Course extends AppModel
 {
+    /**
+     * The groups of the course being deleted, read before the delete removes
+     * them. afterDelete() deletes the scheduled emails to these groups.
+     */
+    private array $deletedGroupIds = array();
+
     const FILTER_PERMISSION_SUPERADMIN = 0;
     const FILTER_PERMISSION_FACULTY = 1;
     const FILTER_PERMISSION_OWNER = 2;
@@ -734,8 +740,24 @@ class Course extends AppModel
      */
 	function afterDelete() {
         parent::afterDelete();
+        $this->deleteScheduledEmails((int) $this->id, $this->deletedGroupIds);
+        $this->deletedGroupIds = array();
         CaliperHooks::course_after_delete($this);
 	}
+
+    /**
+     * Deletes the scheduled emails of a course, sent or not: no model
+     * association links them to it. The emails of its events go with each
+     * event (Event::afterDelete); this also takes the emails to its groups.
+     */
+    private function deleteScheduledEmails(int $courseId, array $groupIds): void
+    {
+        $conditions = array('EmailSchedule.course_id' => $courseId);
+        if ($groupIds) {
+            $conditions = array('OR' => array($conditions, array('EmailSchedule.grp_id' => $groupIds)));
+        }
+        ClassRegistry::init('EmailSchedule')->deleteAll($conditions, false, false);
+    }
 
 
     /**
@@ -747,6 +769,11 @@ class Course extends AppModel
      * @link http://book.cakephp.org/1.3/en/The-Manual/Developing-with-CakePHP/Models.html#Callback-Methods#beforeDelete-1054
      */
 	function beforeDelete($cascade = true) {
+        $this->deletedGroupIds = array_values($this->Group->find('list', array(
+            'conditions' => array('Group.course_id' => $this->id),
+            'fields' => array('Group.id', 'Group.id'),
+            'recursive' => -1,
+        )));
         CaliperHooks::course_before_delete($this);
         return parent::beforeDelete($cascade);
 	}

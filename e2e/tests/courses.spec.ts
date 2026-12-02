@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { expect, test, type Page } from '../support/test';
 import {
   errorMessage,
@@ -7,7 +8,9 @@ import {
   login,
   pageTitle,
 } from '../support/helpers';
-import { USERS } from '../support/seed';
+import type { TestDatabase } from '../support/db';
+import { appTime, insertRow } from '../support/insert';
+import { COURSES, STUDENTS, USERS } from '../support/seed';
 import { COURSE } from '../support/messages';
 
 // Ported from app/tests/cases/system/add_course.test.php.
@@ -178,4 +181,148 @@ test('an admin can delete a course', async ({ page }) => {
 
   await page.goto('/courses');
   await expect(page.getByRole('cell', { name: 'EECE 480 101', exact: true })).toHaveCount(0);
+});
+
+// The ids of the rows that belong to a course, read before the delete: after
+// it, the course and its events and groups are gone, so the ids are the only
+// way to find what is left.
+async function courseRowIds({ connection }: TestDatabase, courseId: string) {
+  // The ids of the rows of a table whose column has one of the values. IN ()
+  // is not valid SQL, so an empty list becomes a list with no real id.
+  const ids = async (
+    table: string,
+    column: string,
+    values: readonly number[]
+  ): Promise<number[]> => {
+    const [rows] = await connection.query<RowDataPacket[]>('SELECT id FROM ?? WHERE ?? IN (?)', [
+      table,
+      column,
+      values.length > 0 ? values : [0],
+    ]);
+    return rows.map((row) => Number(row.id));
+  };
+  const events = await ids('events', 'course_id', [Number(courseId)]);
+  const groups = await ids('groups', 'course_id', [Number(courseId)]);
+  const groupEvents = await ids('group_events', 'event_id', events);
+  const rubrics = await ids('evaluation_rubrics', 'event_id', events);
+  const mixevals = await ids('evaluation_mixevals', 'event_id', events);
+  const surveyGroupSets = await ids('survey_group_sets', 'survey_id', events);
+  return { events, groups, groupEvents, rubrics, mixevals, surveyGroupSets };
+}
+
+// The rows of each table that belong to the course, by the ids read before.
+async function courseRowCounts(
+  { connection }: TestDatabase,
+  courseId: string,
+  ids: Awaited<ReturnType<typeof courseRowIds>>
+): Promise<Record<string, number>> {
+  // IN () is not valid SQL, so an empty list becomes a list with no real id.
+  const list = (values: number[]) => (values.length > 0 ? values : [0]);
+  const checks: Record<string, [string, readonly unknown[]]> = {
+    courses: ['SELECT COUNT(*) AS n FROM courses WHERE id = ?', [courseId]],
+    events: ['SELECT COUNT(*) AS n FROM events WHERE id IN (?)', [list(ids.events)]],
+    groups: ['SELECT COUNT(*) AS n FROM `groups` WHERE id IN (?)', [list(ids.groups)]],
+    groups_members: [
+      'SELECT COUNT(*) AS n FROM groups_members WHERE group_id IN (?)',
+      [list(ids.groups)],
+    ],
+    group_events: [
+      'SELECT COUNT(*) AS n FROM group_events WHERE id IN (?)',
+      [list(ids.groupEvents)],
+    ],
+    evaluation_submissions: [
+      'SELECT COUNT(*) AS n FROM evaluation_submissions WHERE event_id IN (?)',
+      [list(ids.events)],
+    ],
+    evaluation_simples: [
+      'SELECT COUNT(*) AS n FROM evaluation_simples WHERE event_id IN (?)',
+      [list(ids.events)],
+    ],
+    evaluation_rubrics: [
+      'SELECT COUNT(*) AS n FROM evaluation_rubrics WHERE id IN (?)',
+      [list(ids.rubrics)],
+    ],
+    evaluation_rubric_details: [
+      'SELECT COUNT(*) AS n FROM evaluation_rubric_details WHERE evaluation_rubric_id IN (?)',
+      [list(ids.rubrics)],
+    ],
+    evaluation_mixevals: [
+      'SELECT COUNT(*) AS n FROM evaluation_mixevals WHERE id IN (?)',
+      [list(ids.mixevals)],
+    ],
+    evaluation_mixeval_details: [
+      'SELECT COUNT(*) AS n FROM evaluation_mixeval_details WHERE evaluation_mixeval_id IN (?)',
+      [list(ids.mixevals)],
+    ],
+    survey_group_sets: [
+      'SELECT COUNT(*) AS n FROM survey_group_sets WHERE id IN (?)',
+      [list(ids.surveyGroupSets)],
+    ],
+    survey_groups: [
+      'SELECT COUNT(*) AS n FROM survey_groups WHERE group_set_id IN (?)',
+      [list(ids.surveyGroupSets)],
+    ],
+    survey_group_members: [
+      'SELECT COUNT(*) AS n FROM survey_group_members WHERE group_set_id IN (?)',
+      [list(ids.surveyGroupSets)],
+    ],
+    email_schedules: [
+      'SELECT COUNT(*) AS n FROM email_schedules WHERE course_id = ? OR event_id IN (?)',
+      [courseId, list(ids.events)],
+    ],
+    user_enrols: ['SELECT COUNT(*) AS n FROM user_enrols WHERE course_id = ?', [courseId]],
+    user_courses: ['SELECT COUNT(*) AS n FROM user_courses WHERE course_id = ?', [courseId]],
+    user_tutors: ['SELECT COUNT(*) AS n FROM user_tutors WHERE course_id = ?', [courseId]],
+  };
+  const counts: Record<string, number> = {};
+  for (const [table, [sql, values]] of Object.entries(checks)) {
+    const [[row]] = await connection.query<RowDataPacket[]>(sql, values);
+    counts[table] = Number(row.n);
+  }
+  return counts;
+}
+
+test('deleting a course with evaluations leaves none of its rows', async ({
+  page,
+  testDatabase,
+}) => {
+  const course = COURSES.mech328;
+  // A scheduled email of the course and one of its events. No model
+  // association links these to the course: the delete callbacks of Course
+  // and Event remove them.
+  const [eventId] = (await courseRowIds(testDatabase, course.id)).events;
+  for (const links of [{ course_id: course.id }, { course_id: course.id, event_id: eventId }]) {
+    await insertRow(testDatabase, 'email_schedules', {
+      subject: 'Reminder',
+      content: 'Hello',
+      date: appTime(24 * 60 * 60 * 1000),
+      from: '1',
+      to: STUDENTS.ed.id,
+      sent: 0,
+      creator_id: 1,
+      created: appTime(),
+      ...links,
+    });
+  }
+  const ids = await courseRowIds(testDatabase, course.id);
+  const before = await courseRowCounts(testDatabase, course.id, ids);
+  // The seed gives the course rows in every table, so the test covers them all.
+  for (const [table, count] of Object.entries(before)) {
+    expect(count, `seed rows in ${table}`).toBeGreaterThan(0);
+  }
+
+  await login(page, USERS.superAdmin);
+  await page.goto(`/courses/delete/${course.id}`);
+  await expect(page.locator('#CourseDeleteForm')).toContainText(`${course.name} - ${course.title}`);
+  await page.getByRole('button', { name: 'Delete Course' }).click();
+  await expect(goodMessage(page)).toHaveText(COURSE.deleted);
+
+  const after = await courseRowCounts(testDatabase, course.id, ids);
+  expect(after).toEqual(Object.fromEntries(Object.keys(before).map((table) => [table, 0])));
+  // The accounts of the students stay.
+  const [[student]] = await testDatabase.connection.query<RowDataPacket[]>(
+    'SELECT COUNT(*) AS n FROM users WHERE id = ?',
+    [STUDENTS.ed.id]
+  );
+  expect(Number(student.n)).toBe(1);
 });

@@ -14,7 +14,7 @@ class CourseTestCase extends CakeTestCase {
         'app.course_department', 'app.user_tutor', 'app.penalty',
         'app.evaluation_simple', 'app.survey_input',
         'app.sys_parameter', 'app.evaluation_rubric', 'app.evaluation_rubric_detail',
-        'app.evaluation_mixeval', 'app.evaluation_mixeval_detail'
+        'app.evaluation_mixeval', 'app.evaluation_mixeval_detail', 'app.email_schedule'
     );
     public $Course = null;
 
