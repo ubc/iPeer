@@ -149,7 +149,7 @@ jQuery( document ).ready(function() {
         <div id="accordion">
         <?php foreach($groupMembers as $row): $user = $row['User'];?>
             <input type="hidden" name="memberIDs[]" value="<?php echo $user['id']?>"/>
-            <div id="panel<?php echo $user['id']?>" class="panelName" data-fullname="<?php echo $user['first_name'].' '.$user['last_name'];?>">
+            <div id="panel<?php echo $user['id']?>" class="panelName" data-fullname="<?php echo h($user['first_name'].' '.$user['last_name']);?>">
                 <div id="panel<?php echo $user['id']?>Header" class="panelheader">
                 <?php echo $user['first_name'].' '.$user['last_name'];?>
                 <?php if (isset($row['User']['Evaluation'])): ?>
@@ -158,7 +158,7 @@ jQuery( document ).ready(function() {
                     <blink><font color="#FF6666"> - </font></blink><?php __('(click to expand)')?>
                 <?php endif; ?>
                 </div>
-                <div style="height: 200px;" id="panel1Content" class="panelContent">
+                <div style="height: 200px;" id="panel<?php echo $user['id']?>Content" class="panelContent">
                     <br>
                     <?php
                     $params = array('controller'=>'rubrics', $viewData , 'evaluate'=>1, 'user'=>$user, 'event'=>$event);

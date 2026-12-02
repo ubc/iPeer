@@ -38,9 +38,18 @@ export async function groupListCell(page: Page, group: string, column: string): 
 }
 
 // The row of a table whose first cell is the name, such as an evaluated
-// member or 'Group Average'.
+// member or 'Group Average'. Only the first cell counts, so a comment with
+// the same text as a name cannot select the wrong row. A role locator finds
+// only visible rows, so a check that a row is absent needs a check before it
+// that the table shows (in an open panel, for example).
 export function namedRow(table: Locator, name: string): Locator {
-  return table.locator(`xpath=./tbody/tr[td[1][normalize-space()='${name}']]`);
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return table.getByRole('row').filter({
+    has: table
+      .page()
+      .locator(':scope > td:first-child')
+      .filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) }),
+  });
 }
 
 // The Detail page of a rubric or mixed evaluation has a panel for each

@@ -34,9 +34,10 @@ if (!empty($notInGroup)) {
 <h3 id='evaluation-results'><?php __('Evaluation Results')?></h3>
 
 <table class='standardtable' aria-labelledby='evaluation-results'>
-   <th><?php __('Student Name')?></th>
+   <thead><tr><th><?php __('Student Name')?></th>
    <th><?php __('Total') ?>
-       : (/<?php echo number_format($rubric['Rubric']['total_marks'], 2); ?>)</th>
+       : (/<?php echo number_format($rubric['Rubric']['total_marks'], 2); ?>)</th></tr></thead>
+   <tbody>
 
 <?php
 $aveScoreSum = 0;
@@ -69,9 +70,10 @@ echo $this->Html->tableCells($scores);
 <!-- Display Average Scores -->
 <tr class="tablesummary">
 <td><b><?php echo __("Group Average: ", true) ?></b></td>
-<td><b><?php echo (count($scoreRecords) > 0) ? number_format($aveScoreSum / count($scoreRecords), 2) : 0; ?></b></td>
+<td><b><?php echo (count($scoreRecords) > 0) ? number_format($aveScoreSum / count($scoreRecords), 2) : 0; ?></b></td></tr>
 
 <tr><td colspan="2"><?php echo $this->Evaluation->getReviewButton($event, 'Basic')?></td></tr>
+</tbody>
 </table>
 
 

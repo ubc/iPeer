@@ -16,9 +16,18 @@ import {
   NOT_SUBMITTED,
   groupListCell,
   memberList,
+  namedRow,
   openEventResults,
 } from '../support/results';
-import { COURSES, MECH328_GROUPS, STUDENTS, TUTORS, USERS, fullName } from '../support/seed';
+import {
+  COURSES,
+  MECH328_GROUPS,
+  STUDENTS,
+  TUTORS,
+  USERS,
+  fullName,
+  type Member,
+} from '../support/seed';
 import {
   expectOnHome,
   expectSimpleForm,
@@ -32,6 +41,7 @@ import {
   openEvaluation,
   openResults,
   setRelativeWeight,
+  simpleComment,
   simplePoints,
   submitButton,
   submitEvaluation,
@@ -47,10 +57,10 @@ import { expectTextIgnoringSpace } from '../support/text';
 // The submissions are inserted too, except in the tests of the form.
 
 const GROUP = MECH328_GROUPS.reapers;
-const ED = STUDENTS.ed.name;
-const ALEX = STUDENTS.alex.name;
-const MATT = STUDENTS.matt.name;
-const TUTOR = TUTORS.tutor1.name;
+const ED: Member = STUDENTS.ed;
+const ALEX: Member = STUDENTS.alex;
+const MATT: Member = STUDENTS.matt;
+const TUTOR: Member = TUTORS.tutor1;
 // The members that a student or tutor of Reapers evaluates, in the order of
 // the result columns. Tutors are not evaluated.
 const EVALUATEES = [ED, ALEX, MATT];
@@ -132,53 +142,78 @@ function marksTable(page: Page): Locator {
   return labelledTable(page, 'Evaluation Results');
 }
 
-// The second header row names the evaluated members.
+// The column headers of the evaluated members, in the order of the columns.
 function memberColumns(page: Page): Locator {
-  return marksTable(page).locator('xpath=./tbody/tr[2]/th');
+  return marksTable(page).locator('th[data-member-id]');
 }
 
-// The header cell of a row, such as an evaluator or 'Total'. The header row
-// of the members has no data cells, so it never matches.
-function rowHeader(page: Page, header: string): Locator {
-  return marksTable(page).locator(`xpath=./tbody/tr[td]/th[1][normalize-space()='${header}']`);
+// The user ids of the evaluated members, in the order of the columns.
+async function memberColumnIds(page: Page): Promise<string[]> {
+  return memberColumns(page).evaluateAll((headers) =>
+    headers.map((header) => header.getAttribute('data-member-id') ?? '')
+  );
 }
 
-function rowCells(page: Page, header: string): Locator {
-  return rowHeader(page, header).locator('xpath=./following-sibling::td');
+// The row of an evaluator, by the user id.
+function evaluatorRow(page: Page, evaluator: Member): Locator {
+  return marksTable(page).locator(`tr[data-evaluator-id="${evaluator.id}"]`);
 }
 
-async function expectRow(page: Page, header: string, cells: string[]): Promise<void> {
-  await expect(rowCells(page, header), header).toHaveText(cells);
+// The name of the evaluator at the start of the row.
+function evaluatorHeader(page: Page, evaluator: Member): Locator {
+  return evaluatorRow(page, evaluator).getByRole('rowheader');
+}
+
+function rowCells(page: Page, evaluator: Member): Locator {
+  return evaluatorRow(page, evaluator).getByRole('cell');
+}
+
+// A row under the evaluators, such as 'Total', by its header.
+function totalRowCells(page: Page, header: string): Locator {
+  return marksTable(page)
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: header, exact: true }) })
+    .getByRole('cell');
+}
+
+// The row of an evaluator, or a row under the evaluators such as 'Total'.
+async function expectRow(page: Page, row: Member | string, cells: string[]): Promise<void> {
+  if (typeof row === 'string') {
+    await expect(totalRowCells(page, row), row).toHaveText(cells);
+    return;
+  }
+  await expect(evaluatorHeader(page, row)).toHaveText(row.name);
+  await expect(rowCells(page, row), row.name).toHaveText(cells);
 }
 
 // The buttons that release or unrelease the grade of each member. They show
 // only after the end of the submissions.
 function gradeReleaseButtons(page: Page): Locator {
-  return marksTable(page)
-    .locator("xpath=./tbody/tr[td[1][normalize-space()='Grade Release']]")
-    .getByRole('button');
+  return namedRow(marksTable(page), 'Grade Release').getByRole('button');
 }
 
-function evaluatorHeading(page: Page, evaluator: string): Locator {
-  return page.getByRole('heading', { level: 3, name: `Evaluator: ${evaluator}`, exact: true });
+function evaluatorHeading(page: Page, evaluator: Member): Locator {
+  return page.locator(`h3#simple-comments-${evaluator.id}`);
 }
 
-// The row of one evaluated member in the comments of an evaluator.
-function commentRow(page: Page, evaluator: string, evaluatee: string): Locator {
-  return evaluatorHeading(page, evaluator)
-    .locator('xpath=following-sibling::table[1]')
+// The row of one evaluated member in the comments of an evaluator, by the user
+// ids.
+function commentRow(page: Page, evaluator: Member, evaluatee: Member): Locator {
+  return page
+    .locator(`table[data-evaluator-id="${evaluator.id}"]`)
     .getByRole('row')
-    .filter({ has: page.getByRole('cell', { name: evaluatee, exact: true }) });
+    .filter({ has: page.locator(`td[data-member-id="${evaluatee.id}"]`) });
 }
 
-async function expectComments(page: Page, evaluator: string, marks: readonly SimpleMark[]) {
+async function expectComments(page: Page, evaluator: Member, marks: readonly SimpleMark[]) {
   await test.step(
-    `Expect the comments of ${evaluator}`,
+    `Expect the comments of ${evaluator.name}`,
     async () => {
+      await expect(evaluatorHeading(page, evaluator)).toHaveText(`Evaluator: ${evaluator.name}`);
       for (const mark of marks) {
-        await expect(commentRow(page, evaluator, mark.member).getByRole('cell').nth(1)).toHaveText(
-          mark.comment
-        );
+        const cells = commentRow(page, evaluator, mark.member).getByRole('cell');
+        await expect(cells.nth(0)).toHaveText(mark.member.name);
+        await expect(cells.nth(1)).toHaveText(mark.comment);
       }
     },
     { box: true }
@@ -203,6 +238,13 @@ test('a student weighs the members, distributes the points and submits', async (
     penalty,
     'From the due date to 1 days(s) late, 10% will be deducted. 10% is deducted afterwards.'
   );
+
+  // Each field is named by its member and its column. The red mark of a
+  // required comment is not part of the name.
+  for (const member of [ALEX, MATT]) {
+    await expect(simplePoints(page, member)).toHaveAccessibleName(`${member.name} Mark`);
+    await expect(simpleComment(page, member)).toHaveAccessibleName(`${member.name} Comment`);
+  }
 
   await expect(submitButton(page)).toBeDisabled();
   await expectSimpleStatus(
@@ -364,18 +406,20 @@ test('the results show the late penalties, who did not submit, and who left the 
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId);
-  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([`${MATT} (student)`]);
-  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR} (TA)`]);
+  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([
+    `${MATT.name} (student)`,
+  ]);
+  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR.name} (TA)`]);
 
   // Red marks a member who did not submit, blue a member who left.
-  await expect(memberColumns(page)).toHaveText(EVALUATEES);
+  await expect(memberColumns(page)).toHaveText(EVALUATEES.map((member) => member.name));
   await expect(memberColumns(page).nth(2)).toHaveClass('red');
   await expectRow(page, ED, ['-', '120.00', '80.00']);
   await expectRow(page, ALEX, ['95.00', '-', '105.00']);
   await expectRow(page, MATT, ['-', '-', '-']);
-  await expect(rowHeader(page, MATT)).toHaveClass('red');
+  await expect(evaluatorHeader(page, MATT)).toHaveClass('red');
   await expectRow(page, TUTOR, ['100.00', '100.00', '100.00']);
-  await expect(rowHeader(page, TUTOR)).toHaveClass('blue');
+  await expect(evaluatorHeader(page, TUTOR)).toHaveClass('blue');
 
   // Ed and Alex submitted after the due date, and Matt did not submit by the
   // end. The penalty is on the marks that each of them received.
@@ -394,10 +438,10 @@ test('the results show the late penalties, who did not submit, and who left the 
   // The submission details of the group give the days late.
   await page.goto(`/evaluations/viewGroupSubmissionDetails/${eventId}/${GROUP.id}`);
   const members = labelledTable(page, 'Group Members');
-  const lateBy = (name: string) =>
+  const lateBy = (member: Member) =>
     members
       .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name, exact: true }) })
+      .filter({ has: page.getByRole('cell', { name: member.name, exact: true }) })
       .getByRole('cell')
       .nth(3);
   await expect(lateBy(ED)).toHaveText('1 day(s)');
@@ -414,9 +458,9 @@ test('a tutor who is still in the group is an evaluator, not a member to evaluat
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId);
-  await expect(memberColumns(page)).toHaveText(EVALUATEES);
+  await expect(memberColumns(page)).toHaveText(EVALUATEES.map((member) => member.name));
   await expectRow(page, TUTOR, ['100.00', '100.00', '100.00']);
-  await expect(rowHeader(page, TUTOR)).not.toHaveAttribute('class');
+  await expect(evaluatorHeader(page, TUTOR)).not.toHaveAttribute('class');
   await expect(evaluatorHeading(page, TUTOR)).not.toHaveAttribute('class');
   await expect(memberList(page, LEFT_GROUP)).toHaveCount(0);
 });
@@ -612,9 +656,9 @@ test('a student moved to another group submits in the new group', async ({
 
   // Ed evaluates the four other members of Lazy Engineers: 400 points.
   const marks: SimpleMark[] = [
-    { member: 'Hui Student', points: 110, comment: 'Helpful' },
-    { member: 'Bowinn Student', points: 90, comment: 'Quiet but solid' },
-    { member: 'Joe Student', points: 125, comment: 'Led the meetings' },
+    { member: STUDENTS.hui, points: 110, comment: 'Helpful' },
+    { member: STUDENTS.bowinn, points: 90, comment: 'Quiet but solid' },
+    { member: STUDENTS.joe, points: 125, comment: 'Led the meetings' },
     { member: MATT, points: 75, comment: 'Joined late' },
   ];
   await login(page, STUDENTS.ed.username);
@@ -665,7 +709,7 @@ test('a save after the student moved while the form was open goes to the new gro
 
   await expect(flashMessage(page)).toHaveText(SUBMISSION.groupChanged);
   await expect(page).toHaveURL(new RegExp(`/evaluations/makeEvaluation/${eventId}/${LAZY.id}$`));
-  await expect(simplePoints(page, 'Hui Student')).toBeVisible();
+  await expect(simplePoints(page, STUDENTS.hui)).toBeVisible();
   await expect(simplePoints(page, ALEX)).toHaveCount(0);
 });
 
@@ -693,7 +737,7 @@ test('after the instructor adds a member, a submitted student evaluates them too
   page,
   testDatabase,
 }) => {
-  const HUI = STUDENTS.hui.name;
+  const HUI: Member = STUDENTS.hui;
   const eventId = await insertSimpleEvent(testDatabase);
 
   // Ed submits through the form.
@@ -714,12 +758,13 @@ test('after the instructor adds a member, a submitted student evaluates them too
 
   // Ed's submission has no mark for Hui, and Hui has not submitted.
   await openGroupResults(page, eventId);
-  const columns = (await memberColumns(page).allTextContents()).map((c) => c.trim());
-  expect(columns).toContain(HUI);
-  const cell = (member: string) => rowCells(page, ED).nth(columns.indexOf(member));
+  const columns = await memberColumnIds(page);
+  expect(columns).toContain(HUI.id);
+  expect(columns).toContain(ALEX.id);
+  const cell = (member: Member) => rowCells(page, ED).nth(columns.indexOf(member.id));
   await expect(cell(HUI)).toHaveText('-');
   await expect(cell(ALEX)).toHaveText('120.00');
-  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI);
+  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI.name);
 
   // Ed opens the submitted evaluation again. The form lists Hui with no
   // points: three members now, so 300 points.

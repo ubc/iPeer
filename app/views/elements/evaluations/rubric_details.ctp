@@ -4,10 +4,12 @@
 
 <table class="standardtable">
 <?php
-echo $html->tableHeaders($headers);
-$col = $rubric['criteria'] + 1;
+echo '<thead>'.$html->tableHeaders($headers).'</thead>';
+$col = $rubric['criteria'];
 foreach ($result AS $evaluator => $row) {
     $class = in_array($evaluator, $notInGroup) ? ' class="blue" ' : ' ';
+    // The rows of one evaluator: the marks, then the general comment.
+    echo "<tbody data-evaluator-id='".(int) $evaluator."'>";
     echo "<tr><td".$class."width='15%'>".$memberList[$evaluator]."</td>";
     $comment = array_pop($row);
     foreach ($row as $num => $grade) {
@@ -58,6 +60,7 @@ foreach ($result AS $evaluator => $row) {
     }
     echo $comment['comment'];
     echo "<br><br></td></tr>";
+    echo '</tbody>';
 }
 ?>
 </table>

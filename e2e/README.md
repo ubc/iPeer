@@ -41,7 +41,9 @@ The line breaks and spaces of a page, a table cell, or a PDF depend on the marku
 
 ## Selectors
 
-Find elements by role and accessible name, as a user finds them. If a view gives no good name, change the view, not the test. For example, link a table to its heading with `aria-labelledby`. Then find the table with `labelledTable(page, heading)`.
+Find elements by role and accessible name, as a user finds them. If a view gives no good name, change the view to make targeting the element easier. For example, link a table to its heading with `aria-labelledby`. Then find the table with `labelledTable(page, heading)`.
+
+Ideally find a person (or an element that belongs to a person), by the user id, not the name. The views mark these elements with the id, such as `#point6` or `data-evaluator-id="6"`, and `STUDENTS` and `TUTORS` in `support/seed.ts` give the ids. Do the same for other records that have a number, such as `data-criterion="2"`.
 
 In new code, do not find an element by its position, such as `.nth()`, or by XPath. Some older helpers still do. Replace them when their views get names.
 

@@ -3,22 +3,26 @@ $gradeReleased = $status['autoRelease'] || (isset($release)? $release['grade']: 
 $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment']: 1);
 ?>
 <table class="standardtable" style="margin-top: 1em;">
+    <thead>
     <tr>
         <th width="100"><?php __('Person Being Evaluated')?></th>
         <?php foreach ($rubric['RubricsCriteria'] as $criteria) { ?>
             <th><?php echo $criteria['criteria']?></th>
         <?php } ?>
     </tr>
+    </thead>
     <?php if (!$gradeReleased && !$commentReleased) {
         $cols = $rubric['Rubric']["criteria"]+1; ?>
-        <tr><td colspan="<?php echo $cols ?>">
+        <tbody><tr><td colspan="<?php echo $cols ?>">
             <font color="red"><?php echo __(' Comments/Grades Not Released Yet.', true) ?></font>
-        </td></tr>
+        </td></tr></tbody>
     <?php } else { 
         if (!empty($details)) {
             shuffle($details);
             foreach ($details AS $row) {
                 $memberRubric = $row['EvaluationRubric']; ?>
+                <?php // One evaluation: the marks, then the general comment. ?>
+                <tbody>
                 <tr><td width='15%'><?php echo $membersList[$memberRubric['evaluatee']] ?></td>
                 <?php foreach ($row['EvaluationRubricDetail'] as $detail) { ?>
                     <td valign="middle">
@@ -59,5 +63,6 @@ $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment
                 <?php echo ($memberRubric['comment_release'] || isset($status['review']) ? $memberRubric['comment'] : __('n/a', true))?><br><br>
             </td>
             </tr>
+            </tbody>
     <?php }}}?>
 </table>

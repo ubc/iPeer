@@ -29,7 +29,15 @@ import {
   panelHeaders,
   releaseButton,
 } from '../support/results';
-import { COURSES, MECH328_GROUPS, STUDENTS, TUTORS, USERS, fullName } from '../support/seed';
+import {
+  COURSES,
+  MECH328_GROUPS,
+  STUDENTS,
+  TUTORS,
+  USERS,
+  fullName,
+  type Member,
+} from '../support/seed';
 import {
   expectOnHome,
   expectRubricPanel,
@@ -60,10 +68,10 @@ import { collapse, expectTextIgnoringSpace, expectTextInOrder } from '../support
 // in the tests of the form, and endSubmissions() ends the submission period.
 
 const GROUP = MECH328_GROUPS.reapers;
-const ED = STUDENTS.ed.name;
-const ALEX = STUDENTS.alex.name;
-const MATT = STUDENTS.matt.name;
-const TUTOR = TUTORS.tutor1.name;
+const ED: Member = STUDENTS.ed;
+const ALEX: Member = STUDENTS.alex;
+const MATT: Member = STUDENTS.matt;
+const TUTOR: Member = TUTORS.tutor1;
 
 // The seeded rubric has three criteria of 5 marks and five levels, so the
 // level is also the grade of a criterion.
@@ -177,21 +185,34 @@ function basicResults(page: Page): Locator {
 // The Detail page: one row for each evaluated member, with the average of
 // each criterion and the total.
 function detailSummary(page: Page): Locator {
-  return page.locator('#evalForm > table.standardtable');
+  return labelledTable(page, 'Summary');
+}
+
+// The rows of one evaluator in the panel of an evaluated member, by the user
+// id of the evaluator: the marks, then the general comment. Like the other
+// locators in a panel, it finds only the rows of an open panel.
+function evaluatorRows(page: Page, evaluatee: Member, evaluator: Member): Locator {
+  return evaluateePanel(page, evaluatee.name).locator(`tbody[data-evaluator-id="${evaluator.id}"]`);
+}
+
+function generalComment(page: Page, evaluatee: Member, evaluator: Member): Locator {
+  return evaluatorRows(page, evaluatee, evaluator).getByRole('cell', { name: /^General Comment:/ });
 }
 
 // The row of one evaluator in the panel of an evaluated member: the evaluator,
-// then a cell for each criterion. The general comment is in the next row.
-function evaluatorRow(page: Page, evaluatee: string, evaluator: string): Locator {
-  return namedRow(evaluateePanel(page, evaluatee).locator('table'), evaluator);
+// then a cell for each criterion.
+function evaluatorRow(page: Page, evaluatee: Member, evaluator: Member): Locator {
+  return evaluatorRows(page, evaluatee, evaluator)
+    .getByRole('row')
+    .filter({ hasNot: page.getByRole('cell', { name: /^General Comment:/ }) });
 }
 
 // The cells of an evaluator's row for the given marks: the evaluator, then
 // the grade and the comment of each criterion. The grade of each criterion is
 // out of 5.
-function detailCells(evaluator: string, mark: RubricMark): (string | RegExp)[] {
+function detailCells(evaluator: Member, mark: RubricMark): (string | RegExp)[] {
   return [
-    evaluator,
+    evaluator.name,
     ...mark.levels.map(
       (level, index) =>
         new RegExp(`^Points: Grade: ${level}\\.00 / 5\\s*Comment: ${mark.comments[index]}$`)
@@ -233,18 +254,19 @@ async function expectReceived(page: Page, expected: readonly Received[]): Promis
   await test.step(
     'Expect the evaluations from the teammates',
     async () => {
-      const table = receivedPanel(page).locator('table');
-      // Each evaluation has a row of criteria, then a row with the general
-      // comment. The first row is the header.
-      const rows = table.locator('xpath=./tbody/tr[td]');
-      await expect(rows).toHaveCount(expected.length * 2);
+      // Each evaluation is a body of the table: a row of criteria, then a
+      // row with the general comment.
+      const evaluations = receivedPanel(page).locator('table > tbody');
+      await expect(evaluations).toHaveCount(expected.length);
       const shown: string[] = [];
-      for (let index = 0; index < expected.length; index++) {
-        const cells = await rows
-          .nth(index * 2)
+      for (const evaluation of await evaluations.all()) {
+        await expect(evaluation.getByRole('row')).toHaveCount(2);
+        const [criteria, generalRow] = await evaluation.getByRole('row').all();
+        // The first cell is the student, not a criterion.
+        const cells = await criteria
           .getByRole('cell')
           .evaluateAll((all) => all.slice(1).map((cell) => (cell as HTMLElement).innerText));
-        const general = await rows.nth(index * 2 + 1).innerText();
+        const general = await generalRow.innerText();
         shown.push(collapse([...cells, general].join(' | ')));
       }
       expect(shown.sort()).toEqual(expected.map((one) => collapse(receivedText(one))).sort());
@@ -253,10 +275,10 @@ async function expectReceived(page: Page, expected: readonly Received[]): Promis
   );
 }
 
-function marksFor(member: string, marks: readonly RubricMark[]): RubricMark {
-  const mark = marks.find((one) => one.member === member);
+function marksFor(member: Member, marks: readonly RubricMark[]): RubricMark {
+  const mark = marks.find((one) => one.member.id === member.id);
   if (!mark) {
-    throw new Error(`no mark for ${member}`);
+    throw new Error(`no mark for ${member.name}`);
   }
   return mark;
 }
@@ -329,8 +351,14 @@ test('a student rates each member, saves each section and submits', async ({
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Basic');
-  await expect(namedRow(basicResults(page), ALEX).getByRole('cell')).toHaveText([ALEX, '14.00']);
-  await expect(namedRow(basicResults(page), MATT).getByRole('cell')).toHaveText([MATT, '12.00']);
+  await expect(namedRow(basicResults(page), ALEX.name).getByRole('cell')).toHaveText([
+    ALEX.name,
+    '14.00',
+  ]);
+  await expect(namedRow(basicResults(page), MATT.name).getByRole('cell')).toHaveText([
+    MATT.name,
+    '12.00',
+  ]);
 });
 
 // The rubric editor offers 2 to 10 levels, but the model accepts any number.
@@ -386,7 +414,7 @@ test('a student can change a submitted evaluation before the due date', async ({
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await openEvaluateePanel(page, ALEX);
+  await openEvaluateePanel(page, ALEX.name);
   await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
     detailCells(ED, marksFor(ALEX, ED_MARKS))
   );
@@ -424,7 +452,10 @@ test('Submit also saves a changed section, after it asks about an incomplete one
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Basic');
-  await expect(namedRow(basicResults(page), MATT).getByRole('cell')).toHaveText([MATT, '12.00']);
+  await expect(namedRow(basicResults(page), MATT.name).getByRole('cell')).toHaveText([
+    MATT.name,
+    '12.00',
+  ]);
 });
 
 test('Submit discards an incomplete section when the student agrees', async ({
@@ -445,8 +476,11 @@ test('Submit discards an incomplete section when the student agrees', async ({
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Basic');
-  await expect(namedRow(basicResults(page), ALEX).getByRole('cell')).toHaveText([ALEX, '13.00']);
-  await expect(namedRow(basicResults(page), MATT)).toHaveCount(0);
+  await expect(namedRow(basicResults(page), ALEX.name).getByRole('cell')).toHaveText([
+    ALEX.name,
+    '13.00',
+  ]);
+  await expect(namedRow(basicResults(page), MATT.name)).toHaveCount(0);
 });
 
 // The insert must give what the form gives. The checks are those of the form
@@ -462,21 +496,21 @@ test('an inserted submission shows like one made through the form', async ({
   await expectOnHome(page, 'Submitted', TITLE, GROUP.name);
   await openEvaluation(page, TITLE, GROUP.name, 'Submitted');
   for (const mark of ED_MARKS) {
-    await expect(rubricPanelHeader(page, mark.member)).toHaveText(`${mark.member} ( Saved )`);
+    await expect(rubricPanelHeader(page, mark.member)).toHaveText(`${mark.member.name} ( Saved )`);
     await expectRubricPanel(page, mark);
   }
   await expect(submitRubricButton(page)).toBeEnabled();
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await expect(namedRow(detailSummary(page), ALEX).getByRole('cell')).toHaveText([
-    ALEX,
+  await expect(namedRow(detailSummary(page), ALEX.name).getByRole('cell')).toHaveText([
+    ALEX.name,
     '5.00',
     '4.00',
     '4.00',
     '13.00 (86.67%)',
   ]);
-  await openEvaluateePanel(page, MATT);
+  await openEvaluateePanel(page, MATT.name);
   await expect(evaluatorRow(page, MATT, ED).getByRole('cell')).toHaveText(
     detailCells(ED, marksFor(MATT, ED_MARKS))
   );
@@ -492,7 +526,7 @@ test('the Detail page of a group where nobody submitted has nothing to release',
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
   await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toContainText([
-    `${MATT} (student)`,
+    `${MATT.name} (student)`,
   ]);
   // The heading after the release status shows that the whole page loaded.
   await expect(
@@ -516,16 +550,27 @@ test('the results show the late penalties, who did not submit, and who left the 
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Basic');
-  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([`${MATT} (student)`]);
-  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR} (TA)`]);
+  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([
+    `${MATT.name} (student)`,
+  ]);
+  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR.name} (TA)`]);
   await expect(basicResults(page).getByRole('columnheader')).toHaveText([
     'Student Name',
     'Total : (/15.00)',
   ]);
   const basic = basicResults(page);
-  await expect(namedRow(basic, ALEX).getByRole('cell')).toHaveText([ALEX, '11.00 - 1.10 = 9.90']);
-  await expect(namedRow(basic, MATT).getByRole('cell')).toHaveText([MATT, '12.00 - 1.20 = 10.80']);
-  await expect(namedRow(basic, ED).getByRole('cell')).toHaveText([ED, '13.00 - 1.30 = 11.70']);
+  await expect(namedRow(basic, ALEX.name).getByRole('cell')).toHaveText([
+    ALEX.name,
+    '11.00 - 1.10 = 9.90',
+  ]);
+  await expect(namedRow(basic, MATT.name).getByRole('cell')).toHaveText([
+    MATT.name,
+    '12.00 - 1.20 = 10.80',
+  ]);
+  await expect(namedRow(basic, ED.name).getByRole('cell')).toHaveText([
+    ED.name,
+    '13.00 - 1.30 = 11.70',
+  ]);
   await expect(namedRow(basic, 'Group Average:').getByRole('cell')).toHaveText([
     'Group Average:',
     '10.80',
@@ -533,8 +578,10 @@ test('the results show the late penalties, who did not submit, and who left the 
 
   await page.getByRole('link', { name: 'Detail', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/viewEvaluationResults/${eventId}/${GROUP.id}/Detail$`));
-  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([`${MATT} (student)`]);
-  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR} (TA)`]);
+  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([
+    `${MATT.name} (student)`,
+  ]);
+  await expect(memberList(page, LEFT_GROUP).getByRole('cell')).toHaveText([`${TUTOR.name} (TA)`]);
   const summary = detailSummary(page);
   await expect(summary.getByRole('columnheader')).toHaveText([
     'Evaluatee',
@@ -543,22 +590,22 @@ test('the results show the late penalties, who did not submit, and who left the 
     '3 (/5.0)',
     'Total (/15.00)',
   ]);
-  await expect(namedRow(summary, ALEX).getByRole('cell')).toHaveText([
-    ALEX,
+  await expect(namedRow(summary, ALEX.name).getByRole('cell')).toHaveText([
+    ALEX.name,
     '4.00',
     '3.50',
     '3.50',
     '11.00 - 1.10 = 9.90 (66.00%)',
   ]);
-  await expect(namedRow(summary, MATT).getByRole('cell')).toHaveText([
-    MATT,
+  await expect(namedRow(summary, MATT.name).getByRole('cell')).toHaveText([
+    MATT.name,
     '4.00',
     '3.67',
     '4.33',
     '12.00 - 1.20 = 10.80 (72.00%)',
   ]);
-  await expect(namedRow(summary, ED).getByRole('cell')).toHaveText([
-    ED,
+  await expect(namedRow(summary, ED.name).getByRole('cell')).toHaveText([
+    ED.name,
     '4.50',
     '4.00',
     '4.50',
@@ -575,11 +622,11 @@ test('the results show the late penalties, who did not submit, and who left the 
   // The panel of each evaluated member. The tutor is not evaluated, so has no
   // panel, and shows in blue as an evaluator who left the group.
   await expect(panelHeaders(page)).toHaveText([
-    `Evaluatee: ${ALEX}`,
-    `Evaluatee: ${MATT}`,
-    `Evaluatee: ${ED}`,
+    `Evaluatee: ${ALEX.name}`,
+    `Evaluatee: ${MATT.name}`,
+    `Evaluatee: ${ED.name}`,
   ]);
-  const alex = evaluateePanel(page, ALEX);
+  const alex = evaluateePanel(page, ALEX.name);
   await expectTextInOrder(alex.locator('div.panelContent'), [
     '(Number of Evaluator(s): 2)',
     'Final Total:',
@@ -591,19 +638,15 @@ test('the results show the late penalties, who did not submit, and who left the 
     'Evaluator',
     ...CRITERIA.map((criterion, index) => `(${index + 1}) ${criterion}`),
   ]);
-  await openEvaluateePanel(page, ALEX);
+  await openEvaluateePanel(page, ALEX.name);
   await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
     detailCells(ED, marksFor(ALEX, ED_MARKS))
   );
-  await expect(
-    evaluatorRow(page, ALEX, ED).locator('xpath=following-sibling::tr[1]')
-  ).toContainText('General Comment: good job');
+  await expect(generalComment(page, ALEX, ED)).toContainText('General Comment: good job');
   await expect(evaluatorRow(page, ALEX, TUTOR).getByRole('cell')).toHaveText(
     detailCells(TUTOR, marksFor(ALEX, TUTOR_MARKS))
   );
-  await expect(
-    evaluatorRow(page, ALEX, TUTOR).locator('xpath=following-sibling::tr[1]')
-  ).toContainText('General Comment: acceptable');
+  await expect(generalComment(page, ALEX, TUTOR)).toContainText('General Comment: acceptable');
   await expect(evaluatorRow(page, ALEX, TUTOR).getByRole('cell').first()).toHaveClass('blue');
   await expect(evaluatorRow(page, ALEX, ED).getByRole('cell').first()).not.toHaveClass('blue');
   // A full circle for each level of the grade, and an empty one for each
@@ -618,10 +661,10 @@ test('the results show the late penalties, who did not submit, and who left the 
   const members = labelledTable(page, 'Group Members');
   const row = (name: string) =>
     members.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
-  await expect(row(ED).getByRole('cell').nth(3)).toHaveText('1 day(s)');
-  await expect(row(ALEX).getByRole('cell').nth(3)).toHaveText('1 day(s)');
-  await expect(row(MATT).getByRole('cell').nth(2)).toHaveText('(not submitted)');
-  await expect(row(MATT).getByRole('cell').nth(3)).toHaveText('---');
+  await expect(row(ED.name).getByRole('cell').nth(3)).toHaveText('1 day(s)');
+  await expect(row(ALEX.name).getByRole('cell').nth(3)).toHaveText('1 day(s)');
+  await expect(row(MATT.name).getByRole('cell').nth(2)).toHaveText('(not submitted)');
+  await expect(row(MATT.name).getByRole('cell').nth(3)).toHaveText('---');
 });
 
 test('a tutor who is still in the group is an evaluator, not a member to evaluate', async ({
@@ -635,8 +678,8 @@ test('a tutor who is still in the group is an evaluator, not a member to evaluat
   await openGroupResults(page, eventId, 'Detail');
   await expect(memberList(page, LEFT_GROUP)).toHaveCount(0);
   await expect(panelHeaders(page)).toHaveCount(3);
-  await expect(evaluateePanel(page, TUTOR)).toHaveCount(0);
-  await openEvaluateePanel(page, ALEX);
+  await expect(evaluateePanel(page, TUTOR.name)).toHaveCount(0);
+  await openEvaluateePanel(page, ALEX.name);
   await expect(evaluatorRow(page, ALEX, TUTOR).getByRole('cell')).toHaveText(
     detailCells(TUTOR, marksFor(ALEX, TUTOR_MARKS))
   );
@@ -660,9 +703,9 @@ test('the instructor releases the grades, then the comments, of one member', asy
     page.getByRole('button', { name: 'Mark Peer Evaluations as Not Reviewed' })
   ).toBeVisible();
   await page.getByRole('link', { name: 'Detail', exact: true }).click();
-  await releaseButton(page, ALEX, 'Release Grades').click();
-  await expect(releaseButton(page, ALEX, 'Unrelease Grades')).toBeVisible();
-  await expect(releaseButton(page, ED, 'Release Grades')).toBeVisible();
+  await releaseButton(page, ALEX.name, 'Release Grades').click();
+  await expect(releaseButton(page, ALEX.name, 'Unrelease Grades')).toBeVisible();
+  await expect(releaseButton(page, ED.name, 'Release Grades')).toBeVisible();
 
   // Alex sees the grades, and only the grades.
   await login(page, STUDENTS.alex.username);
@@ -690,10 +733,10 @@ test('the instructor releases the grades, then the comments, of one member', asy
   // The other way around: the comments to Alex, without the grades.
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await releaseButton(page, ALEX, 'Unrelease Grades').click();
-  await expect(releaseButton(page, ALEX, 'Release Grades')).toBeVisible();
-  await releaseButton(page, ALEX, 'Release Comments').click();
-  await expect(releaseButton(page, ALEX, 'Unrelease Comments')).toBeVisible();
+  await releaseButton(page, ALEX.name, 'Unrelease Grades').click();
+  await expect(releaseButton(page, ALEX.name, 'Release Grades')).toBeVisible();
+  await releaseButton(page, ALEX.name, 'Release Comments').click();
+  await expect(releaseButton(page, ALEX.name, 'Unrelease Comments')).toBeVisible();
 
   await login(page, STUDENTS.alex.username);
   await openResults(page, TITLE, GROUP.name);
@@ -797,7 +840,10 @@ test('an event without details shows the rating and the average of each criterio
     has: page.getByRole('columnheader', { name: 'Criteria', exact: true }),
   });
   const averages = ['4.00', '3.50', '3.50'];
-  await expect(criteria.locator('xpath=./tbody/tr[td]')).toHaveCount(CRITERIA.length);
+  // The rows of the criteria, not the header row.
+  await expect(criteria.getByRole('row').filter({ has: page.getByRole('cell') })).toHaveCount(
+    CRITERIA.length
+  );
   for (const [index, criterion] of CRITERIA.entries()) {
     await expect(namedRow(criteria, criterion).getByRole('cell')).toHaveText([
       criterion,
@@ -827,11 +873,13 @@ test('answers that are saved but not submitted do not count', async ({ page, tes
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([`${MATT} (student)`]);
-  await expect(namedRow(detailSummary(page), ED).getByRole('cell').last()).toHaveText(
+  await expect(memberList(page, NOT_SUBMITTED).getByRole('cell')).toHaveText([
+    `${MATT.name} (student)`,
+  ]);
+  await expect(namedRow(detailSummary(page), ED.name).getByRole('cell').last()).toHaveText(
     '13.00 - 1.30 = 11.70 (78.00%)'
   );
-  await openEvaluateePanel(page, ED);
+  await openEvaluateePanel(page, ED.name);
   await expect(evaluatorRow(page, ED, ALEX)).toHaveCount(1);
   await expect(evaluatorRow(page, ED, MATT)).toHaveCount(0);
 
@@ -894,7 +942,7 @@ test('after a member leaves, a student can change a saved section', async ({
 
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await openEvaluateePanel(page, ALEX);
+  await openEvaluateePanel(page, ALEX.name);
   await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
     detailCells(ED, marksFor(ALEX, [changed]))
   );
@@ -924,7 +972,7 @@ test('after the instructor adds a member, a submitted student evaluates them too
   page,
   testDatabase,
 }) => {
-  const HUI = STUDENTS.hui.name;
+  const HUI: Member = STUDENTS.hui;
   const eventId = await insertRubricEvent(testDatabase);
 
   // Ed saves each section and submits through the form.
@@ -947,9 +995,9 @@ test('after the instructor adds a member, a submitted student evaluates them too
   // Hui has not submitted, and nobody has marks for Hui: the Detail page
   // has a panel only for a member who received marks.
   await openGroupResults(page, eventId, 'Detail');
-  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI);
-  await expect(evaluateePanel(page, ALEX)).toBeVisible();
-  await expect(evaluateePanel(page, HUI)).toHaveCount(0);
+  await expect(memberList(page, NOT_SUBMITTED)).toContainText(HUI.name);
+  await expect(evaluateePanel(page, ALEX.name)).toBeVisible();
+  await expect(evaluateePanel(page, HUI.name)).toHaveCount(0);
 
   // Ed opens the submitted evaluation again. It has a section for Hui, not
   // saved yet. A save of a submitted evaluation does not ask for a submit.
@@ -973,9 +1021,9 @@ test('after the instructor adds a member, a submitted student evaluates them too
   // Ed's marks are complete again.
   await login(page, USERS.instructor1);
   await openGroupResults(page, eventId, 'Detail');
-  await openEvaluateePanel(page, HUI);
+  await openEvaluateePanel(page, HUI.name);
   await expect(evaluatorRow(page, HUI, ED).getByRole('cell')).toHaveText(detailCells(ED, huiMark));
-  await openEvaluateePanel(page, ALEX);
+  await openEvaluateePanel(page, ALEX.name);
   await expect(evaluatorRow(page, ALEX, ED).getByRole('cell')).toHaveText(
     detailCells(ED, marksFor(ALEX, ED_MARKS))
   );

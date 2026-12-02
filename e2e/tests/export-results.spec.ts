@@ -242,12 +242,12 @@ test('the CSV export of a simple evaluation lists each mark with the late penalt
     ],
   });
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ED.username, [
-    { member: ALEX.name, points: 120, comment: 'Did the research, "really" well' },
-    { member: MATT.name, points: 80, comment: 'Wrote the report' },
+    { member: ALEX, points: 120, comment: 'Did the research, "really" well' },
+    { member: MATT, points: 80, comment: 'Wrote the report' },
   ]);
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ALEX.username, [
-    { member: ED.name, points: 100, comment: '' },
-    { member: MATT.name, points: 100, comment: 'Kept us on track' },
+    { member: ED, points: 100, comment: '' },
+    { member: MATT, points: 100, comment: 'Kept us on track' },
   ]);
   await submitOnTime(testDatabase, eventId, ALEX.username);
   await endSubmissions(testDatabase, eventId);
@@ -297,13 +297,13 @@ test('the CSV export of a rubric evaluation has a column for each criterion', as
   });
   await insertRubricSubmission(testDatabase, eventId, GROUP.id, ED.username, [
     {
-      member: ALEX.name,
+      member: ALEX,
       levels: [5, 4, 4],
       comments: ['active', 'helpful', 'on time'],
       general: 'good job',
     },
     {
-      member: MATT.name,
+      member: MATT,
       levels: [3, 4, 5],
       comments: ['some', 'kind', 'early'],
       general: 'amazing',
@@ -422,8 +422,8 @@ test('the CSV export of a mixed evaluation has a column for each question', asyn
 test('the export leaves out the columns that are not checked', async ({ page, testDatabase }) => {
   const eventId = await insertExportEvent(testDatabase, {});
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ED.username, [
-    { member: ALEX.name, points: 120, comment: 'good' },
-    { member: MATT.name, points: 80, comment: 'ok' },
+    { member: ALEX, points: 120, comment: 'good' },
+    { member: MATT, points: 80, comment: 'ok' },
   ]);
   await endSubmissions(testDatabase, eventId);
 
@@ -521,8 +521,8 @@ test('the PDF export of a simple evaluation shows the marks and comments', async
 }) => {
   const eventId = await insertExportEvent(testDatabase, {});
   await insertSimpleSubmission(testDatabase, eventId, GROUP.id, ED.username, [
-    { member: ALEX.name, points: 120, comment: 'good' },
-    { member: MATT.name, points: 80, comment: 'ok' },
+    { member: ALEX, points: 120, comment: 'good' },
+    { member: MATT, points: 80, comment: 'ok' },
   ]);
   await endSubmissions(testDatabase, eventId);
 
@@ -553,13 +553,13 @@ test('the PDF export of a rubric evaluation shows each criterion', async ({
   });
   await insertRubricSubmission(testDatabase, eventId, GROUP.id, ED.username, [
     {
-      member: ALEX.name,
+      member: ALEX,
       levels: [5, 4, 4],
       comments: ['active', 'helpful', 'on time'],
       general: 'good job',
     },
     {
-      member: MATT.name,
+      member: MATT,
       levels: [3, 4, 5],
       comments: ['some', 'kind', 'early'],
       general: 'amazing',
