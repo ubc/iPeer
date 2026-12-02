@@ -56,7 +56,7 @@ if(!isset($viewMode)){
             // Named by the level and its text, such as 'Level 3: Good'.
             // h() gives '' for text that is not valid UTF-8; then the level alone.
             $level = sprintf(__('Level %d', true), $lom['lom_num']);
-            $levelName = h($level.($lom['lom_comment'] === '' || $lom['lom_comment'] === null ? '' : ': '.$lom['lom_comment'])) ?: $level;
+            $levelName = h($level.($lom['lom_comment'] === '' || $lom['lom_comment'] === null ? '' : ': '.$lom['lom_comment'])) ?: h($level);
             ?>
             <div>
                 <input name="<?php echo $userId.'criteria_points_'.$i?>" type="radio" value="<?php echo $mark_value?>"

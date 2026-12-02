@@ -760,6 +760,7 @@ test('after the instructor adds a member, a submitted student evaluates them too
   await openGroupResults(page, eventId);
   const columns = await memberColumnIds(page);
   expect(columns).toContain(HUI.id);
+  expect(columns).toContain(ALEX.id);
   const cell = (member: Member) => rowCells(page, ED).nth(columns.indexOf(member.id));
   await expect(cell(HUI)).toHaveText('-');
   await expect(cell(ALEX)).toHaveText('120.00');
