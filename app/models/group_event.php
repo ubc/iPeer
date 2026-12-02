@@ -11,12 +11,6 @@
 class GroupEvent extends AppModel
 {
     public $name = 'GroupEvent';
-
-    /**
-     * The group event being deleted (null when the delete is not of one row),
-     * read in beforeDelete() for afterDelete().
-     */
-    private ?int $deletingId = null;
     public $actsAs = array('Traceable', 'Containable');
 
     public $belongsTo= array(
@@ -83,7 +77,7 @@ class GroupEvent extends AppModel
      * group events of the groups that are not in the list (with their
      * submissions and evaluations, see afterDelete()).
      *
-     * @param int              $eventId   Event id
+     * @param int       $eventId   Event id
      * @param array|int $newGroups the groups of the event; an empty array
      *                             removes them all. A value that is not a
      *                             group id, such as '' or 0, is left out.
@@ -502,27 +496,11 @@ class GroupEvent extends AppModel
     function afterDelete()
     {
         parent::afterDelete();
-        $groupEventId = $this->deletingId;
-        $this->deletingId = null;
-        if ($groupEventId === null) {
-            CakeLog::write('warning', 'GroupEvent delete: no single id, so its rubric and mixed evaluations stay');
-            return;
-        }
         ClassRegistry::init('EvaluationRubric')->deleteAll(
-            array('EvaluationRubric.grp_event_id' => $groupEventId), true, false
+            array('EvaluationRubric.grp_event_id' => $this->id), true, false
         );
         ClassRegistry::init('EvaluationMixeval')->deleteAll(
-            array('EvaluationMixeval.grp_event_id' => $groupEventId), true, false
+            array('EvaluationMixeval.grp_event_id' => $this->id), true, false
         );
-    }
-
-    /**
-     * Reads the id of the group event being deleted for afterDelete(), see
-     * AppModel::singleId().
-     */
-    function beforeDelete($cascade = true)
-    {
-        $this->deletingId = $this->singleId();
-        return parent::beforeDelete($cascade);
     }
 }

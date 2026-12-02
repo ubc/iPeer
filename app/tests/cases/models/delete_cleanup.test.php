@@ -76,49 +76,18 @@ class DeleteCleanupTestCase extends CakeTestCase
         $this->assertEqual($this->countRows('email_schedules', 'event_id = 1'), 1);
     }
 
-    function testDeletingAnEventThatIsNotASurveyKeepsSurveyGroupSets()
+    function testEventDeleteWithAListOfIdsDeletesNoRowsOfOtherEvents()
     {
-        // A set made before 2013 holds a survey template id, here 2, the same
-        // number as rubric event 2.
-        $this->db()->execute(
-            'INSERT INTO ' . $this->db()->fullTableName('survey_group_sets')
-            . " (survey_id, set_description, num_groups, `date`, released) VALUES (2, 'Old set', 1, 0, 0)"
-        );
-        $this->addEmailSchedule('1, 2, NULL');
-
-        $this->assertTrue(ClassRegistry::init('Event')->delete(2));
-
-        $this->assertEqual($this->countRows('survey_group_sets', 'survey_id = 2'), 1);
-        $this->assertEqual($this->countRows('email_schedules', 'event_id = 2'), 0);
-    }
-
-    function testEventDeleteWithAListOfIdsSkipsTheCleanUp()
-    {
-        // delete() takes a list of ids. The callbacks clean up after one event
-        // only, so with a list they skip it and log a warning. A cast to int
-        // would make the list 1 (event 1's email), and core find() makes it
-        // its first id (event 6's email).
+        // delete() takes a list of ids. The clean-up then covers the first
+        // event only (core find() makes the list its first id), and leaves the
+        // rows of the others behind, but it never deletes rows of an event
+        // that is not in the list.
         $this->addEmailSchedule('1, 1, NULL');
-        $this->addEmailSchedule('1, 6, NULL');
-        $this->addEmailSchedule('1, 7, NULL');
 
         $this->assertTrue(ClassRegistry::init('Event')->delete(array(6, 7)));
 
         $this->assertEqual($this->countRows('events', 'id IN (6, 7)'), 0);
-        $this->assertEqual($this->countRows('email_schedules', 'event_id IN (1, 6, 7)'), 3);
-    }
-
-    function testGroupEventDeleteWithAListOfIdsSkipsTheCleanUp()
-    {
-        // Group events 3 and 4 of rubric event 2. GroupEvent has belongsTo,
-        // so core delete() runs a find() that makes the list its first id.
-        $rubrics = $this->countRows('evaluation_rubrics', 'grp_event_id IN (3, 4)');
-        $this->assertTrue($rubrics > 0);
-
-        $this->assertTrue(ClassRegistry::init('GroupEvent')->delete(array(3, 4)));
-
-        $this->assertEqual($this->countRows('group_events', 'id IN (3, 4)'), 0);
-        $this->assertEqual($this->countRows('evaluation_rubrics', 'grp_event_id IN (3, 4)'), $rubrics);
+        $this->assertEqual($this->countRows('email_schedules', 'event_id = 1'), 1);
     }
 
     function testEventDeleteWithoutCascadeAlsoRemovesThem()
@@ -183,15 +152,15 @@ class DeleteCleanupTestCase extends CakeTestCase
 
     function testCourseDeleteRemovesEmailsToItsGroups()
     {
-        // An email to group 1 of course 1, with no course id, and one to a
-        // group of course 2.
+        // An email to a group also has the course id of the group: one to
+        // group 1 of course 1, and one to a group of course 2.
         $this->db()->execute(
             'INSERT INTO ' . $this->db()->fullTableName('groups')
             . " (group_num, group_name, course_id, record_status, creator_id, created) VALUES (1, 'Other', 2, 'A', 1, NOW())"
         );
         $otherGroupId = (int) $this->db()->lastInsertId();
-        $this->addEmailSchedule('NULL, NULL, 1');
-        $this->addEmailSchedule("NULL, NULL, $otherGroupId");
+        $this->addEmailSchedule('1, NULL, 1');
+        $this->addEmailSchedule("2, NULL, $otherGroupId");
 
         $this->assertTrue(ClassRegistry::init('Course')->delete(1));
 

@@ -16,14 +16,6 @@ use caliper\CaliperHooks;
  */
 class Event extends AppModel
 {
-    /**
-     * The event being deleted (null when the delete is not of one event) and
-     * whether it is a survey, read before the delete: only a survey event has
-     * survey group sets.
-     */
-    private ?int $deletingId = null;
-    private bool $deletingSurvey = false;
-
     public $name = 'Event';
     /* Accordion's panelHeight - Height various based on the no. of questions and evaluation types*/
     public $SIMPLE_EVAL_HEIGHT = array('2'=>'200', '3'=>'250');
@@ -1296,13 +1288,7 @@ class Event extends AppModel
      */
 	function afterDelete() {
         parent::afterDelete();
-        if ($this->deletingId === null) {
-            CakeLog::write('warning', 'Event delete: no single id, so its survey group sets and scheduled emails stay');
-        } else {
-            $this->deleteUnlinkedRows($this->deletingId, $this->deletingSurvey);
-        }
-        $this->deletingId = null;
-        $this->deletingSurvey = false;
+        $this->deleteUnlinkedRows($this->id);
         CaliperHooks::event_after_delete($this);
 	}
 
@@ -1312,16 +1298,15 @@ class Event extends AppModel
      * - the scheduled emails of the event, sent or not.
      * This runs also for a delete without cascade: with the event gone, nothing can use these rows.
      *
-     * Only a survey event gets its sets deleted: survey_group_sets.survey_id
-     * holds an event id, but sets made before 2013 hold a survey template id,
-     * which can be the same number as an unrelated event.
+     * Sets made before 2013 hold a survey template id in survey_id, so a set
+     * like that goes with the event of the same id. These old sets point at
+     * no survey event, so nothing uses them.
+     *
+     * @param mixed $eventId the id of the deleted event ($this->id)
      */
-    private function deleteUnlinkedRows(int $eventId, bool $isSurvey): void
+    private function deleteUnlinkedRows($eventId): void
     {
         ClassRegistry::init('EmailSchedule')->deleteAll(array('EmailSchedule.event_id' => $eventId), false, false);
-        if (!$isSurvey) {
-            return;
-        }
         $SurveyGroupSet = ClassRegistry::init('SurveyGroupSet');
         $setIds = $SurveyGroupSet->find('list', array(
             'conditions' => array('SurveyGroupSet.survey_id' => $eventId),
@@ -1343,14 +1328,6 @@ class Event extends AppModel
      * @link http://book.cakephp.org/1.3/en/The-Manual/Developing-with-CakePHP/Models.html#Callback-Methods#beforeDelete-1054
      */
 	function beforeDelete($cascade = true) {
-        $this->deletingId = $this->singleId();
-        $event = $this->deletingId === null ? false : $this->find('first', array(
-            'conditions' => array('Event.id' => $this->deletingId),
-            'fields' => array('Event.event_template_type_id'),
-            'recursive' => -1,
-        ));
-        $this->deletingSurvey = $event
-            && (int) $event['Event']['event_template_type_id'] === EventTemplateType::SURVEY;
         CaliperHooks::event_before_delete($this);
         return parent::beforeDelete($cascade);
 	}
