@@ -40,7 +40,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         'app.evaluation_rubric', 'app.evaluation_rubric_detail',
         'app.evaluation_mixeval', 'app.evaluation_mixeval_detail',
         'app.user_faculty', 'app.department', 'app.sys_parameter',
-        'app.survey_input', 'app.user_oauths'
+        'app.survey_input', 'app.user_oauths', 'app.email_schedule'
     );
 
     //public $testMethods = array('testIndexNoPermission');

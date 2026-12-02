@@ -734,8 +734,21 @@ class Course extends AppModel
      */
 	function afterDelete() {
         parent::afterDelete();
+        $this->deleteScheduledEmails($this->id);
         CaliperHooks::course_after_delete($this);
 	}
+
+    /**
+     * Deletes the scheduled emails of a course, sent or not: no model
+     * association links them to it. An email to a group also has the course
+     * id of the group (EmailerController::write), so this takes those too.
+     *
+     * @param mixed $courseId the id of the deleted course ($this->id)
+     */
+    private function deleteScheduledEmails($courseId): void
+    {
+        ClassRegistry::init('EmailSchedule')->deleteAll(array('EmailSchedule.course_id' => $courseId), false, false);
+    }
 
 
     /**

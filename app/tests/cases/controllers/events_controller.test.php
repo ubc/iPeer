@@ -522,6 +522,59 @@ class EventsControllerTest extends ExtendedAuthTestCase {
 
     // The form data names another event, course and penalty; the edit still
     // changes only the event of the URL, which stays in its course.
+    /**
+     * Edit form data for event 8 (simple evaluation; group event 10 of group 1,
+     * with submission 11) with no group selected: the form then sends ''.
+     */
+    private function editEvent8WithNoGroups(string $title): array
+    {
+        return array(
+            'formLoaded' => true,
+            'Event' => array(
+                'id' => 8,
+                'title' => $title,
+                'description' => 'result released with submissiona',
+                'event_template_type_id' => 1,
+                'SimpleEvaluation' => 1,
+                'self_eval' => 0,
+                'com_req' => 0,
+                'enable_details' => 0,
+                'auto_release' => 0,
+                'due_date' => '2012-11-28 00:00:01',
+                'release_date_begin' => '2012-11-20 00:00:01',
+                'release_date_end' => '2012-11-29 00:00:01',
+                'result_release_date_begin' => '2012-11-30 00:00:01',
+                'result_release_date_end' => '2022-12-12 00:00:01',
+                'email_schedule' => 0,
+                'EmailTemplate' => 2,
+            ),
+            'Group' => array('Group' => ''),
+        );
+    }
+
+    function testEditWithNoGroupsRemovesTheGroupEvents() {
+        $this->testAction('/events/edit/8', array(
+            'fixturize' => true, 'data' => $this->editEvent8WithNoGroups('simple evaluation 4'), 'method' => 'post',
+        ));
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Edit event successful!');
+        $this->assertEqual(ClassRegistry::init('GroupEvent')->find('count', array('conditions' => array('GroupEvent.event_id' => 8))), 0);
+        $this->assertEqual(ClassRegistry::init('EvaluationSubmission')->find('count', array('conditions' => array('EvaluationSubmission.id' => 11))), 0);
+    }
+
+    function testEditWithNoGroupsThatFailsValidationKeepsTheGroupEvents() {
+        // No title: the save fails, so the groups must stay.
+        $this->testAction('/events/edit/8', array(
+            'fixturize' => true, 'data' => $this->editEvent8WithNoGroups(''), 'method' => 'post',
+        ));
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Edit event failed.');
+        $this->assertEqual(ClassRegistry::init('GroupEvent')->find('count', array('conditions' => array('GroupEvent.id' => 10))), 1);
+        $this->assertEqual(ClassRegistry::init('EvaluationSubmission')->find('count', array('conditions' => array('EvaluationSubmission.id' => 11))), 1);
+    }
+
     function testEditKeepsTheEventOfTheUrl() {
         $data = [
             'formLoaded' => true,

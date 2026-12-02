@@ -18,13 +18,16 @@ class Survey extends EvaluationBase
     public $useTable = null;
     const TEMPLATE_TYPE_ID = 3;
 
+    // survey_group_sets.survey_id holds the id of the survey event, not of
+    // the survey template, so a template delete must not delete sets by it.
+    // Event::afterDelete() deletes the sets of a deleted survey event.
     public $hasMany = array('SurveyGroupSet' =>
         array('className'    =>  'SurveyGroupSet',
             'conditions'    => '',
             'order'         => '',
             'limit'         => '',
             'foreignKey'    => 'survey_id',
-            'dependent'     => true,
+            'dependent'     => false,
             'exclusive'     => false,
             'finderQuery'   => '',
             'fields'        => '',

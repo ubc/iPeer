@@ -1288,8 +1288,35 @@ class Event extends AppModel
      */
 	function afterDelete() {
         parent::afterDelete();
+        $this->deleteUnlinkedRows($this->id);
         CaliperHooks::event_after_delete($this);
 	}
+
+    /**
+     * Deletes the rows of an event that no model association links to it:
+     * - the survey group sets made from a survey event (with their groups and members)
+     * - the scheduled emails of the event, sent or not.
+     * This runs also for a delete without cascade: with the event gone, nothing can use these rows.
+     *
+     * Sets made before 2013 hold a survey template id in survey_id, so a set
+     * like that goes with the event of the same id. These old sets point at
+     * no survey event, so nothing uses them.
+     *
+     * @param mixed $eventId the id of the deleted event ($this->id)
+     */
+    private function deleteUnlinkedRows($eventId): void
+    {
+        ClassRegistry::init('EmailSchedule')->deleteAll(array('EmailSchedule.event_id' => $eventId), false, false);
+        $SurveyGroupSet = ClassRegistry::init('SurveyGroupSet');
+        $setIds = $SurveyGroupSet->find('list', array(
+            'conditions' => array('SurveyGroupSet.survey_id' => $eventId),
+            'fields' => array('SurveyGroupSet.id', 'SurveyGroupSet.id'),
+            'recursive' => -1,
+        ));
+        foreach ($setIds as $setId) {
+            $SurveyGroupSet->delete($setId, true);
+        }
+    }
 
 
     /**

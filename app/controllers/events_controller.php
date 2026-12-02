@@ -511,11 +511,6 @@ class EventsController extends AppController
                     $this->data['Event']['Mixeval'];
             }
 
-            // if all groups unselected - delete groupEvents
-            if (empty($this->data['Group']['Group'])) {
-                $this->GroupEvent->deleteAll(array('GroupEvent.event_id' => $eventId));
-            }
-
             // update submitted evaluations release status if auto-release status has been changed
             $groupEvents = $this->GroupEvent->find('list',
                 array('conditions' => array('event_id'=>$eventId)));

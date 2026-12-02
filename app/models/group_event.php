@@ -73,23 +73,29 @@ class GroupEvent extends AppModel
 
 
     /**
-     * Updates all the group events
+     * Updates all the group events: adds the new groups and deletes the
+     * group events of the groups that are not in the list (with their
+     * submissions and evaluations, see afterDelete()).
      *
-     * @param int   $eventId   Event id
-     * @param array $newGroups new goups for the event
+     * @param int       $eventId   Event id
+     * @param array|int $newGroups the groups of the event; an empty array
+     *                             removes them all. A value that is not a
+     *                             group id, such as '' or 0, is left out.
      *
      * @access public
-     * @return boolean
+     * @return boolean false when $newGroups is null (nothing changes)
      */
     function updateGroups($eventId, $newGroups)
     {
-        if (null == $newGroups) {
+        if ($newGroups === null) {
             return false;
         }
 
-        if (!is_array($newGroups)) {
-            $newGroups = array($newGroups);
-        }
+        // Keep the group ids only: a value such as '' or 0 is no group.
+        $newGroups = array_filter(
+            is_array($newGroups) ? $newGroups : array($newGroups),
+            fn ($groupId) => filter_var($groupId, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1))) !== false
+        );
         //get old groupid's
         $tmp = $this->getGroupIDsByEventId($eventId);
         $oldGroups = Set::extract($tmp, '/GroupEvent/group_id');
@@ -478,5 +484,23 @@ class GroupEvent extends AppModel
             throw new InvalidArgumentException('Invalid value: ' . var_export($value, true));
         }
         return $result;
+    }
+
+    /**
+     * Deletes the rubric and mixed evaluations of a deleted group event, with
+     * their details. They are not in $hasMany, so that a GroupEvent find does
+     * not read them too. Without this, a group delete leaves them behind (an
+     * event delete reaches them through Event). This runs also for a delete
+     * without cascade: with the group event gone, nothing can use them.
+     */
+    function afterDelete()
+    {
+        parent::afterDelete();
+        ClassRegistry::init('EvaluationRubric')->deleteAll(
+            array('EvaluationRubric.grp_event_id' => $this->id), true, false
+        );
+        ClassRegistry::init('EvaluationMixeval')->deleteAll(
+            array('EvaluationMixeval.grp_event_id' => $this->id), true, false
+        );
     }
 }
