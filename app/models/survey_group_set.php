@@ -200,7 +200,7 @@ class SurveyGroupSet extends AppModel
     {
         $time = $this->field('date', array('id' => $this->id));
 
-        if ($time && file_exists(TMP . $time . '.txt')) {
+        if ($time && ctype_digit((string) $time) && file_exists(TMP . $time . '.txt')) {
             //delete teammaker crums
             unlink(TMP.$time.'.txt');
             unlink(TMP.$time.'.xml');

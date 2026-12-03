@@ -125,4 +125,46 @@ class SurveygroupsControllerTest extends ExtendedAuthTestCase {
         $this->assertEqual($message['message'], "Error: That event does not exist or you don't have access to it");
         $this->assertTrue(ClassRegistry::init('SurveyGroupSet')->hasAny(['SurveyGroupSet.id' => $setId]));
     }
+
+    // Event 1 is a simple evaluation, not a survey.
+    function testMakeTeamMakerGroupsRefusesANonSurveyEvent()
+    {
+        $this->testAction('/surveygroups/maketmgroups', [
+            'fixturize' => true, 'method' => 'post',
+            'data' => ['event_id' => 1, 'group_config' => 2],
+        ]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], "Error: That event does not exist or you don't have access to it");
+    }
+
+    function testTeamMakerCommandQuotesEachArgument()
+    {
+        $command = $this->controller->_teamMakerCommand('1357520601');
+
+        $this->assertEqual($command, "'/var/www/html/app/controllers/components/TeamMaker'"
+            . " '/var/www/html/app/tmp/1357520601.xml' '/var/www/html/app/tmp/1357520601.txt' 2>&1");
+    }
+
+    function testTeamMakerCommandRefusesAFileNameThatIsNotATimeStamp()
+    {
+        foreach (['', '../1357520601', '1357520601; ls', '1357520601 x', '-1', '1.5'] as $time) {
+            $this->assertNull($this->controller->_teamMakerCommand($time), $time);
+        }
+    }
+
+    // The file name must be a time stamp. Event 4 is a survey.
+    function testSaveGroupsRefusesAFileNameThatIsNotATimeStamp()
+    {
+        $sets = ClassRegistry::init('SurveyGroupSet')->find('count');
+
+        $this->testAction('/surveygroups/savegroups', [
+            'fixturize' => true, 'method' => 'post',
+            'data' => ['filename' => '../1357520601', 'team_set_name' => 'x', 'event_id' => 4],
+        ]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'The group set saving failed.');
+        $this->assertEqual(ClassRegistry::init('SurveyGroupSet')->find('count'), $sets);
+    }
 }
