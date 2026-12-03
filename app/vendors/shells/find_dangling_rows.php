@@ -42,7 +42,14 @@ class FindDanglingRowsShell extends Shell
 
         $finder = new DanglingRowFinder();
         $totals = [DanglingRowFinder::CLEAN => 0, DanglingRowFinder::REPORT => 0, DanglingRowFinder::INFO => 0];
-        foreach ($finder->find((int) $sample) as $result) {
+        try {
+            $results = $finder->find((int) $sample);
+        } catch (RuntimeException $e) {
+            $this->err('Stopped: ' . $e->getMessage());
+            $this->_stop(1);
+            return;
+        }
+        foreach ($results as $result) {
             if ($result['skipped'] !== null) {
                 $this->out(sprintf('%8s %-6s %s: %s', 'skipped', '', $result['link'], $result['skipped']));
                 continue;

@@ -29,11 +29,21 @@ class PurgeCoursesShell extends Shell
         [$year, $limit, $execute] = $options;
 
         $purge = new CoursePurge();
-        $this->out($execute
+        // The header goes out with the first course, or after the run, so that
+        // a refused year or limit does not print "DELETE:" first.
+        $header = $execute
             ? sprintf('DELETE: courses closed by the end of %d, at most %d.', $year, $limit)
-            : sprintf('DRY RUN (nothing changes): courses closed by the end of %d, at most %d.', $year, $limit));
+            : sprintf('DRY RUN (nothing changes): courses closed by the end of %d, at most %d.', $year, $limit);
+        $headerShown = false;
+        $showHeader = function () use ($header, &$headerShown) {
+            if (!$headerShown) {
+                $this->out($header);
+                $headerShown = true;
+            }
+        };
 
-        $summary = $purge->run($year, $execute, $limit, function (array $result) {
+        $summary = $purge->run($year, $execute, $limit, function (array $result) use ($showHeader) {
+            $showHeader();
             $date = fn (?string $value) => substr($value ?? '-', 0, 10);
             // Long titles are cut, so each course stays on two or three lines.
             $this->out(sprintf(
@@ -57,6 +67,7 @@ class PurgeCoursesShell extends Shell
             $this->_stop(1);
             return;
         }
+        $showHeader();
 
         $this->hr();
         $this->out(sprintf('Cutoff: %s', $summary['cutoff']));

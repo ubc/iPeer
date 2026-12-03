@@ -6,9 +6,9 @@
  * Its job is to pick only courses that are old enough, with two separate
  * questions:
  * - Candidates: courses that closed by the cutoff, the end of a given year.
- *   A course closes with its last event (see lastEventCloseExpr()).
+ *   A course closes with its last event (see closedExpr()).
  * - Check, just before each delete: nothing happened in the course after the
- *   cutoff (see lastActivityExpr()). A course that closed but had activity
+ *   cutoff (see lastActivity()). A course that closed but had activity
  *   later is skipped with a warning, for a person to review in the UI.
  * - The cutoff must be at least CUTOFF_MIN_YEARS_AGO years before now.
  *   Nothing overrides this rule.
@@ -125,11 +125,11 @@ class CoursePurge
     public function candidates(string $cutoff): array
     {
         $rows = $this->select(sprintf(
-            'SELECT c.id, c.course, %s AS closed FROM %s c
+            'SELECT c.id, c.course, %s AS closed %s
              WHERE COALESCE(c.modified, c.created) IS NOT NULL
              HAVING closed <= %s
              ORDER BY closed, c.id',
-            $this->lastEventCloseExpr(), $this->db->fullTableName('courses'), $this->db->value($cutoff, 'string')
+            $this->closedExpr(), $this->coursesWithEvents(), $this->db->value($cutoff, 'string')
         ));
         return array_map(fn ($row) => [
             'id' => (int) $row['id'], 'course' => (string) $row['course'], 'closed' => $row['closed'],
@@ -146,10 +146,8 @@ class CoursePurge
     public function purgeCourse(int $id, string $cutoff, bool $execute): array
     {
         $rows = $this->select(sprintf(
-            'SELECT c.id, c.course, c.title, (SELECT COUNT(*) FROM %s e WHERE e.course_id = c.id) AS events,
-                    %s AS closed, %s AS last_activity FROM %s c WHERE c.id = %d',
-            $this->db->fullTableName('events'), $this->lastEventCloseExpr(), $this->lastActivityExpr(),
-            $this->db->fullTableName('courses'), $id
+            'SELECT c.id, c.course, c.title, COALESCE(ev.events, 0) AS events, %s AS closed %s WHERE c.id = %d',
+            $this->closedExpr(), $this->coursesWithEvents($id), $id
         ));
         $result = [
             'status' => 'skipped', 'id' => $id, 'course' => '', 'title' => '', 'events' => 0,
@@ -163,7 +161,7 @@ class CoursePurge
         $result['title'] = (string) $rows[0]['title'];
         $result['events'] = (int) $rows[0]['events'];
         $result['closed'] = $closed = $rows[0]['closed'];
-        $result['lastActivity'] = $last = $rows[0]['last_activity'];
+        $result['lastActivity'] = $last = $this->lastActivity($id);
 
         if ($closed > $cutoff) {
             $result['reason'] = 'closed after the cutoff';
@@ -171,10 +169,12 @@ class CoursePurge
         }
         if ($last > $cutoff) {
             $result['reason'] = 'closed by the cutoff, but had activity after it; review it in the UI';
-            CakeLog::write('warning', sprintf(
-                'Course purge: skipped course %d (%s), closed %s, last activity %s: %s',
-                $id, $result['course'], $closed, $last, $result['reason']
-            ));
+            if ($execute) {
+                CakeLog::write('warning', sprintf(
+                    'Course purge: skipped course %d (%s), closed %s, last activity %s: %s',
+                    $id, $result['course'], $closed, $last, $result['reason']
+                ));
+            }
             return $result;
         }
         if (!$execute) {
@@ -182,14 +182,23 @@ class CoursePurge
             return $result;
         }
 
+        // A course whose delete threw is failed, even if its row is gone:
+        // the rest of its data may be left. Running the purge again, or
+        // find_dangling_rows, picks that up.
         try {
             $this->Course->delete($id, true);
+            $exists = $this->courseExists($id);
         } catch (Throwable $e) {
-            $result['reason'] = get_class($e);
-        }
-        if ($this->courseExists($id)) {
             $result['status'] = 'failed';
-            $result['reason'] = $result['reason'] ?: 'the course is still there';
+            $result['reason'] = sprintf('%s: %s', get_class($e), $e->getMessage());
+            CakeLog::write('error', sprintf(
+                'Course purge: course %d delete threw at %s:%d: %s', $id, $e->getFile(), $e->getLine(), $result['reason']
+            ));
+            return $result;
+        }
+        if ($exists) {
+            $result['status'] = 'failed';
+            $result['reason'] = 'the course is still there';
             CakeLog::write('error', sprintf('Course purge: course %d not deleted: %s', $id, $result['reason']));
             return $result;
         }
@@ -201,56 +210,88 @@ class CoursePurge
     }
 
     /**
-     * When the course `c` closed: the latest due or release date of its
-     * events. A course with no events closed when it was last changed.
+     * "FROM courses c LEFT JOIN ev", where ev has, for each course, the
+     * number of events and the latest due or release date of its events
+     * (`last_close`). One pass over events: events has no index on course_id.
+     *
+     * @param int|null $courseId only this course (null: all courses)
      */
-    private function lastEventCloseExpr(): string
+    private function coursesWithEvents(?int $courseId = null): string
     {
         $none = $this->db->value(self::NO_DATE, 'string');
-        $date = fn (string $column) => "COALESCE($column, $none)";
         return sprintf(
-            'COALESCE((SELECT MAX(GREATEST(%s, %s, %s)) FROM %s e WHERE e.course_id = c.id), GREATEST(%s, %s))',
-            $date('e.due_date'), $date('e.release_date_end'), $date('e.result_release_date_end'),
-            $this->db->fullTableName('events'), $date('c.created'), $date('c.modified')
+            'FROM %s c LEFT JOIN (
+                SELECT course_id, COUNT(*) AS events,
+                       MAX(GREATEST(COALESCE(due_date, %2$s), COALESCE(release_date_end, %2$s),
+                                    COALESCE(result_release_date_end, %2$s))) AS last_close
+                  FROM %3$s %4$s GROUP BY course_id
+             ) ev ON ev.course_id = c.id',
+            $this->db->fullTableName('courses'), $none, $this->db->fullTableName('events'),
+            $courseId === null ? '' : 'WHERE course_id = ' . $courseId
         );
     }
 
     /**
-     * The newest activity date of the course `c`: the course itself; its
-     * events (changes, due and release dates); the submissions, group events
-     * (marking, releases) and evaluations of its events; its groups,
-     * instructors, tutors and enrolments; and its scheduled emails.
+     * When the course `c` closed: the latest due or release date of its
+     * events (ev.last_close, see coursesWithEvents()). A course with no events
+     * closed when it was last changed.
      */
-    private function lastActivityExpr(): string
+    private function closedExpr(): string
     {
         $none = $this->db->value(self::NO_DATE, 'string');
-        $date = fn (string $column) => "COALESCE($column, $none)";
-        $newest = fn (array $columns) => count($columns) > 1
-            ? 'GREATEST(' . implode(', ', array_map($date, $columns)) . ')'
-            : $date($columns[0]);
-        // The newest of the columns over the rows of the course.
-        $byCourse = fn (string $table, array $columns) => $date(sprintf(
-            '(SELECT MAX(%s) FROM %s x WHERE x.course_id = c.id)', $newest($columns), $this->db->fullTableName($table)
-        ));
-        // The same over the rows of the course's events.
-        $byEvent = fn (string $table, array $columns) => $date(sprintf(
-            '(SELECT MAX(%s) FROM %s x JOIN %s e ON e.id = x.event_id WHERE e.course_id = c.id)',
-            $newest($columns), $this->db->fullTableName($table), $this->db->fullTableName('events')
-        ));
-        return 'GREATEST(' . implode(', ', [
-            $newest(['c.modified', 'c.created']),
-            $byCourse('events', ['x.created', 'x.modified', 'x.due_date', 'x.release_date_end', 'x.result_release_date_end']),
-            $byEvent('evaluation_submissions', ['x.date_submitted', 'x.modified']),
-            $byEvent('group_events', ['x.modified']),
-            $byEvent('evaluation_simples', ['x.modified']),
-            $byEvent('evaluation_rubrics', ['x.modified']),
-            $byEvent('evaluation_mixevals', ['x.modified']),
-            $byCourse('groups', ['x.modified']),
-            $byCourse('user_courses', ['x.modified']),
-            $byCourse('user_tutors', ['x.modified']),
-            $byCourse('user_enrols', ['x.modified']),
-            $byCourse('email_schedules', ['x.date']),
-        ]) . ')';
+        return "COALESCE(ev.last_close, GREATEST(COALESCE(c.created, $none), COALESCE(c.modified, $none)))";
+    }
+
+    /**
+     * The newest activity date of a course: the course itself; its events
+     * (changes, due and release dates); the submissions, group events
+     * (marking, releases) and evaluations of its events; its groups,
+     * instructors, tutors and enrolments; its scheduled emails; and the
+     * TeamMaker group sets of its survey events.
+     *
+     * One small query per table. The tables of evaluation data are read by
+     * the course's event ids, so that each query can use its event_id index.
+     */
+    private function lastActivity(int $courseId): string
+    {
+        $none = $this->db->value(self::NO_DATE, 'string');
+        $newest = function (string $table, array $columns, string $where) use ($none): ?string {
+            $dates = array_map(fn ($column) => "COALESCE($column, $none)", $columns);
+            $rows = $this->select(sprintf(
+                'SELECT MAX(%s) AS d FROM %s WHERE %s',
+                count($dates) > 1 ? 'GREATEST(' . implode(', ', $dates) . ')' : $dates[0],
+                $this->db->fullTableName($table), $where
+            ));
+            return $rows[0]['d'] ?? null;
+        };
+        $course = 'course_id = ' . $courseId;
+        $eventIds = array_map(
+            fn ($row) => (int) $row['id'],
+            $this->select('SELECT id FROM ' . $this->db->fullTableName('events') . ' WHERE ' . $course)
+        );
+        $idList = implode(',', $eventIds);
+
+        $dates = [
+            $newest('courses', ['created', 'modified'], 'id = ' . $courseId),
+            $newest('events', ['created', 'modified', 'due_date', 'release_date_end', 'result_release_date_end'], $course),
+            $newest('groups', ['modified'], $course),
+            $newest('user_courses', ['modified'], $course),
+            $newest('user_tutors', ['modified'], $course),
+            $newest('user_enrols', ['modified'], $course),
+            $newest('email_schedules', ['`date`'], $course),
+        ];
+        if ($eventIds) {
+            $byEvent = "event_id IN ($idList)";
+            $dates[] = $newest('evaluation_submissions', ['date_submitted', 'modified'], $byEvent);
+            foreach (['group_events', 'evaluation_simples', 'evaluation_rubrics', 'evaluation_mixevals'] as $table) {
+                $dates[] = $newest($table, ['modified'], $byEvent);
+            }
+            // A group set's date is a unix timestamp; 0 means none.
+            $dates[] = $newest(
+                'survey_group_sets', ['FROM_UNIXTIME(NULLIF(`date`, 0))'], "survey_id IN ($idList)"
+            );
+        }
+        return max(array_filter($dates) ?: [self::NO_DATE]);
     }
 
     private function courseExists(int $id): bool
