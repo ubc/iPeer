@@ -122,6 +122,9 @@ class Event extends AppModel
         ),
     );
 
+    // exclusive: delete these rows with one query, not one delete per row;
+    // it skips callbacks, and their models have none. Not on GroupEvent: its
+    // afterDelete removes the group event's evaluations.
     public $hasMany = array(
         'GroupEvent' =>
         array(
@@ -137,6 +140,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
         'Penalty' =>
@@ -145,6 +149,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
         'EvaluationSimple' =>
@@ -153,6 +158,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
         'EvaluationRubric' =>
@@ -161,6 +167,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
         'SurveyInput' =>
@@ -169,6 +176,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
         'EvaluationMixeval' =>
@@ -176,6 +184,7 @@ class Event extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            'exclusive' => true,
             'foreignKey' => 'event_id'
         ),
     );

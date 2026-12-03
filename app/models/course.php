@@ -25,6 +25,9 @@ class Course extends AppModel
 
     public $actsAs = array('ExtendAssociations', 'Containable', 'Habtamable', 'Traceable');
 
+    // Whether the delete in progress cascades (set in beforeDelete).
+    private bool $cascadeDelete = true;
+
     public $hasMany = array(
         'Group' => array(
             'className'   => 'Group',
@@ -736,6 +739,9 @@ class Course extends AppModel
         parent::afterDelete();
         $this->deleteScheduledEmails($this->id);
         CaliperHooks::course_after_delete($this);
+        if ($this->cascadeDelete) {
+            $this->deleteRemainingEventsAndGroups($this->id);
+        }
 	}
 
     /**
@@ -750,6 +756,37 @@ class Course extends AppModel
         ClassRegistry::init('EmailSchedule')->deleteAll(array('EmailSchedule.course_id' => $courseId), false, false);
     }
 
+    /**
+     * Deletes the events and groups of a course that are still there after
+     * the cascade: the Event and Group associations have the condition
+     * record_status = "A", so the cascade leaves the inactive ones. Each goes
+     * by its own model delete, with its cascade and callbacks. A delete that
+     * fails or throws is logged and the others go on.
+     *
+     * @param mixed $courseId the id of the deleted course ($this->id)
+     */
+    private function deleteRemainingEventsAndGroups($courseId): void
+    {
+        foreach (array('Event', 'Group') as $alias) {
+            $ids = $this->{$alias}->find('list', array(
+                'conditions' => array($alias . '.course_id' => $courseId),
+                'fields' => array($alias . '.id', $alias . '.id'),
+                'recursive' => -1,
+            ));
+            foreach ($ids as $id) {
+                try {
+                    $deleted = $this->{$alias}->delete($id, true);
+                    $error = $deleted ? '' : 'delete returned false';
+                } catch (Throwable $e) {
+                    $error = sprintf('%s: %s', get_class($e), $e->getMessage());
+                }
+                if ($error !== '') {
+                    CakeLog::write('warning', sprintf('Course %d delete: %s %d was not deleted: %s', $courseId, $alias, $id, $error));
+                }
+            }
+        }
+    }
+
 
     /**
      * Called before every deletion operation.
@@ -760,6 +797,7 @@ class Course extends AppModel
      * @link http://book.cakephp.org/1.3/en/The-Manual/Developing-with-CakePHP/Models.html#Callback-Methods#beforeDelete-1054
      */
 	function beforeDelete($cascade = true) {
+        $this->cascadeDelete = $cascade;
         CaliperHooks::course_before_delete($this);
         return parent::beforeDelete($cascade);
 	}

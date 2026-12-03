@@ -21,7 +21,9 @@ class EvaluationRubric extends EvaluationResponseBase
             'className' => 'EvaluationRubricDetail',
             'conditions' => '',
             'order' => '',
-            'dependent' => true
+            'dependent' => true,
+            // One query, not one delete per detail row (no delete callbacks).
+            'exclusive' => true
         )
     );
 

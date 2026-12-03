@@ -150,6 +150,24 @@ class DeleteCleanupTestCase extends CakeTestCase
         $this->assertEqual($this->countRows('email_schedules', 'course_id = 1'), $course1);
     }
 
+    function testCourseDeleteRemovesInactiveEventsAndGroups()
+    {
+        // The Course associations reach active events and groups only.
+        foreach (array('events', 'groups') as $table) {
+            $this->db()->execute('UPDATE ' . $this->db()->fullTableName($table)
+                . " SET record_status = 'I' WHERE course_id = 1 ORDER BY id LIMIT 1");
+        }
+        $this->assertEqual($this->countRows('events', "course_id = 1 AND record_status = 'I'"), 1);
+        $this->assertEqual($this->countRows('groups', "course_id = 1 AND record_status = 'I'"), 1);
+        $otherEvents = $this->countRows('events', 'course_id <> 1');
+
+        $this->assertTrue(ClassRegistry::init('Course')->delete(1));
+
+        $this->assertEqual($this->countRows('events', 'course_id = 1'), 0);
+        $this->assertEqual($this->countRows('groups', 'course_id = 1'), 0);
+        $this->assertEqual($this->countRows('events', 'course_id <> 1'), $otherEvents);
+    }
+
     function testCourseDeleteRemovesEmailsToItsGroups()
     {
         // An email to a group also has the course id of the group: one to
@@ -192,5 +210,31 @@ class DeleteCleanupTestCase extends CakeTestCase
         // Group 2's evaluations stay.
         $this->assertEqual($this->countRows('evaluation_rubrics', 'id IN (1, 2)'), 2);
         $this->assertEqual($this->countRows('evaluation_mixevals', 'id IN (3, 4)'), 2);
+    }
+
+    // The evaluation rows of an event go by one query each (exclusive), with
+    // their detail rows. Event 2 is a rubric event, event 3 a mixed one.
+    function testEventDeleteRemovesItsEvaluationsAndTheirDetails()
+    {
+        $rubricIds = $this->ids('evaluation_rubrics', 'event_id = 2');
+        $mixevalIds = $this->ids('evaluation_mixevals', 'event_id = 3');
+        $rubricDetails = 'evaluation_rubric_id IN (' . implode(',', $rubricIds) . ')';
+        $mixevalDetails = 'evaluation_mixeval_id IN (' . implode(',', $mixevalIds) . ')';
+        $this->assertTrue($this->countRows('evaluation_rubric_details', $rubricDetails) > 0);
+        $this->assertTrue($this->countRows('evaluation_mixeval_details', $mixevalDetails) > 0);
+
+        $this->assertTrue(ClassRegistry::init('Event')->delete(3));
+
+        $this->assertEqual($this->countRows('evaluation_mixevals', 'event_id = 3'), 0);
+        $this->assertEqual($this->countRows('evaluation_mixeval_details', $mixevalDetails), 0);
+        $this->assertEqual($this->countRows('evaluation_submissions', 'event_id = 3'), 0);
+        // Event 2's rubrics and their details stay.
+        $this->assertEqual($this->countRows('evaluation_rubrics', 'event_id = 2'), count($rubricIds));
+        $this->assertTrue($this->countRows('evaluation_rubric_details', $rubricDetails) > 0);
+
+        $this->assertTrue(ClassRegistry::init('Event')->delete(2));
+
+        $this->assertEqual($this->countRows('evaluation_rubrics', 'event_id = 2'), 0);
+        $this->assertEqual($this->countRows('evaluation_rubric_details', $rubricDetails), 0);
     }
 }

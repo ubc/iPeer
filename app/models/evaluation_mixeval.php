@@ -21,6 +21,8 @@ class EvaluationMixeval extends EvaluationResponseBase
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            // One query, not one delete per detail row (no delete callbacks).
+            'exclusive' => true,
             'foreignKey' => 'evaluation_mixeval_id'
         )
     );
