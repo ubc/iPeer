@@ -211,4 +211,30 @@ class DeleteCleanupTestCase extends CakeTestCase
         $this->assertEqual($this->countRows('evaluation_rubrics', 'id IN (1, 2)'), 2);
         $this->assertEqual($this->countRows('evaluation_mixevals', 'id IN (3, 4)'), 2);
     }
+
+    // The evaluation rows of an event go by one query each (exclusive), with
+    // their detail rows. Event 2 is a rubric event, event 3 a mixed one.
+    function testEventDeleteRemovesItsEvaluationsAndTheirDetails()
+    {
+        $rubricIds = $this->ids('evaluation_rubrics', 'event_id = 2');
+        $mixevalIds = $this->ids('evaluation_mixevals', 'event_id = 3');
+        $rubricDetails = 'evaluation_rubric_id IN (' . implode(',', $rubricIds) . ')';
+        $mixevalDetails = 'evaluation_mixeval_id IN (' . implode(',', $mixevalIds) . ')';
+        $this->assertTrue($this->countRows('evaluation_rubric_details', $rubricDetails) > 0);
+        $this->assertTrue($this->countRows('evaluation_mixeval_details', $mixevalDetails) > 0);
+
+        $this->assertTrue(ClassRegistry::init('Event')->delete(3));
+
+        $this->assertEqual($this->countRows('evaluation_mixevals', 'event_id = 3'), 0);
+        $this->assertEqual($this->countRows('evaluation_mixeval_details', $mixevalDetails), 0);
+        $this->assertEqual($this->countRows('evaluation_submissions', 'event_id = 3'), 0);
+        // Event 2's rubrics and their details stay.
+        $this->assertEqual($this->countRows('evaluation_rubrics', 'event_id = 2'), count($rubricIds));
+        $this->assertTrue($this->countRows('evaluation_rubric_details', $rubricDetails) > 0);
+
+        $this->assertTrue(ClassRegistry::init('Event')->delete(2));
+
+        $this->assertEqual($this->countRows('evaluation_rubrics', 'event_id = 2'), 0);
+        $this->assertEqual($this->countRows('evaluation_rubric_details', $rubricDetails), 0);
+    }
 }
