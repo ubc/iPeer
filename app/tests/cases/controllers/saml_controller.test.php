@@ -200,6 +200,18 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
         $this->assertNull($this->controller->Auth->user());
     }
 
+    function testTwoUsernamesDoNotLogIn()
+    {
+        $response = $this->samlTestKit->buildResponse(['username' => 'root', 'editAssertion' => function (DOMDocument $doc) {
+            $value = $doc->getElementsByTagNameNS('urn:oasis:names:tc:SAML:2.0:assertion', 'AttributeValue')->item(0);
+            $second = $value->cloneNode(true);
+            $second->textContent = 'admin1';
+            $value->parentNode->appendChild($second);
+        }]);
+        $this->assertEqual($this->post($response), '/login');
+        $this->assertNull($this->controller->Auth->user());
+    }
+
     function testResponseForAnotherServiceDoesNotLogIn()
     {
         $response = $this->samlTestKit->buildResponse(['username' => 'root', 'audience' => 'https://other-sp.example.com']);

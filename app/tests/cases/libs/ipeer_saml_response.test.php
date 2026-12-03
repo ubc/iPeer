@@ -211,6 +211,7 @@ class IPeerSamlResponseTestCase extends CakeTestCase
     {
         $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse(['signResponse' => true]));
         $response->validate();
+        $this->assertTrue($response->hasValidResponseSignature());
 
         $this->assertEqual($response->getAttributes()['urn:oid:1.3.6.1.4.1.60.6.1.6'][0], 'testuser123');
     }
@@ -292,7 +293,79 @@ class IPeerSamlResponseTestCase extends CakeTestCase
             $response->validate();
             $this->fail('A Response signed with an unknown key was accepted');
         } catch (Exception $e) {
-            $this->assertPattern('/The Response signature does not match/', $e->getMessage());
+            $this->assertPattern('/The Response signature could not be verified/', $e->getMessage());
         }
+    }
+
+    // A response that fails $reason, and only that.
+    private function expectRefused(array $opts, string $reason)
+    {
+        try {
+            $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse($opts));
+            $response->validate();
+            $this->fail("The response was accepted; expected: $reason");
+        } catch (Exception $e) {
+            $this->assertPattern($reason, $e->getMessage());
+        }
+    }
+
+    // Changes the assertion before it is signed.
+    private static function inAssertion(string $xpath, callable $change): callable
+    {
+        return function (DOMDocument $doc) use ($xpath, $change) {
+            $found = new DOMXPath($doc);
+            $found->registerNamespace('saml2', 'urn:oasis:names:tc:SAML:2.0:assertion');
+            $nodes = $found->query($xpath);
+            if ($nodes->length !== 1) {
+                throw new RuntimeException("saml_assertion.xml has no single $xpath");
+            }
+            $change($nodes->item(0));
+        };
+    }
+
+    public function testExpiredSubjectConfirmation()
+    {
+        $this->expectRefused([
+            'subjectNotOnOrAfter' => gmdate('Y-m-d\TH:i:s\Z', time() - SamlTestKit::TIMESTAMP_SKEW),
+        ], '/SubjectConfirmationData has expired/');
+    }
+
+    public function testSubjectConfirmationWithoutEnd()
+    {
+        $this->expectRefused(['editAssertion' => self::inAssertion('//saml2:SubjectConfirmationData',
+            fn (DOMElement $data) => $data->removeAttribute('NotOnOrAfter'))], '/SubjectConfirmationData has expired/');
+    }
+
+    public function testConditionsWithoutEnd()
+    {
+        $this->expectRefused(['editAssertion' => self::inAssertion('//saml2:Conditions',
+            fn (DOMElement $conditions) => $conditions->removeAttribute('NotOnOrAfter'))], '/no Conditions NotOnOrAfter/');
+    }
+
+    public function testConfirmationThatIsNotBearer()
+    {
+        $this->expectRefused(['editAssertion' => self::inAssertion('//saml2:SubjectConfirmation',
+            fn (DOMElement $confirmation) => $confirmation->setAttribute('Method', 'urn:oasis:names:tc:SAML:2.0:cm:holder-of-key'))],
+            '/one bearer SubjectConfirmationData/');
+    }
+
+    public function testNoAuthnStatement()
+    {
+        $this->expectRefused(['editAssertion' => self::inAssertion('//saml2:AuthnStatement',
+            fn (DOMElement $statement) => $statement->parentNode->removeChild($statement))], '/one AuthnStatement/');
+    }
+
+    public function testTwoAuthnStatements()
+    {
+        $this->expectRefused(['editAssertion' => self::inAssertion('//saml2:AuthnStatement',
+            fn (DOMElement $statement) => $statement->parentNode->insertBefore($statement->cloneNode(true), $statement))],
+            '/one AuthnStatement/');
+    }
+
+    // The genuine encrypted assertion is in its place; a plain one is added in the Extensions.
+    public function testPlainAssertionBesideTheEncryptedOneIsRefused()
+    {
+        $this->expectRefused(['username' => 'student1', 'extensions' => $this->samlTestKit->plainAssertion('admin1')],
+            '/one encrypted assertion/');
     }
 }

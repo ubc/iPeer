@@ -7,7 +7,6 @@ use OneLogin\Saml2\Constants;
 use OneLogin\Saml2\Response;
 use OneLogin\Saml2\Settings;
 use OneLogin\Saml2\Utils;
-use RobRichards\XMLSecLibs\XMLSecEnc;
 
 /**
  * We extend `OneLogin\Saml2\Response` to override some problematic methods that don't work
@@ -76,9 +75,9 @@ class IPeerSamlResponse extends Response
             Utils::query($doc, $all)->length === 1 && Utils::query($doc, $top)->length === 1;
 
         // The parent constructor checks a Response signature before decrypting
-        // and does not decrypt when it does not match.
+        // and does not decrypt when that check fails.
         if (!$this->encrypted && Utils::query($this->document, '//saml:EncryptedAssertion')->length > 0) {
-            throw new Exception('The Response signature does not match the IdP certificate');
+            throw new Exception('The Response signature could not be verified');
         }
         if (!$this->encrypted
             || Utils::query($this->document, '//samlp:Response')->length !== 1
@@ -216,16 +215,15 @@ class IPeerSamlResponse extends Response
     }
 
     /**
-     * Overrides the parent's decryptAssertion() to avoid a bug in its private
-     * decryptNameId() helper, which passes the AES symmetric key to
-     * Utils::decryptElement() where an RSA key is expected, causing an algorithm
-     * mismatch error (https://github.com/SAML-Toolkits/php-saml/issues/627).
-     *
-     * The logic here is otherwise identical to the parent, minus the decryptNameId call.
+     * Decrypts only the EncryptedAssertion directly under the Response, with
+     * the algorithms the security settings allow. Unlike the parent, it does
+     * not decrypt an EncryptedID: older php-saml versions failed on it with our
+     * keys (https://github.com/SAML-Toolkits/php-saml/issues/627).
      */
     protected function decryptAssertion(DomNode $dom)
     {
-        $objenc  = new XMLSecEnc();
+        $security = $this->_settings->getSecurityData();
+        $objenc   = Utils::createDecryptionContext($security['allowRSA15KeyTransport'], $security['allowCBCEncryption']);
         // The EncryptedAssertion of the Response, not the first EncryptedData anywhere.
         $doc     = $dom instanceof DOMDocument ? $dom : $dom->ownerDocument;
         $encData = Utils::query($doc, '/samlp:Response/saml:EncryptedAssertion/xenc:EncryptedData')->item(0);

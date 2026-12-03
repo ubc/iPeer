@@ -74,7 +74,11 @@ class SamlTestKit
      *                    encrypt (false: the signed assertion is sent in clear),
      *                    signResponse (true: the IdP also signs the whole Response;
      *                    responseKey/responseCert sign it with another key),
-     *                    signAssertion (false: the assertion is not signed)
+     *                    signAssertion (false: the assertion is not signed),
+     *                    subjectNotOnOrAfter (the bearer confirmation's end, default notOnOrAfter),
+     *                    editAssertion (a function that changes the assertion DOMDocument
+     *                    before it is signed),
+     *                    extensions (XML put in samlp:Extensions of the Response)
      */
     public function buildResponse(array $opts = []): string
     {
@@ -104,11 +108,15 @@ class SamlTestKit
             '{{AUDIENCE}}'        => $audience,
             '{{NOT_BEFORE}}'      => $notBefore,
             '{{NOT_ON_OR_AFTER}}' => $notOnOrAfter,
+            '{{SCD_NOT_ON_OR_AFTER}}' => $opts['subjectNotOnOrAfter'] ?? $notOnOrAfter,
             '{{ACS_URL}}'         => $recipientUrl,
             '{{USERNAME}}'        => $username,
         ]);
 
         $assertionDoc = self::load($assertionXml);
+        if (isset($opts['editAssertion'])) {
+            ($opts['editAssertion'])($assertionDoc);
+        }
 
         // 2. Sign the assertion with the IdP key
         if ($opts['signAssertion'] ?? true) {
@@ -135,6 +143,10 @@ class SamlTestKit
             '{{STATUS_CODE}}'   => $statusCode,
             '{{ACS_URL}}'       => $destinationUrl,
         ]);
+        if (isset($opts['extensions'])) {
+            $responseXml = str_replace('<saml2p:Status>',
+                '<saml2p:Extensions>' . $opts['extensions'] . '</saml2p:Extensions><saml2p:Status>', $responseXml);
+        }
 
         if (($opts['encrypt'] ?? true) === false) {
             return base64_encode(str_replace(
@@ -177,16 +189,7 @@ class SamlTestKit
     {
         $now     = time();
         $genuine = base64_decode($this->buildResponse(['username' => $genuineUser]));
-        $forged  = self::fill(__DIR__ . '/saml_assertion.xml', [
-            '{{ASSERTION_ID}}'    => '_' . bin2hex(random_bytes(16)),
-            '{{ISSUE_INSTANT}}'   => gmdate('Y-m-d\TH:i:s\Z', $now),
-            '{{ISSUER}}'          => self::IDP_ENTITY_ID,
-            '{{AUDIENCE}}'        => self::SP_ENTITY_ID,
-            '{{NOT_BEFORE}}'      => gmdate('Y-m-d\TH:i:s\Z', $now - 300),
-            '{{NOT_ON_OR_AFTER}}' => gmdate('Y-m-d\TH:i:s\Z', $now + 300),
-            '{{ACS_URL}}'         => self::SP_ACS_URL,
-            '{{USERNAME}}'        => $forgedUser,
-        ]);
+        $forged  = $this->plainAssertion($forgedUser);
         $outer = self::fill(__DIR__ . '/saml_response.xml', [
             '{{RESPONSE_ID}}'   => '_' . bin2hex(random_bytes(16)),
             '{{ISSUE_INSTANT}}' => gmdate('Y-m-d\TH:i:s\Z', $now),
@@ -197,6 +200,23 @@ class SamlTestKit
         return base64_encode(str_replace(
             '<saml2:EncryptedAssertion/>', '<saml2p:Extensions>' . $genuine . '</saml2p:Extensions>' . $forged, $outer
         ));
+    }
+
+    /** An unsigned, unencrypted assertion for $username. */
+    public function plainAssertion(string $username): string
+    {
+        $now = time();
+        return self::fill(__DIR__ . '/saml_assertion.xml', [
+            '{{ASSERTION_ID}}'    => '_' . bin2hex(random_bytes(16)),
+            '{{ISSUE_INSTANT}}'   => gmdate('Y-m-d\TH:i:s\Z', $now),
+            '{{ISSUER}}'          => self::IDP_ENTITY_ID,
+            '{{AUDIENCE}}'        => self::SP_ENTITY_ID,
+            '{{NOT_BEFORE}}'      => gmdate('Y-m-d\TH:i:s\Z', $now - 300),
+            '{{NOT_ON_OR_AFTER}}' => gmdate('Y-m-d\TH:i:s\Z', $now + 300),
+            '{{SCD_NOT_ON_OR_AFTER}}' => gmdate('Y-m-d\TH:i:s\Z', $now + 300),
+            '{{ACS_URL}}'         => self::SP_ACS_URL,
+            '{{USERNAME}}'        => $username,
+        ]);
     }
 
     // A template with its {{PLACEHOLDER}} tokens replaced by escaped values.
