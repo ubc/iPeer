@@ -8,7 +8,7 @@ App::import('Lib', 'CoursePurge');
  * due and release dates from the current year up to 3 years ahead, so it
  * is still open. Courses 2, 3 and 4 have no events, so they closed when last
  * changed: 2006 (2, 3) and 2014 (4). Course 2 has later activity, an
- * instructor added in 2014.
+ * instructor added in 2014, which is still long before NOW.
  *
  * @package app.tests.cases.libs
  */
@@ -143,17 +143,33 @@ class CoursePurgeTestCase extends CakeTestCase
         $this->assertEqual($this->countRows('events', 'course_id = 1'), $events);
     }
 
-    // Course 2 closed in 2006, but an instructor was added in 2014: with a
-    // 2013 cutoff it is a candidate, and the check before the delete skips
-    // it for review. Course 3 has nothing after 2006 and goes.
-    function testClosedCourseWithLaterActivityIsSkippedForReview()
+    // Course 2 closed in 2006, and an instructor was added in 2014: after a
+    // 2013 cutoff, but long before now. That does not stop the delete.
+    function testOldActivityAfterTheCutoffDoesNotStopTheDelete()
     {
         $summary = $this->purge()->run(2013, true);
 
-        $this->assertEqual(array_column($summary['done'], 'id'), array(3));
-        $this->assertEqual(array_column($summary['skipped'], 'id'), array(2));
-        $this->assertPattern('/review it in the UI/', $summary['skipped'][0]['reason']);
-        $this->assertEqual($this->countRows('courses', 'id = 2'), 1);
-        $this->assertEqual($this->countRows('courses', 'id = 3'), 0);
+        $this->assertEqual(array_column($summary['done'], 'id'), array(3, 2));
+        $this->assertEqual($summary['skipped'], array());
+        $this->assertEqual($this->countRows('courses', 'id IN (2, 3)'), 0);
+    }
+
+    // Course 3 closed in 2006, but its tutor changed this year: it is skipped
+    // for review, and course 2 still goes.
+    function testRecentActivityIsSkippedForReview()
+    {
+        $db = ConnectionManager::getDataSource('test_suite');
+        $db->execute('UPDATE ' . $db->fullTableName('user_tutors')
+            . " SET modified = '2026-01-01 00:00:00' WHERE course_id = 3");
+
+        $summary = $this->purge()->run(2013, true);
+
+        $this->assertEqual(array_column($summary['done'], 'id'), array(2));
+        $this->assertEqual(array_column($summary['skipped'], 'id'), array(3));
+        $this->assertPattern(
+            '/activity in the last ' . CoursePurge::SKIP_IF_ACTIVE_WITHIN_YEARS . ' years; review it in the UI/',
+            $summary['skipped'][0]['reason']
+        );
+        $this->assertEqual($this->countRows('courses', 'id = 3'), 1);
     }
 }

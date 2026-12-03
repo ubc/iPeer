@@ -7,9 +7,11 @@
  * questions:
  * - Candidates: courses that closed by the cutoff, the end of a given year.
  *   A course closes with its last event (see closedExpr()).
- * - Check, just before each delete: nothing happened in the course after the
- *   cutoff (see lastActivity()). A course that closed but had activity
- *   later is skipped with a warning, for a person to review in the UI.
+ * - Check, just before each delete: nothing happened in the course in the
+ *   last SKIP_IF_ACTIVE_WITHIN_YEARS years, counted from now (see
+ *   lastActivity()). Activity after the cutoff but before that is fine. A
+ *   course that closed but was used recently is skipped with a warning, for
+ *   a person to review in the UI.
  * - The cutoff must be at least CUTOFF_MIN_YEARS_AGO years before now.
  *   Nothing overrides this rule.
  * - At most MAX_COURSES_PER_RUN courses in one run, deleted or failed.
@@ -28,6 +30,9 @@
 class CoursePurge
 {
     const CUTOFF_MIN_YEARS_AGO = 5;
+
+    // A candidate with any activity in this many years before now is skipped.
+    const SKIP_IF_ACTIVE_WITHIN_YEARS = 3;
 
     // Do a gradual deletion of a few courses per batch
     const MAX_COURSES_PER_RUN = 100;
@@ -167,8 +172,12 @@ class CoursePurge
             $result['reason'] = 'closed after the cutoff';
             return $result;
         }
-        if ($last > $cutoff) {
-            $result['reason'] = 'closed by the cutoff, but had activity after it; review it in the UI';
+        $activeSince = $this->now->modify('-' . self::SKIP_IF_ACTIVE_WITHIN_YEARS . ' years')->format('Y-m-d H:i:s');
+        if ($last > $activeSince) {
+            $result['reason'] = sprintf(
+                'closed by the cutoff, but had activity in the last %d years; review it in the UI',
+                self::SKIP_IF_ACTIVE_WITHIN_YEARS
+            );
             if ($execute) {
                 CakeLog::write('warning', sprintf(
                     'Course purge: skipped course %d (%s), closed %s, last activity %s: %s',

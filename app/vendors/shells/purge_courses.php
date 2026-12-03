@@ -110,7 +110,8 @@ class PurgeCoursesShell extends Shell
     function help()
     {
         $this->out('Deletes courses that closed (last event) by the end of <year>, and all their data.');
-        $this->out('A course with any activity after <year> is skipped, for a person to review.');
+        $this->out('A course with any activity in the last ' . CoursePurge::SKIP_IF_ACTIVE_WITHIN_YEARS
+            . ' years is skipped, for a person to review.');
         $this->out('The year must end at least ' . CoursePurge::CUTOFF_MIN_YEARS_AGO . ' years ago.');
         $this->out('');
         $this->out('  cake purge_courses <year> [-limit N] [-execute]');
