@@ -139,6 +139,7 @@ class CoursePurgeTestCase extends CakeTestCase
         $result = $this->purge()->purgeCourse(1, '2018-12-31 23:59:59', true);
         $this->assertEqual($result['status'], 'skipped');
         $this->assertEqual($result['reason'], 'closed after the cutoff');
+        $this->assertFalse($result['needsReview']);
         $this->assertEqual($this->countRows('courses', 'id = 1'), 1);
         $this->assertEqual($this->countRows('events', 'course_id = 1'), $events);
     }
@@ -170,6 +171,7 @@ class CoursePurgeTestCase extends CakeTestCase
             '/activity in the last ' . CoursePurge::SKIP_IF_ACTIVE_WITHIN_YEARS . ' years; review it in the UI/',
             $summary['skipped'][0]['reason']
         );
+        $this->assertTrue($summary['skipped'][0]['needsReview']);
         $this->assertEqual($this->countRows('courses', 'id = 3'), 1);
     }
 }

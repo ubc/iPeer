@@ -761,8 +761,7 @@ class Course extends AppModel
      * the cascade: the Event and Group associations have the condition
      * record_status = "A", so the cascade leaves the inactive ones. Each goes
      * by its own model delete, with its cascade and callbacks. A delete that
-     * fails or throws is logged and the others go on; find_dangling_rows
-     * reports what is left.
+     * fails or throws is logged and the others go on.
      *
      * @param mixed $courseId the id of the deleted course ($this->id)
      */

@@ -21,7 +21,7 @@
  * The delete itself is the course delete of the UI (Course->delete with its
  * cascade and callbacks). The purge only checks that the course row is gone.
  * A failed course is logged and the run goes on; running it again retries
- * it. Rows a delete leaves behind are for the find_dangling_rows shell.
+ * it.
  *
  * The log gets course ids, course codes and dates, never names.
  *
@@ -146,7 +146,8 @@ class CoursePurge
      * says that it would).
      *
      * @return array status (deleted, would delete, skipped, failed), id,
-     *               course, title, events (count), closed, lastActivity, reason
+     *               course, title, events (count), closed, lastActivity, reason,
+     *               needsReview (skipped for a person to check)
      */
     public function purgeCourse(int $id, string $cutoff, bool $execute): array
     {
@@ -156,7 +157,7 @@ class CoursePurge
         ));
         $result = [
             'status' => 'skipped', 'id' => $id, 'course' => '', 'title' => '', 'events' => 0,
-            'closed' => null, 'lastActivity' => null, 'reason' => '',
+            'closed' => null, 'lastActivity' => null, 'reason' => '', 'needsReview' => false,
         ];
         if (!$rows) {
             $result['reason'] = 'not found';
@@ -174,6 +175,7 @@ class CoursePurge
         }
         $activeSince = $this->now->modify('-' . self::SKIP_IF_ACTIVE_WITHIN_YEARS . ' years')->format('Y-m-d H:i:s');
         if ($last > $activeSince) {
+            $result['needsReview'] = true;
             $result['reason'] = sprintf(
                 'closed by the cutoff, but had activity in the last %d years; review it in the UI',
                 self::SKIP_IF_ACTIVE_WITHIN_YEARS
@@ -192,8 +194,7 @@ class CoursePurge
         }
 
         // A course whose delete threw is failed, even if its row is gone:
-        // the rest of its data may be left. Running the purge again, or
-        // find_dangling_rows, picks that up.
+        // the rest of its data may be left. The log has the error.
         try {
             $this->Course->delete($id, true);
             $exists = $this->courseExists($id);

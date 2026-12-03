@@ -17,6 +17,14 @@ class PurgeCoursesShell extends Shell
 {
     public $uses = [];
 
+    /**
+     * No welcome banner: Cake's banner clears the terminal first, which
+     * wipes the earlier output (and needs TERM to be set).
+     */
+    function startup()
+    {
+    }
+
     function main()
     {
         $options = $this->options();
@@ -47,8 +55,9 @@ class PurgeCoursesShell extends Shell
             $date = fn (?string $value) => substr($value ?? '-', 0, 10);
             // Long titles are cut, so each course stays on two or three lines.
             $this->out(sprintf(
-                '* %s course %d: %s, %s', $result['status'], $result['id'], $result['course'],
-                mb_strimwidth($result['title'], 0, 60, '…')
+                '%s course %d: %s, %s',
+                $result['needsReview'] ? '! NEEDS REVIEW: skipped' : '* ' . $result['status'],
+                $result['id'], $result['course'], mb_strimwidth($result['title'], 0, 60, '…')
             ));
             $this->out(sprintf(
                 '  %s, last activity %s',
@@ -73,10 +82,16 @@ class PurgeCoursesShell extends Shell
         $this->out(sprintf('Cutoff: %s', $summary['cutoff']));
         $this->out(sprintf('%s: %d courses', $execute ? 'Deleted' : 'Would delete', count($summary['done'])));
         $this->out(sprintf('Skipped: %d', count($summary['skipped'])));
-        $this->out(sprintf('Failed: %d', count($summary['failed'])));
-        if ($execute) {
-            $this->out('Rows left behind by the deletes: see `cake find_dangling_rows`.');
+        $review = array_filter($summary['skipped'], fn ($result) => $result['needsReview']);
+        if ($review) {
+            $this->out(sprintf(
+                '! NEEDS REVIEW: %d courses closed by the cutoff but were used in the last %d years.',
+                count($review), CoursePurge::SKIP_IF_ACTIVE_WITHIN_YEARS
+            ));
+            $this->out('  Check them, and delete them in the UI if they should go: '
+                . implode(', ', array_map(fn ($result) => $result['id'], $review)));
         }
+        $this->out(sprintf('Failed: %d', count($summary['failed'])));
         if ($summary['failed']) {
             $this->out('Run the purge again to retry the failed courses.');
             $this->_stop(1);
@@ -119,7 +134,6 @@ class PurgeCoursesShell extends Shell
         $this->out('  -limit N   at most N courses (1 to ' . CoursePurge::MAX_COURSES_PER_RUN . ', default ' . CoursePurge::MAX_COURSES_PER_RUN . ')');
         $this->out('  -execute   delete; without it, only report. Put it last.');
         $this->out('');
-        $this->out('Take a database backup before a delete run. Afterwards, `cake find_dangling_rows`');
-        $this->out('reports (and with -execute cleans up) any rows the deletes left behind.');
+        $this->out('Take a database backup before a delete run.');
     }
 }
