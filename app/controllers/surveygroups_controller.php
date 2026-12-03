@@ -199,22 +199,17 @@ class SurveyGroupsController extends AppController
     /**
      * maketmgroups
      *
-     * @param bool $time
-     * @param bool $make
-     *
      * @access public
      * @return void
      */
-    function maketmgroups($time=null, $make=true)
+    function maketmgroups()
     {
-        // for debug
-        //$time = 1357520601;
-        //$make = false;
         $this->set('title_for_layout', __('Survey Groups > Teams Summary', true));
         $numGroups = $this->data['group_config'];
         $event_id = $this->data['event_id'];
-        $event = $this->Event->find('first', array('conditions' => array('Event.id' => $event_id),
-            'contain' => false));
+        if (!($event = $this->_accessibleSurveyEvent($event_id))) {
+            return;
+        }
 
         //make xml for TeamMaker
         $questions = $this->Question->getQuestionsForMakingGroupBySurveyId($event['Event']['template_id']);
@@ -222,22 +217,24 @@ class SurveyGroupsController extends AppController
         $doc = $this->XmlHandler->makeTeamMakerXML($questions, $responses, $numGroups, $this->params['form']['weight'], $event_id);
 
         //saves the 'in' file
-        $time = (isset($time) ? $time: (String) time());
+        $time = (string) time();
 
         $file_path = TMP.$time;
         $this->File = new File($file_path.'.xml');
         $this->File->write($doc);
         //execute TeamMaker
-        $cmdline = $this->__getTeamMaker().' '.$file_path.'.xml '.$file_path.'.txt'.' 2>&1';// > ../tmp/tm_log.txt";
+        $cmdline = $this->_teamMakerCommand($time);
+        $ret = 1;
+        $out = [];
         set_time_limit(1200);
-        if ($make) {
+        if ($cmdline !== null) {
             exec($cmdline, $out, $ret);
-            if ($ret) {
-                CakeLog::write('error', "TeamMaker execution failed - Command: $cmdline, Return code: $ret, Output: " . implode("\n", $out));
-                $this->Session->setFlash("Unable to execute TeamMaker.");
-                $this->redirect($this->referer());
-                return;
-            }
+        }
+        if ($ret) {
+            CakeLog::write('error', "TeamMaker execution failed - Command: $cmdline, Return code: $ret, Output: " . implode("\n", $out));
+            $this->Session->setFlash("Unable to execute TeamMaker.");
+            $this->redirect($this->referer());
+            return;
         }
 
         //parse results and display
@@ -280,6 +277,12 @@ class SurveyGroupsController extends AppController
         $eventId = $this->data['event_id'];
 
         if (!($event = $this->_accessibleSurveyEvent($eventId))) {
+            return;
+        }
+        // The TeamMaker file name is a time stamp.
+        if (!ctype_digit((string) $time)) {
+            $this->Session->setFlash(__('The group set saving failed.', true));
+            $this->redirect('index/'.$event['Event']['course_id']);
             return;
         }
 
@@ -587,6 +590,24 @@ class SurveyGroupsController extends AppController
      * @access private
      * @return array|null
      */
+    /**
+     * The shell command that runs TeamMaker on TMP/<time>.xml and writes
+     * TMP/<time>.txt, with every argument quoted. Null when the file name is
+     * not a time stamp. Not an action: Cake does not route names that start
+     * with an underscore.
+     *
+     * @param string $time the file name, a unix time stamp
+     */
+    public function _teamMakerCommand(string $time): ?string
+    {
+        if (!ctype_digit($time)) {
+            return null;
+        }
+        $filePath = TMP.$time;
+        return escapeshellarg($this->__getTeamMaker()).' '.escapeshellarg($filePath.'.xml').' '
+            .escapeshellarg($filePath.'.txt').' 2>&1';
+    }
+
     private function _accessibleSurveyEvent($eventId): ?array
     {
         $event = $this->Event->getAccessibleEventById($eventId, User::get('id'), User::getCourseFilterPermission());
