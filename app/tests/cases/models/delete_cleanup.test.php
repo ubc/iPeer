@@ -150,6 +150,24 @@ class DeleteCleanupTestCase extends CakeTestCase
         $this->assertEqual($this->countRows('email_schedules', 'course_id = 1'), $course1);
     }
 
+    function testCourseDeleteRemovesInactiveEventsAndGroups()
+    {
+        // The Course associations reach active events and groups only.
+        foreach (array('events', 'groups') as $table) {
+            $this->db()->execute('UPDATE ' . $this->db()->fullTableName($table)
+                . " SET record_status = 'I' WHERE course_id = 1 ORDER BY id LIMIT 1");
+        }
+        $this->assertEqual($this->countRows('events', "course_id = 1 AND record_status = 'I'"), 1);
+        $this->assertEqual($this->countRows('groups', "course_id = 1 AND record_status = 'I'"), 1);
+        $otherEvents = $this->countRows('events', 'course_id <> 1');
+
+        $this->assertTrue(ClassRegistry::init('Course')->delete(1));
+
+        $this->assertEqual($this->countRows('events', 'course_id = 1'), 0);
+        $this->assertEqual($this->countRows('groups', 'course_id = 1'), 0);
+        $this->assertEqual($this->countRows('events', 'course_id <> 1'), $otherEvents);
+    }
+
     function testCourseDeleteRemovesEmailsToItsGroups()
     {
         // An email to a group also has the course id of the group: one to

@@ -108,4 +108,21 @@ class SurveygroupsControllerTest extends ExtendedAuthTestCase {
             $this->assertEqual($this->surveyGroupOf(17), 5, $move);
         }
     }
+
+    // A group set made before 2013 holds a survey template id, so it can
+    // point to an event of another type: event 1 is a simple evaluation. The
+    // set actions refuse it, and the set stays.
+    function testSetOfANonSurveyEventIsRefused()
+    {
+        $db = ConnectionManager::getDataSource('test_suite');
+        $db->execute('INSERT INTO ' . $db->fullTableName('survey_group_sets')
+            . " (survey_id, set_description, num_groups, date, released) VALUES (1, 'old set', 0, 0, 0)");
+        $setId = (int) $db->lastInsertId();
+
+        $this->testAction('/surveygroups/delete/' . $setId, ['fixturize' => true]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], "Error: That event does not exist or you don't have access to it");
+        $this->assertTrue(ClassRegistry::init('SurveyGroupSet')->hasAny(['SurveyGroupSet.id' => $setId]));
+    }
 }

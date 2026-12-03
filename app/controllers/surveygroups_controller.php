@@ -81,7 +81,7 @@ class SurveyGroupsController extends AppController
             array("SurveyGroupSet.released", "", "", "hidden"),
         );
 
-        $extraFilters = array("Event.course_id" => $course_id);
+        $extraFilters = array("Event.course_id" => $course_id, "Event.event_template_type_id" => EventTemplateType::SURVEY);
 
         // Set up actions
         $warning = __("Are you sure you want to delete this group set permanently?", true);
@@ -279,9 +279,7 @@ class SurveyGroupsController extends AppController
         $setDescription = $this->data['team_set_name'];
         $eventId = $this->data['event_id'];
 
-        if (!($event = $this->Event->getAccessibleEventById($eventId, User::get('id'), User::getCourseFilterPermission()))) {
-            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
-            $this->redirect('/home');
+        if (!($event = $this->_accessibleSurveyEvent($eventId))) {
             return;
         }
 
@@ -332,9 +330,7 @@ class SurveyGroupsController extends AppController
             'contain' => array('SurveyGroup' => array('Member')),
         ));
         $event_id = $group_set['SurveyGroupSet']['survey_id'];
-        if (!($event = $this->Event->getAccessibleEventById($event_id, User::get('id'), User::getCourseFilterPermission()))) {
-            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
-            $this->redirect('/home');
+        if (!($event = $this->_accessibleSurveyEvent($event_id))) {
             return;
         }
 
@@ -366,9 +362,7 @@ class SurveyGroupsController extends AppController
             'contain' => array('SurveyGroup' => array('Member')),
         ));
         $event_id = $group_set['SurveyGroupSet']['survey_id'];
-        if (!($event = $this->Event->getAccessibleEventById($event_id, User::get('id'), User::getCourseFilterPermission()))) {
-            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
-            $this->redirect('/home');
+        if (!($event = $this->_accessibleSurveyEvent($event_id))) {
             return;
         }
 
@@ -398,9 +392,7 @@ class SurveyGroupsController extends AppController
             'contain' => array('SurveyGroup' => array('Member')),
         ));
         $event_id = $group_set['SurveyGroupSet']['survey_id'];
-        if (!($event = $this->Event->getAccessibleEventById($event_id, User::get('id'), User::getCourseFilterPermission()))) {
-            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
-            $this->redirect('/home');
+        if (!($event = $this->_accessibleSurveyEvent($event_id))) {
             return;
         }
 
@@ -476,9 +468,7 @@ class SurveyGroupsController extends AppController
             'contain' => array('SurveyGroup' => array('Member')),
         ));
         $event_id = $group_set['SurveyGroupSet']['survey_id'];
-        if (!($event = $this->Event->getAccessibleEventById($event_id, User::get('id'), User::getCourseFilterPermission()))) {
-            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
-            $this->redirect('/home');
+        if (!($event = $this->_accessibleSurveyEvent($event_id))) {
             return;
         }
 
@@ -586,6 +576,26 @@ class SurveyGroupsController extends AppController
             header('Content-Disposition: attachment; filename=' .$this->data['SurveyGroup']['file_name']. '.csv');
             echo $members;
         }
+    }
+
+    /**
+     * The survey event with this id, when the user has access to it.
+     * Otherwise sets the error message, redirects home and gives null.
+     *
+     * @param mixed $eventId the event id
+     *
+     * @access private
+     * @return array|null
+     */
+    private function _accessibleSurveyEvent($eventId): ?array
+    {
+        $event = $this->Event->getAccessibleEventById($eventId, User::get('id'), User::getCourseFilterPermission());
+        if (!$event || $event['Event']['event_template_type_id'] != EventTemplateType::SURVEY) {
+            $this->Session->setFlash(__("Error: That event does not exist or you don't have access to it", true));
+            $this->redirect('/home');
+            return null;
+        }
+        return $event;
     }
 
     /**

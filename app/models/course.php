@@ -735,6 +735,7 @@ class Course extends AppModel
 	function afterDelete() {
         parent::afterDelete();
         $this->deleteScheduledEmails($this->id);
+        $this->deleteRemainingEventsAndGroups($this->id);
         CaliperHooks::course_after_delete($this);
 	}
 
@@ -748,6 +749,32 @@ class Course extends AppModel
     private function deleteScheduledEmails($courseId): void
     {
         ClassRegistry::init('EmailSchedule')->deleteAll(array('EmailSchedule.course_id' => $courseId), false, false);
+    }
+
+    /**
+     * Deletes the events and groups of a course that are still there after
+     * the cascade: the Event and Group associations have the condition
+     * record_status = "A", so the cascade leaves the inactive ones. Each goes
+     * by its own model delete, with its cascade and callbacks. A delete that
+     * fails is logged and the others go on; find_dangling_rows reports what
+     * is left.
+     *
+     * @param mixed $courseId the id of the deleted course ($this->id)
+     */
+    private function deleteRemainingEventsAndGroups($courseId): void
+    {
+        foreach (array('Event', 'Group') as $alias) {
+            $ids = $this->{$alias}->find('list', array(
+                'conditions' => array($alias . '.course_id' => $courseId),
+                'fields' => array($alias . '.id', $alias . '.id'),
+                'recursive' => -1,
+            ));
+            foreach ($ids as $id) {
+                if (!$this->{$alias}->delete($id, true)) {
+                    CakeLog::write('warning', sprintf('Course %d delete: %s %d was not deleted', $courseId, $alias, $id));
+                }
+            }
+        }
     }
 
 
