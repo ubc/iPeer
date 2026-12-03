@@ -70,7 +70,11 @@ class SamlTestKit
      *
      * @param array $opts fields to change: username, issuer, audience, notBefore,
      *                    notOnOrAfter, statusCode, idpPrivKey, idpCert,
-     *                    tamperAfterSign, recipientUrl, destinationUrl
+     *                    tamperAfterSign, recipientUrl, destinationUrl,
+     *                    encrypt (false: the signed assertion is sent in clear),
+     *                    signResponse (true: the IdP also signs the whole Response;
+     *                    responseKey/responseCert sign it with another key),
+     *                    signAssertion (false: the assertion is not signed)
      */
     public function buildResponse(array $opts = []): string
     {
@@ -107,7 +111,9 @@ class SamlTestKit
         $assertionDoc = self::load($assertionXml);
 
         // 2. Sign the assertion with the IdP key
-        self::signNode($assertionDoc->documentElement, $idpPrivKey, $idpCert);
+        if ($opts['signAssertion'] ?? true) {
+            self::signNode($assertionDoc->documentElement, $idpPrivKey, $idpCert);
+        }
 
         // 3. Optionally tamper with the content after signing so the signature
         //    digest no longer matches — decryption succeeds but validateSign fails.
@@ -130,6 +136,12 @@ class SamlTestKit
             '{{ACS_URL}}'       => $destinationUrl,
         ]);
 
+        if (($opts['encrypt'] ?? true) === false) {
+            return base64_encode(str_replace(
+                '<saml2:EncryptedAssertion/>', $assertionDoc->saveXML($assertionDoc->documentElement), $responseXml
+            ));
+        }
+
         // 5. Encrypt the assertion in its own standalone document.
         //    If we instead imported the assertion node into the response document first,
         //    DOMDocument::saveXML($node) would omit xmlns:saml2 (already in scope on the
@@ -145,7 +157,46 @@ class SamlTestKit
             $responseXml
         );
 
+        // 7. Optionally sign the Response too, over the encrypted assertion.
+        if ($opts['signResponse'] ?? false) {
+            $responseDoc = self::load($responseXml);
+            self::signNode($responseDoc->documentElement,
+                $opts['responseKey'] ?? $idpPrivKey, $opts['responseCert'] ?? $idpCert);
+            $responseXml = $responseDoc->saveXML($responseDoc->documentElement);
+        }
+
         return base64_encode($responseXml);
+    }
+
+    /**
+     * A crafted response: a genuine response for $genuineUser (signed and
+     * encrypted, as a user gets at login) nested inside, and an unsigned
+     * assertion for $forgedUser at the top level.
+     */
+    public function buildWrappedResponse(string $genuineUser, string $forgedUser): string
+    {
+        $now     = time();
+        $genuine = base64_decode($this->buildResponse(['username' => $genuineUser]));
+        $forged  = self::fill(__DIR__ . '/saml_assertion.xml', [
+            '{{ASSERTION_ID}}'    => '_' . bin2hex(random_bytes(16)),
+            '{{ISSUE_INSTANT}}'   => gmdate('Y-m-d\TH:i:s\Z', $now),
+            '{{ISSUER}}'          => self::IDP_ENTITY_ID,
+            '{{AUDIENCE}}'        => self::SP_ENTITY_ID,
+            '{{NOT_BEFORE}}'      => gmdate('Y-m-d\TH:i:s\Z', $now - 300),
+            '{{NOT_ON_OR_AFTER}}' => gmdate('Y-m-d\TH:i:s\Z', $now + 300),
+            '{{ACS_URL}}'         => self::SP_ACS_URL,
+            '{{USERNAME}}'        => $forgedUser,
+        ]);
+        $outer = self::fill(__DIR__ . '/saml_response.xml', [
+            '{{RESPONSE_ID}}'   => '_' . bin2hex(random_bytes(16)),
+            '{{ISSUE_INSTANT}}' => gmdate('Y-m-d\TH:i:s\Z', $now),
+            '{{ISSUER}}'        => self::IDP_ENTITY_ID,
+            '{{STATUS_CODE}}'   => 'urn:oasis:names:tc:SAML:2.0:status:Success',
+            '{{ACS_URL}}'       => self::SP_ACS_URL,
+        ]);
+        return base64_encode(str_replace(
+            '<saml2:EncryptedAssertion/>', '<saml2p:Extensions>' . $genuine . '</saml2p:Extensions>' . $forged, $outer
+        ));
     }
 
     // A template with its {{PLACEHOLDER}} tokens replaced by escaped values.

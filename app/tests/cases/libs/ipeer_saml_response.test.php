@@ -203,4 +203,96 @@ class IPeerSamlResponseTestCase extends CakeTestCase
             putenv('IPEER_SECRET_KEY');
         }
     }
+
+    // The IdP can sign both the Response and the assertion. The parent
+    // constructor checks the Response signature before decrypting; validate()
+    // checks the assertion signature.
+    public function testResponseAndAssertionBothSigned()
+    {
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse(['signResponse' => true]));
+        $response->validate();
+
+        $this->assertEqual($response->getAttributes()['urn:oid:1.3.6.1.4.1.60.6.1.6'][0], 'testuser123');
+    }
+
+    // A valid Response signature does not make up for a damaged assertion signature.
+    public function testSignedResponseWithDamagedAssertionSignature()
+    {
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse([
+            'signResponse' => true, 'tamperAfterSign' => true,
+        ]));
+        try {
+            $response->validate();
+            $this->fail('A damaged assertion signature was accepted');
+        } catch (Exception $e) {
+            $this->assertPattern('/Reference validation failed/', $e->getMessage());
+        }
+    }
+
+    // A user's own genuine response nested in a crafted one, next to an
+    // unsigned assertion for someone else, must not log that person in.
+    public function testWrappedResponseIsRefused()
+    {
+        try {
+            // Refused when it is decrypted, or else by validate().
+            $response = new IPeerSamlResponse($this->settings,
+                $this->samlTestKit->buildWrappedResponse('student1', 'admin1'));
+            $response->validate();
+            $this->fail('A wrapped response was accepted for: '
+                . implode(', ', array_merge(...array_values($response->getAttributes()))));
+        } catch (Exception $e) {
+            $this->assertPattern('/encrypted assertion/', $e->getMessage());
+        }
+    }
+
+    public function testUnencryptedAssertionIsRefused()
+    {
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse(['encrypt' => false]));
+        try {
+            $response->validate();
+            $this->fail('An unencrypted assertion was accepted');
+        } catch (Exception $e) {
+            $this->assertPattern('/one encrypted assertion/', $e->getMessage());
+        }
+    }
+
+    public function testUnsignedAssertionIsRefused()
+    {
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse(['signAssertion' => false]));
+        try {
+            $response->validate();
+            $this->fail('An unsigned assertion was accepted');
+        } catch (Exception $e) {
+            $this->assertPattern('/The assertion is not signed/', $e->getMessage());
+        }
+    }
+
+    // An IdP error response has no assertion: its status is what the log shows.
+    public function testFailureStatusIsReportedFirst()
+    {
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse([
+            'statusCode' => 'urn:oasis:names:tc:SAML:2.0:status:Responder', 'encrypt' => false,
+        ]));
+        try {
+            $response->validate();
+            $this->fail('A failure status was accepted');
+        } catch (Exception $e) {
+            $this->assertPattern('/The status code of the Response was not Success/', $e->getMessage());
+        }
+    }
+
+    public function testResponseSignedWithUnknownKey()
+    {
+        $otherKey = SamlTestKit::genPrivKey();
+        $response = new IPeerSamlResponse($this->settings, $this->samlTestKit->buildResponse([
+            'signResponse' => true, 'responseKey' => $otherKey,
+            'responseCert' => SamlTestKit::genCert($otherKey, 'Unknown IdP'),
+        ]));
+        try {
+            $response->validate();
+            $this->fail('A Response signed with an unknown key was accepted');
+        } catch (Exception $e) {
+            $this->assertPattern('/The Response signature does not match/', $e->getMessage());
+        }
+    }
 }

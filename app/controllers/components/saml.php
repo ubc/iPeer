@@ -37,11 +37,14 @@ class SamlComponent extends CakeObject
 
             $attributes = [];
             foreach ($response->getAttributes() as $name => $values) {
-                $attributes[$name] = $values[0];
+                $attributes[$name] = $values[0] ?? null;
             }
-        } catch (Exception $e) {
-            // OneLogin\Saml2 unfortunately throws bare `Exception`s, so we had to make the catch broad.
-            // (Then we made our wrapper code also do the same to match)
+            if (count($response->getAttributes()[self::USERNAME_OID] ?? []) !== 1) {
+                throw new Exception('The username attribute must have one value');
+            }
+        } catch (Throwable $e) {
+            // OneLogin\Saml2 throws bare `Exception`s, and a malformed response can raise a PHP
+            // Error: any of them refuses the login.
             CakeLog::write('warning', 'SAML: ' . $e->getMessage());
             return null;
         }

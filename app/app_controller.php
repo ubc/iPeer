@@ -303,6 +303,7 @@ class AppController extends Controller
     public function _afterLogin($isRedirect = true)
     {
         if ($this->Auth->isAuthorized()) {
+            $this->_renewSession();
             User::getInstance($this->Auth->user());
             // deny access for inactive users
             if (User::get('record_status') == 'I') {
@@ -342,13 +343,37 @@ class AppController extends Controller
             return;
         }
 
-        $redirect = $this->Auth->redirect();
-        if (isset($this->params['url']['redirect'])) {
-            $redirect = $this->params['url']['redirect'];
+        if (empty($this->Auth->loginRedirect)) {
+            $this->Auth->loginRedirect = '/';
         }
+        $redirect = $this->_localPath($this->params['url']['redirect'] ?? null) ?? $this->Auth->redirect();
 
         $this->log('redirecting to '.$redirect, 'debug');
         $this->redirect($redirect);
+    }
+
+    /**
+     * A new session id, with the session data kept: at login and when a
+     * password changes. Tests mock it, as it sets a cookie.
+     *
+     * @access public
+     * @return void
+     */
+    function _renewSession()
+    {
+        $this->Session->renew();
+    }
+
+    /**
+     * $url when it is a path on this site, otherwise null, so that a login
+     * does not send the browser to another host ("//host", "/\host", "https://...").
+     * Control characters are refused too: browsers drop some of them from URLs.
+     *
+     * @param mixed $url the requested URL
+     */
+    public function _localPath($url): ?string
+    {
+        return is_string($url) && preg_match('#^/(?![/\\\\])[^\x00-\x1F\x7F]*\z#', $url) ? $url : null;
     }
 
     /**

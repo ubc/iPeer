@@ -14,6 +14,12 @@ class SamlTestRedirect extends Error {
 class TestSamlController extends SamlController {
     public $redirectUrl = null;
     public $headers = [];
+    public $sessionRenewals = 0;
+
+    // The real one sets a cookie, which fails after the test output starts.
+    function _renewSession() {
+        $this->sessionRenewals++;
+    }
 
     function header($status) {
         $this->headers[] = $status;
@@ -165,6 +171,18 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
         $this->assertEqual($this->controller->Auth->user('username'), 'root');
         $this->assertNotNull($url);
         $this->assertNoPattern('/login/', (string) $url);
+        $this->assertEqual($this->controller->sessionRenewals, 1);
+    }
+
+    function testLocalPathKeepsOnlyPathsOnThisSite()
+    {
+        foreach (['/', '/home', '/events/view/1?x=1'] as $url) {
+            $this->assertEqual($this->controller->_localPath($url), $url, $url);
+        }
+        foreach ([null, '', 'home', '//other.example', '/\\other.example', 'https://other.example/', ['/home'],
+            "/\t/other.example/?a=://", "/home\n", "/home\x00"] as $url) {
+            $this->assertNull($this->controller->_localPath($url), var_export($url, true));
+        }
     }
 
     function testUserWithoutAnAccountGetsTheNotice()
