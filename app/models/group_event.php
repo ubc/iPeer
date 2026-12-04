@@ -38,7 +38,7 @@ class GroupEvent extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
-            // One query, not one delete per row (no delete callbacks).
+            // One DELETE for all rows, not one delete per row (no delete callbacks).
             'exclusive' => true,
             'foreignKey' => 'grp_event_id'
         ),
@@ -47,7 +47,7 @@ class GroupEvent extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
-            // One query, not one delete per row (no delete callbacks).
+            // One DELETE for all rows, not one delete per row (no delete callbacks).
             'exclusive' => true,
             'foreignKey' => 'grp_event_id'
         ),
@@ -504,6 +504,8 @@ class GroupEvent extends AppModel
     function afterDelete()
     {
         parent::afterDelete();
+        // Cake 1.3 sets $this->id to one id here, also after delete() with a
+        // list of ids (then only the first one's evaluations go).
         $grpEventId = (int) $this->id;
         $db = $this->getDataSource();
 
@@ -512,7 +514,7 @@ class GroupEvent extends AppModel
             $db->fullTableName('evaluation_rubric_details'), $db->fullTableName('evaluation_rubrics'), $grpEventId
         ));
         ClassRegistry::init('EvaluationRubric')->deleteAll(
-            array('EvaluationRubric.grp_event_id' => $grpEventId), false, false
+            ['EvaluationRubric.grp_event_id' => $grpEventId], false, false
         );
 
         $this->query(sprintf(
@@ -520,7 +522,7 @@ class GroupEvent extends AppModel
             $db->fullTableName('evaluation_mixeval_details'), $db->fullTableName('evaluation_mixevals'), $grpEventId
         ));
         ClassRegistry::init('EvaluationMixeval')->deleteAll(
-            array('EvaluationMixeval.grp_event_id' => $grpEventId), false, false
+            ['EvaluationMixeval.grp_event_id' => $grpEventId], false, false
         );
     }
 }

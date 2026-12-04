@@ -78,16 +78,17 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
         $this->assertEqual($result['course']['Course']['course'], 'MECH 328');
     }
 
-    // The list shows the URL's course, not the one courses/home last saved in the session.
+    // The list shows the URL's course. Before, it listed the course that
+    // courses/home last saved in the session (planted here as course 2).
     function testIndexListsTheUrlsCourse() {
         $groupModel = ClassRegistry::init('Group');
         $groupModel->create();
-        $this->assertTrue($groupModel->save(array('Group' => array('group_num' => 1, 'group_name' => 'Other course', 'course_id' => 2))));
+        $this->assertTrue($groupModel->save(['Group' => ['group_num' => 1, 'group_name' => 'Other course', 'course_id' => 2]]));
         $otherGroupId = $groupModel->id;
         $session = new SessionComponent();
         $session->write('ipeerSession.courseId', 2);
 
-        $result = $this->testAction('/groups/index/1', array('return' => 'vars'));
+        $result = $this->testAction('/groups/index/1', ['return' => 'vars']);
 
         $entries = $result['paramsForList']['data']['entries'];
         $this->assertTrue(count($entries) > 0);
@@ -102,20 +103,15 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
 
     // ajaxList checks the course it is asked for, as index does.
     function testAjaxListRefusesACourseOfSomeoneElse() {
-        $this->login = array(
-            'User' => array(
-                'username' => 'instructor2',
-                'password' => md5('ipeeripeer')
-            )
-        );
-        $this->testAction('/groups/ajaxList/1', array('method' => 'post'));
+        $this->login = ['User' => ['username' => 'instructor2', 'password' => md5('ipeeripeer')]];
+        $this->testAction('/groups/ajaxList/1', ['method' => 'post']);
 
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'Error: Course does not exist or you do not have permission to view this course.');
     }
 
     function testAjaxListWithoutACourseIsRefused() {
-        $this->testAction('/groups/ajaxList', array('method' => 'post'));
+        $this->testAction('/groups/ajaxList', ['method' => 'post']);
 
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'Error: Course does not exist or you do not have permission to view this course.');

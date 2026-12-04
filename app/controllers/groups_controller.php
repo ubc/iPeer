@@ -98,7 +98,7 @@ class GroupsController extends AppController
             array("Course.id",        "",         "",     "hidden"),
         );
 
-        $conditions = array('Group.course_id' => $courseId);
+        $conditions = ['Group.course_id' => $courseId];
 
         // The course to list for is the extra filter in this case
         $joinTables = array();

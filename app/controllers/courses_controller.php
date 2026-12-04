@@ -235,9 +235,6 @@ class CoursesController extends AppController
         $this->set('title_for_layout', $course['Course']['full_name']);
         $this->set('canvasEnabled', in_array($this->SysParameter->get('system.canvas_enabled', 'false'), array('1', 'true', 'yes')));
 
-        //Setup the courseId to session
-        $this->Session->write('ipeerSession.courseId', $id);
-
         $topActionButtons = [
             ['url' => '/courses/edit/' . $id, 'label' => __('Edit Course', true), 'class' => 'edit-button'],
         ];
