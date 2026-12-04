@@ -80,7 +80,7 @@ class GroupsController extends AppController
      * @access public
      * @return void
      */
-    function setUpAjaxList ()
+    function setUpAjaxList ($courseId)
     {
         // Set up the ajax list component
 
@@ -98,7 +98,7 @@ class GroupsController extends AppController
             array("Course.id",        "",         "",     "hidden"),
         );
 
-        $conditions = array('Group.course_id' => $this->Session->read('ipeerSession.courseId'));
+        $conditions = array('Group.course_id' => $courseId);
 
         // The course to list for is the extra filter in this case
         $joinTables = array();
@@ -159,7 +159,9 @@ class GroupsController extends AppController
         $this->set('breadcrumb', $this->breadcrumb->push(array('course' => $course['Course']))->push(__('Groups', true)));
         $this->set('course', $course);
         // Set up the basic static ajax list variables
-        $this->setUpAjaxList();
+        $this->setUpAjaxList($courseId);
+        // The list's later pages and searches name this course (ajaxList/<id>).
+        $this->AjaxList->requestPath = $courseId;
         // Set the display list
         $this->set('paramsForList', $this->AjaxList->getParamsForList());
     }
@@ -172,12 +174,17 @@ class GroupsController extends AppController
      * @access public
      * @return void
      */
-    function ajaxList()
+    function ajaxList($courseId = null)
     {
-        // Set up the list
-        $this->setUpAjaxList();
+        // The same check as index(): each request names its course.
+        if (!$this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())) {
+            $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
+            $this->redirect('/courses');
+            return;
+        }
+        $this->setUpAjaxList($courseId);
         // Process the request for data
-        $this->AjaxList->asyncGet();
+        $this->AjaxList->asyncGet('index', $courseId);
     }
 
     /**

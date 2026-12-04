@@ -31,6 +31,9 @@ class AjaxListComponent extends CakeObject
     // all $actions to disable the context menu, and removing the
     // need for $disableContextMenu.
     public $disableContextMenu = false;
+    // Path parts that the list's own data requests add to the ajaxList URL,
+    // for example the course id, so that each request names what it lists.
+    public $requestPath = '';
     public $joinFilters = null;
     public $extraFilters = null;
 
@@ -568,6 +571,7 @@ class AjaxListComponent extends CakeObject
             'columns'     => $this->columns,
             'actions'     => $this->actions,
             'disableContextMenu' => $this->disableContextMenu,
+            'requestPath' => (string) $this->requestPath,
             'joinFilters' => $this->joinFilters,
             'data'        => $this->getListByState()
         );

@@ -291,7 +291,8 @@ export async function searchEventList(page: Page, title: string, count: number):
       // so the rows after this response are those of the search.
       const searched = page.waitForResponse(
         (response) =>
-          new URL(response.url()).pathname === '/events/ajaxList' &&
+          // /events/ajaxList/<course id>
+          new URL(response.url()).pathname.startsWith('/events/ajaxList/') &&
           response.request().method() === 'POST'
       );
       await page

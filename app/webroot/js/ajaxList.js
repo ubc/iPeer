@@ -184,6 +184,7 @@ function AjaxList (parameterArray, whereToDisplay) {
     this.disableContextMenu = parameterArray.disableContextMenu || false;
     this.joinTables    = parameterArray.joinFilters;
     this.webroot        = parameterArray.webroot;
+    this.requestPath    = parameterArray.requestPath || "";
 
 
     // Where to display this object?
@@ -1142,7 +1143,8 @@ AjaxList.prototype.updateFromServer = function(getState) {
         // IE 6 doesn't handle rendering the whole page well.
         var fullPage = isIE6;
         var parameters = {"json" : JSON.stringify(state), "fullPage" : fullPage};
-        var url = this.webroot + this.controller + "/" + controllerAjaxListFunctionName;
+        var url = this.webroot + this.controller + "/" + controllerAjaxListFunctionName +
+            (this.requestPath ? "/" + encodeURIComponent(this.requestPath) : "");
 
         ajaxListLibrary.setOpacity(this.table, 0.75);
         this.renderBusyImage();

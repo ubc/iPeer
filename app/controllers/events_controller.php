@@ -211,8 +211,9 @@ class EventsController extends AppController
         $this->AjaxList->quickSetUp();
         // Clear the state first, we don't want any previous searches/selections
         $this->AjaxList->clearState();
-        $this->Session->write('eventsControllerCourseId', $courseId);
         $this->setUpAjaxList($courseId);
+        // The list's later pages and searches name this course (ajaxList/<id>).
+        $this->AjaxList->requestPath = $courseId;
         // Set the display list
         $this->set('course', $course);
         $this->set('paramsForList', $this->AjaxList->getParamsForList());
@@ -225,13 +226,17 @@ class EventsController extends AppController
      * @access public
      * @return void
      */
-    function ajaxList()
+    function ajaxList($courseId = null)
     {
-        // Set up the list
-        $courseId = $this->Session->read('eventsControllerCourseId');
+        // The same check as index(): each request names its course.
+        if (!$this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())) {
+            $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
+            $this->redirect('/courses');
+            return;
+        }
         $this->setUpAjaxList($courseId);
         // Process the request for data
-        $this->AjaxList->asyncGet();
+        $this->AjaxList->asyncGet('index', $courseId);
     }
 
 
