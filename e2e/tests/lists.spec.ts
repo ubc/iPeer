@@ -1,3 +1,4 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import { expect, test, type Page } from '../support/test';
 import { login } from '../support/helpers';
 import { waitForAjaxList } from '../support/ajax-list';
@@ -128,7 +129,7 @@ test('a list sorts by a column, then in the other direction', async ({ page }) =
   expect(await columnTexts(page, 'Title')).toEqual([...ascending].reverse());
 });
 
-test('the course list shows and sorts by the created date', async ({ page }) => {
+test('the course list shows and sorts by the created date', async ({ page, testDatabase }) => {
   await login(page, USERS.superAdmin);
   await page.goto('/courses');
   await waitForAjaxList(page);
@@ -136,9 +137,13 @@ test('the course list shows and sorts by the created date', async ({ page }) => 
 
   await reloadsList(page, 'courses', () => columnHeader(page, 'Created').click());
   await expect(columnHeader(page, 'Created')).toHaveAttribute('aria-sort', 'ascending');
-  const dates = await columnTexts(page, 'Created');
-  expect(dates.length).toBeGreaterThan(1);
-  expect(dates.every((date) => date.trim() !== '')).toBe(true);
+  // The rows come in the order of courses.created.
+  const [rows] = await testDatabase.connection.query<RowDataPacket[]>(
+    'SELECT course FROM courses ORDER BY created, id'
+  );
+  const byCreated = rows.map((row) => String(row.course));
+  expect(await columnTexts(page, 'Course')).toEqual(byCreated);
+  expect((await columnTexts(page, 'Created')).every((date) => date !== '')).toBe(true);
 });
 
 test('a list searches the column that the user picks', async ({ page }) => {
@@ -271,8 +276,11 @@ test('a course list refuses a course that the user may not see, or no course', a
   await waitForAjaxList(page);
 
   for (const controller of ['groups', 'events', 'surveygroups']) {
-    expect((await sendListState(page, controller, listState(), COURSES.mech328.id)).json).toBe(false);
-    expect((await sendListState(page, controller, listState())).json).toBe(false);
+    for (const courseId of [COURSES.mech328.id, undefined]) {
+      const reply = await sendListState(page, controller, listState(), courseId);
+      expect(reply.json).toBe(false);
+      expect(new URL(reply.url).pathname).toBe('/courses');
+    }
   }
 });
 

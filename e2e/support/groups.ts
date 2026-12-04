@@ -50,8 +50,7 @@ export async function openGroupList(page: Page, courseId: string): Promise<void>
   await test.step(
     `Open the group list of course ${courseId}`,
     async () => {
-      // iPeer filters the group list by the course that was opened last, so the
-      // course home page comes first.
+      // Through the course home page, as a user gets there.
       await page.goto(`/courses/home/${courseId}`);
       await page.getByRole('link', { name: 'List Groups', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/groups/index/${courseId}$`));
