@@ -1002,8 +1002,6 @@ class UsersController extends AppController
         if ($this->Auth->login((string) $id)) {
             User::store($this->Auth->user());
         }
-        $user = $this->User->findById($id);
-        $this->__setSessionData($user['User']);
         if (isset($fields['password'])) {
             CakeLog::write('login', "User $id changed their password");
             $this->_renewSession();
@@ -1689,46 +1687,6 @@ class UsersController extends AppController
             //check for empty params
             $this->data = $this->Personalize->updateAttribute($this->Auth->user('id'), $attributeCode, $attributeValue);
         }
-    }
-
-    /**
-     * __loadFromSession
-     * Loads data from the Session.
-     *
-     *
-     * @access protected
-     * @return void
-     */
-    function __loadFromSession()
-    {
-        if ($this->Session->check('ipeerSession') && $this->Session->valid('ipeerSession')) {
-            $this->id = $this->Session->read('ipeerSession.id');
-            $this->username = $this->Session->read('ipeerSession.username');
-            $this->fullname = $this->Session->read('ipeerSession.fullname');
-            $this->role = $this->Session->read('ipeerSession.role');
-            $this->email = $this->Session->read('ipeerSession.email');
-            $this->customIntegrateCWL = $this->Session->read('ipeerSession.customIntegrateCWL');
-            $this->courseId = $this->Session->read('ipeerSession.courseId');
-        } else {
-            return $this->Session->error();
-        }
-    }
-
-    /**
-     * __setSessionData
-     * Updates the user session from the user data passed.
-     *
-     * @param mixed $userData
-     *
-     * @access protected
-     * @return void
-     */
-    function __setSessionData($userData)
-    {
-        $this->Session->write('ipeerSession.id', $userData['id']);
-        $this->Session->write('ipeerSession.username', $userData['username']);
-        $this->Session->write('ipeerSession.fullname', $userData['first_name'].' '.$userData['last_name']);
-        $this->Session->write('ipeerSession.email', $userData['email']);
     }
 
     /**

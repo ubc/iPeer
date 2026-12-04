@@ -67,9 +67,8 @@ class SurveyGroupsController extends AppController
      * @access public
      * @return void
      */
-    function setUpAjaxList()
+    function setUpAjaxList($course_id)
     {
-        $course_id = $this->Session->read('ipeerSession.courseId');
 
         // Set up Columns
         $columns = array(
@@ -116,7 +115,9 @@ class SurveyGroupsController extends AppController
 
         $this->set('course', $course);
         // Set up the basic static ajax list variables
-        $this->setUpAjaxList();
+        $this->setUpAjaxList($courseId);
+        // The list's later pages and searches name this course (ajaxList/<id>).
+        $this->AjaxList->requestPath = $courseId;
         // Set the display list
         $this->set('paramsForList', $this->AjaxList->getParamsForList());
         $this->set('breadcrumb', $this->breadcrumb->push(array('course' => $course['Course']))
@@ -130,12 +131,17 @@ class SurveyGroupsController extends AppController
      * @access public
      * @return void
      */
-    function ajaxList()
+    function ajaxList($courseId = null)
     {
-        // Set up the list
-        $this->setUpAjaxList();
+        // The same check as index(): each request names its course.
+        if (!$this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())) {
+            $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
+            $this->redirect('/courses');
+            return;
+        }
+        $this->setUpAjaxList($courseId);
         // Process the request for data
-        $this->AjaxList->asyncGet();
+        $this->AjaxList->asyncGet('index', $courseId);
     }
 
     /**
