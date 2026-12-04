@@ -14,6 +14,12 @@ class SamlTestRedirect extends Error {
 class TestSamlController extends SamlController {
     public $redirectUrl = null;
     public $headers = [];
+    public $sessionRenewals = 0;
+
+    // The real one sets a cookie, which fails after the test output starts.
+    function _renewSession() {
+        $this->sessionRenewals++;
+    }
 
     function header($status) {
         $this->headers[] = $status;
@@ -165,6 +171,18 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
         $this->assertEqual($this->controller->Auth->user('username'), 'root');
         $this->assertNotNull($url);
         $this->assertNoPattern('/login/', (string) $url);
+        $this->assertEqual($this->controller->sessionRenewals, 1);
+    }
+
+    function testLocalPathKeepsOnlyPathsOnThisSite()
+    {
+        foreach (['/', '/home', '/events/view/1?x=1'] as $url) {
+            $this->assertEqual($this->controller->_localPath($url), $url, $url);
+        }
+        foreach ([null, '', 'home', '//other.example', '/\\other.example', 'https://other.example/', ['/home'],
+            "/\t/other.example/?a=://", "/home\n", "/home\x00"] as $url) {
+            $this->assertNull($this->controller->_localPath($url), var_export($url, true));
+        }
     }
 
     function testUserWithoutAnAccountGetsTheNotice()
@@ -178,6 +196,18 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
     {
         $response = $this->samlTestKit->buildResponse(['username' => 'root', 'tamperAfterSign' => true]);
         $this->expectInvalid($response, '/Reference validation failed/');
+        $this->assertEqual($this->post($response), '/login');
+        $this->assertNull($this->controller->Auth->user());
+    }
+
+    function testTwoUsernamesDoNotLogIn()
+    {
+        $response = $this->samlTestKit->buildResponse(['username' => 'root', 'editAssertion' => function (DOMDocument $doc) {
+            $value = $doc->getElementsByTagNameNS('urn:oasis:names:tc:SAML:2.0:assertion', 'AttributeValue')->item(0);
+            $second = $value->cloneNode(true);
+            $second->textContent = 'admin1';
+            $value->parentNode->appendChild($second);
+        }]);
         $this->assertEqual($this->post($response), '/login');
         $this->assertNull($this->controller->Auth->user());
     }

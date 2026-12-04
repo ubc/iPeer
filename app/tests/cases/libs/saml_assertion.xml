@@ -6,7 +6,7 @@
   <saml2:Subject>
     <saml2:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified">testuser</saml2:NameID>
     <saml2:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
-      <saml2:SubjectConfirmationData NotOnOrAfter="{{NOT_ON_OR_AFTER}}" Recipient="{{ACS_URL}}"/>
+      <saml2:SubjectConfirmationData NotOnOrAfter="{{SCD_NOT_ON_OR_AFTER}}" Recipient="{{ACS_URL}}"/>
     </saml2:SubjectConfirmation>
   </saml2:Subject>
   <saml2:Conditions NotBefore="{{NOT_BEFORE}}" NotOnOrAfter="{{NOT_ON_OR_AFTER}}">
@@ -14,6 +14,11 @@
       <saml2:Audience>{{AUDIENCE}}</saml2:Audience>
     </saml2:AudienceRestriction>
   </saml2:Conditions>
+  <saml2:AuthnStatement AuthnInstant="{{ISSUE_INSTANT}}">
+    <saml2:AuthnContext>
+      <saml2:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml2:AuthnContextClassRef>
+    </saml2:AuthnContext>
+  </saml2:AuthnStatement>
   <saml2:AttributeStatement>
     <saml2:Attribute Name="urn:oid:1.3.6.1.4.1.60.6.1.6">
       <saml2:AttributeValue>{{USERNAME}}</saml2:AttributeValue>

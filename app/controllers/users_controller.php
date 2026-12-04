@@ -1013,18 +1013,6 @@ class UsersController extends AppController
     }
 
     /**
-     * Give the session a new id after a password change. The old id stops
-     * working, so a copy of it cannot be used any more. The session data
-     * stays.
-     *
-     * @return void
-     */
-    function _renewSession()
-    {
-        $this->Session->renew();
-    }
-
-    /**
      * The User fields that a user can change on their own profile.
      *
      * @param bool $isStudent student or tutor
