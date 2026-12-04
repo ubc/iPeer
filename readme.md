@@ -3,7 +3,7 @@
 iPeer is a peer evaluation app that enables instructors to create forms and rubrics for students to fill out. It is commonly used in Team-Based Learning or project-based courses, where teammates have to evaluate each other's contributions.
 
 > [!IMPORTANT]
-> iPeer is currently in maintenance mode with limited support. It was first developed in 2002 and has had many contributors over the decades, but capacity to develop it has been reduced. While iPeer is still deployable and usable, up-to-date user guides and development documentation are limited. If you are interested in using iPeer for your institution, please contact UBC's CTLT and LTIC departments, and we can provide you with operational recommendations and resources. As of 2026/2027, we are considering rebuilding it on top of our internal UBC app platform.
+> iPeer is currently in maintenance mode with limited support. It was first developed in 2002 and has had many contributors over the decades, but capacity to develop it has been reduced. While iPeer is still deployable and usable, up-to-date user guides and development documentation are limited. If you are interested in using iPeer for your institution, please contact UBC's CTLT and LTIC departments, and we can provide you with operational recommendations and resources.
 
 ## Local Development
 

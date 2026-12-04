@@ -144,6 +144,11 @@ test('the course list shows and sorts by the created date', async ({ page, testD
   const byCreated = rows.map((row) => String(row.course));
   expect(await columnTexts(page, 'Course')).toEqual(byCreated);
   expect((await columnTexts(page, 'Created')).every((date) => date !== '')).toBe(true);
+
+  // The seed courses have different created times, so the other direction is the reverse.
+  await reloadsList(page, 'courses', () => columnHeader(page, 'Created').click());
+  await expect(columnHeader(page, 'Created')).toHaveAttribute('aria-sort', 'descending');
+  expect(await columnTexts(page, 'Course')).toEqual([...byCreated].reverse());
 });
 
 test('a list searches the column that the user picks', async ({ page }) => {
