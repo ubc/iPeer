@@ -41,7 +41,10 @@ function columnHeader(page: Page, header: string) {
 // Waits for the list to load its data again after an action.
 async function reloadsList(page: Page, controller: string, action: () => Promise<unknown>) {
   const response = page.waitForResponse(
-    (r) => r.url().endsWith(`/${controller}/ajaxList`) && r.request().method() === 'POST'
+    // A list of one course asks for it by id: /groups/ajaxList/<course id>.
+    (r) =>
+      new URL(r.url()).pathname.startsWith(`/${controller}/ajaxList`) &&
+      r.request().method() === 'POST'
   );
   await action();
   await response;
@@ -70,16 +73,23 @@ type ListReply = { url: string; json: boolean; body: unknown };
 
 // Sends a list state to the list of the open page, as the page script does,
 // and returns the reply. The state can be any JSON text.
-async function sendListState(page: Page, controller: string, state: unknown): Promise<ListReply> {
+// A list of one course (events, groups, survey groups) names it: courseId.
+async function sendListState(
+  page: Page,
+  controller: string,
+  state: unknown,
+  courseId?: string
+): Promise<ListReply> {
   return page.evaluate(
-    async ({ controller, json }) => {
+    async ({ controller, json, courseId }) => {
       const body = new URLSearchParams({ json, fullPage: 'false' });
-      const response = await fetch(`/${controller}/ajaxList`, { method: 'POST', body });
+      const path = courseId ? `/${controller}/ajaxList/${courseId}` : `/${controller}/ajaxList`;
+      const response = await fetch(path, { method: 'POST', body });
       const text = await response.text();
       const isJson = (response.headers.get('content-type') ?? '').includes('application/json');
       return { url: response.url, json: isJson, body: isJson ? JSON.parse(text) : text };
     },
-    { controller, json: typeof state === 'string' ? state : JSON.stringify(state) }
+    { controller, json: typeof state === 'string' ? state : JSON.stringify(state), courseId }
   );
 }
 
@@ -116,6 +126,19 @@ test('a list sorts by a column, then in the other direction', async ({ page }) =
   await reloadsList(page, 'courses', () => columnHeader(page, 'Title').click());
   await expect(columnHeader(page, 'Title')).toHaveAttribute('aria-sort', 'descending');
   expect(await columnTexts(page, 'Title')).toEqual([...ascending].reverse());
+});
+
+test('the course list shows and sorts by the created date', async ({ page }) => {
+  await login(page, USERS.superAdmin);
+  await page.goto('/courses');
+  await waitForAjaxList(page);
+  await expect(columnHeader(page, 'Created')).toHaveAttribute('aria-sort', 'none');
+
+  await reloadsList(page, 'courses', () => columnHeader(page, 'Created').click());
+  await expect(columnHeader(page, 'Created')).toHaveAttribute('aria-sort', 'ascending');
+  const dates = await columnTexts(page, 'Created');
+  expect(dates.length).toBeGreaterThan(1);
+  expect(dates.every((date) => date.trim() !== '')).toBe(true);
 });
 
 test('a list searches the column that the user picks', async ({ page }) => {
@@ -197,20 +220,59 @@ test('the page size and the page buttons move through a long list', async ({ pag
 
 test('the group list stays in its course, whatever filter the browser sends', async ({ page }) => {
   await login(page, USERS.instructor1);
-  // The group list takes its course from the course home that was opened.
-  await page.goto(`/courses/home/${COURSES.mech328.id}`);
   await page.goto(`/groups/index/${COURSES.mech328.id}`);
   await waitForAjaxList(page);
 
   const reply = await sendListState(
     page,
     'groups',
-    listState({ mapFilterSelections: { 'Group.course_id': COURSES.apsc201.id } })
+    listState({ mapFilterSelections: { 'Group.course_id': COURSES.apsc201.id } }),
+    COURSES.mech328.id
   );
   const { entries } = listData(reply);
   expect(entries.length).toBeGreaterThan(0);
   for (const entry of entries) {
     expect(String(entry.Group.course_id)).toBe(COURSES.mech328.id);
+  }
+});
+
+test('two tabs keep the group lists of their own courses', async ({ page, testDatabase }) => {
+  await insertRow(testDatabase, 'groups', {
+    group_num: 1,
+    group_name: 'Other Course Group',
+    course_id: COURSES.apsc201.id,
+    record_status: 'A',
+    creator_id: await userId(testDatabase, USERS.superAdmin),
+    created: NOW,
+    modified: NOW,
+  });
+  await login(page, USERS.superAdmin);
+  await page.goto(`/groups/index/${COURSES.mech328.id}`);
+  const mech328Groups = await columnTexts(page, 'Group Name');
+  expect(mech328Groups.length).toBeGreaterThan(0);
+  // The name cell also shows the member count: "Other Course Group (0 member)".
+  expect(mech328Groups.filter((name) => name.startsWith('Other Course Group'))).toEqual([]);
+
+  // A second tab opens the groups of another course.
+  const other = await page.context().newPage();
+  await other.goto(`/groups/index/${COURSES.apsc201.id}`);
+  expect(await columnTexts(other, 'Group Name')).toEqual(['Other Course Group (0 member)']);
+
+  // The first tab sorts its list again: it still lists its own course.
+  await page.bringToFront();
+  await reloadsList(page, 'groups', () => columnHeader(page, 'Group Name').click());
+  expect([...(await columnTexts(page, 'Group Name'))].sort()).toEqual([...mech328Groups].sort());
+  await other.close();
+});
+
+test('a course list refuses a course that the user may not see, or no course', async ({ page }) => {
+  await login(page, USERS.instructor2);
+  await page.goto('/courses');
+  await waitForAjaxList(page);
+
+  for (const controller of ['groups', 'events', 'surveygroups']) {
+    expect((await sendListState(page, controller, listState(), COURSES.mech328.id)).json).toBe(false);
+    expect((await sendListState(page, controller, listState())).json).toBe(false);
   }
 });
 

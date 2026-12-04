@@ -38,6 +38,8 @@ class GroupEvent extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            // One query, not one delete per row (no delete callbacks).
+            'exclusive' => true,
             'foreignKey' => 'grp_event_id'
         ),
         'EvaluationSimple' => array(
@@ -45,6 +47,8 @@ class GroupEvent extends AppModel
             'conditions' => '',
             'order' => '',
             'dependent' => true,
+            // One query, not one delete per row (no delete callbacks).
+            'exclusive' => true,
             'foreignKey' => 'grp_event_id'
         ),
     );
@@ -492,15 +496,31 @@ class GroupEvent extends AppModel
      * not read them too. Without this, a group delete leaves them behind (an
      * event delete reaches them through Event). This runs also for a delete
      * without cascade: with the group event gone, nothing can use them.
+     *
+     * Two queries per evaluation type, not two per evaluation: the details go
+     * in one joined DELETE, then the evaluations in one DELETE. These models
+     * have no delete callbacks to skip.
      */
     function afterDelete()
     {
         parent::afterDelete();
+        $grpEventId = (int) $this->id;
+        $db = $this->getDataSource();
+
+        $this->query(sprintf(
+            'DELETE d FROM %s d JOIN %s e ON e.id = d.evaluation_rubric_id WHERE e.grp_event_id = %d',
+            $db->fullTableName('evaluation_rubric_details'), $db->fullTableName('evaluation_rubrics'), $grpEventId
+        ));
         ClassRegistry::init('EvaluationRubric')->deleteAll(
-            array('EvaluationRubric.grp_event_id' => $this->id), true, false
+            array('EvaluationRubric.grp_event_id' => $grpEventId), false, false
         );
+
+        $this->query(sprintf(
+            'DELETE d FROM %s d JOIN %s e ON e.id = d.evaluation_mixeval_id WHERE e.grp_event_id = %d',
+            $db->fullTableName('evaluation_mixeval_details'), $db->fullTableName('evaluation_mixevals'), $grpEventId
+        ));
         ClassRegistry::init('EvaluationMixeval')->deleteAll(
-            array('EvaluationMixeval.grp_event_id' => $this->id), true, false
+            array('EvaluationMixeval.grp_event_id' => $grpEventId), false, false
         );
     }
 }

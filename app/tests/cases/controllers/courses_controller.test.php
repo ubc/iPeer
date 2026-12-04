@@ -52,6 +52,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
                 'course' => 'MECH 328',
                 'title' => 'Mechanical Engineering Design Project',
                 'term' => null,
+                'created' => 'Tue, Jun 20, 2006 2:14 pm',
                 'creator_id' => 1,
                 'record_status' => 'A',
                 'creator' => 'Super Admin'
@@ -64,6 +65,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
                 'course' => 'APSC 201',
                 'title' => 'Technical Communication',
                 'term' => null,
+                'created' => 'Tue, Jun 20, 2006 2:15 pm',
                 'creator_id' => 1,
                 'record_status' => 'A',
                 'creator' => 'Super Admin'
@@ -76,6 +78,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
                 'course' => 'CPSC 101',
                 'title' => 'Connecting with Computer Science',
                 'term' => null,
+                'created' => 'Tue, Jun 20, 2006 12:00 am',
                 'creator_id' => 1,
                 'record_status' => 'I',
                 'creator' => 'Super Admin'
@@ -88,6 +91,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
                 'course' => 'CPSC 404',
                 'title' => 'Advanced Software Engineering',
                 'term' => null,
+                'created' => 'Mon, Dec 15, 2014 12:00 am',
                 'creator_id' => 1,
                 'record_status' => 'A',
                 'creator' => 'Super Admin'
