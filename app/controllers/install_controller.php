@@ -46,10 +46,35 @@ class InstallController extends Controller
      */
     public function beforeFilter()
     {
+        // The installer needs no login, and install4 creates a super admin
+        // and reruns the database setup, so it must never run on an
+        // installed site. routes.php also maps /install/* away from the
+        // installer, but that rule is case-sensitive (/Install/install4
+        // gets through), so the controller checks for itself. install5 is
+        // the static "installation complete" page a fresh install
+        // redirects to once the tables exist.
+        if ($this->_isInstalled() && $this->params['action'] !== 'install5') {
+            $this->cakeError('error404');
+            return;
+        }
+
         $this->set('title_for_layout', __('Installation Wizard',true));
 
         $timezone = ini_get('date.timezone') ? ini_get('date.timezone') : 'UTC';
         date_default_timezone_set($timezone); // set the default time zone
+    }
+
+    /**
+     * _isInstalled
+     * Whether iPeer's tables already exist (IS_INSTALLED, set in bootstrap.php).
+     * A method so that tests can choose the answer.
+     *
+     * @access protected
+     * @return bool
+     */
+    function _isInstalled()
+    {
+        return (bool) IS_INSTALLED;
     }
 
     /**
