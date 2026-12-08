@@ -1,0 +1,38 @@
+# Update PRs for the pinned versions. Each waits 14 days after a release
+# (cooldown), so only settled versions are proposed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 14
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 14
+
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 14
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 14
+    ignore:
+      # A PHP version change is a project of its own.
+      - dependency-name: php
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

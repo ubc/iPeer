@@ -98,7 +98,7 @@ services:
     networks: [ "test" ]
 
   web-test:
-    image: nginx:1.19-alpine
+    image: nginx:1.27-alpine
     volumes:
       - ./app/webroot:/var/www/html
       - ./docker/nginx-unittest.conf:/etc/nginx/conf.d/default.conf
@@ -112,7 +112,7 @@ services:
 
   playwright:
 
-    image: mcr.microsoft.com/playwright:v1.64.1-noble # must match the @playwright/test version in e2e/package.json
+    image: mcr.microsoft.com/playwright:v1.64.1-noble # must match @playwright/test in e2e/package.json (CI: e2e/scripts/check-playwright-image.sh)
     init: true
     ipc: host # Chromium needs more shared memory than the 64 MB default
     working_dir: /e2e
