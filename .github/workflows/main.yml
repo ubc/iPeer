@@ -155,6 +155,11 @@ jobs:
           # Later steps run repository code (Composer, npm); keep the token out of .git/config.
           persist-credentials: false
 
+      # Fails fast, before any image is pulled, when a Playwright upgrade
+      # (e.g. a Dependabot PR) changed the package but not the image.
+      - name: Check the Playwright versions match
+        run: e2e/scripts/check-playwright-image.sh
+
       # The Playwright image downloads while the app-test image builds.
       # "Start Playwright container" waits for an unfinished download.
       - name: Pull Playwright image in the background

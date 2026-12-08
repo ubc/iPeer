@@ -261,7 +261,10 @@ class RequestContextTestCase extends CakeTestCase
 
     function testHeaderIsReadFromTheRequestOnly()
     {
-        // not from the process environment, as env() would
+        // env() would fall back to getenv(); this reads $_SERVER only.
+        // (Under PHP-FPM with clear_env=no, $_SERVER also holds the
+        // container's environment, so a container env var named like
+        // the header would still be read; none is set.)
         $this->_configure('X-Real-IP', '10.2.0.0/16');
         putenv('HTTP_X_REAL_IP=203.0.113.7');
         $this->assertEqual(RequestContext::clientIp(), '10.2.20.44');

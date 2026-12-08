@@ -5,7 +5,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 14
     groups:
@@ -15,40 +15,24 @@ updates:
   - package-ecosystem: composer
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 14
 
   - package-ecosystem: npm
     directory: /e2e
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 14
-    ignore:
-      # Must match the Playwright image in docker-compose.yml; update both by hand.
-      - dependency-name: "@playwright/test"
 
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 14
     ignore:
       # A PHP version change is a project of its own.
       - dependency-name: php
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-    ignore:
-      # Must match @playwright/test in e2e/package.json; update both by hand.
-      - dependency-name: mcr.microsoft.com/playwright
-      # MariaDB upgrades are planned and tested by hand.
-      - dependency-name: mariadb
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

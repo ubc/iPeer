@@ -108,7 +108,8 @@ class RequestContext
 
     /**
      * The parsed IPEER_TRUSTED_PROXIES list. Parsed, and any setup
-     * warning logged, once per process for each configuration.
+     * warning logged, once per request (PHP-FPM resets statics between
+     * requests; a long-running CLI process parses once).
      */
     private static function _trustedProxies(string $list, string $header): array
     {
