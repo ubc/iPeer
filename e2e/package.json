@@ -14,7 +14,7 @@
     "@playwright/test": "1.64.1",
     "@types/node": "26.6.5",
     "mysql2": "3.24.6",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "typescript": "7.0.2",
     "unpdf": "2.2.2"
   }
