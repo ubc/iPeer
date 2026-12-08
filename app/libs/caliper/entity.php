@@ -86,13 +86,9 @@ class CaliperEntity {
 			$user_client->setUserAgent( $_SERVER['HTTP_USER_AGENT'] );
 		}
 
-		// get ip address if available.
-		if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-			$user_client->setIpAddress( $_SERVER['HTTP_X_FORWARDED_FOR'] );
-		} elseif ( ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
-			$user_client->setIpAddress( $_SERVER['REMOTE_ADDR'] );
-		} elseif ( ! empty( $_SERVER['HTTP_CLIENT_IP'] ) ) {
-			$user_client->setIpAddress( $_SERVER['HTTP_CLIENT_IP'] );
+		$ip = \RequestContext::clientIp();
+		if ( null !== $ip ) {
+			$user_client->setIpAddress( $ip );
 		}
 
 		return $user_client;

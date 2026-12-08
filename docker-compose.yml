@@ -98,7 +98,7 @@ services:
     networks: [ "test" ]
 
   web-test:
-    image: nginx:1.19-alpine
+    image: nginx:1.27-alpine
     volumes:
       - ./app/webroot:/var/www/html
       - ./docker/nginx-unittest.conf:/etc/nginx/conf.d/default.conf

@@ -110,8 +110,6 @@ class AppController extends Controller
         // store user in the singleton for global access
         User::store($this->Auth->user());
 
-        RequestContext::resolveClientIp();
-
         if ($this->Auth->user()) {
             RequestContext::setUserId($this->Auth->user('id'));
             RequestContext::setUsername($this->Auth->user('username'));
