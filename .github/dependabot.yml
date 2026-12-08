@@ -1,11 +1,14 @@
 # Update PRs for the pinned versions. Each waits 14 days after a release
-# (cooldown), so only settled versions are proposed.
+# (cooldown), so only settled versions are proposed. Checks run every third
+# day of the month at 06:00 Vancouver time (the 31st and the 1st both run).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 6 */3 * *"
+      timezone: America/Vancouver
     cooldown:
       default-days: 14
     groups:
@@ -15,21 +18,27 @@ updates:
   - package-ecosystem: composer
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 6 */3 * *"
+      timezone: America/Vancouver
     cooldown:
       default-days: 14
 
   - package-ecosystem: npm
     directory: /e2e
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 6 */3 * *"
+      timezone: America/Vancouver
     cooldown:
       default-days: 14
 
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 6 */3 * *"
+      timezone: America/Vancouver
     cooldown:
       default-days: 14
     ignore:
