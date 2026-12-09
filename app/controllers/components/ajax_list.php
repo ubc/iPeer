@@ -31,8 +31,9 @@ class AjaxListComponent extends CakeObject
     // all $actions to disable the context menu, and removing the
     // need for $disableContextMenu.
     public $disableContextMenu = false;
-    // Path parts that the list's own data requests add to the ajaxList URL,
-    // for example the course id, so that each request names what it lists.
+    // One path segment (for example the course id) that the list's own data
+    // requests add to the ajaxList URL, so that each request names what it
+    // lists. The JS encodes it whole, so a '/' in it does not make two parts.
     public $requestPath = '';
     public $joinFilters = null;
     public $extraFilters = null;
@@ -436,7 +437,8 @@ class AjaxListComponent extends CakeObject
             header("expires: 0"); // HTTP/1.1
             header("Content-type: application/json");
             echo json_encode($listData, JSON_INVALID_UTF8_SUBSTITUTE);
-            exit;  // Nothing more to do.
+            // Through the controller, so tests that mock _stop() go on.
+            $this->controller->_stop();  // Nothing more to do.
         }
     }
 

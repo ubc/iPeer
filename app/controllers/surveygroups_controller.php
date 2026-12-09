@@ -109,7 +109,7 @@ class SurveyGroupsController extends AppController
         $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
         if (!$course) {
             $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
-            $this->redirect('index');
+            $this->redirect('/courses');
             return;
         }
 
@@ -158,7 +158,7 @@ class SurveyGroupsController extends AppController
         $course = $this->Course->getAccessibleCourseById($course_id, User::get('id'), User::getCourseFilterPermission());
         if (!$course) {
             $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
-            $this->redirect('index');
+            $this->redirect('/courses');
             return;
         }
 
@@ -527,7 +527,7 @@ class SurveyGroupsController extends AppController
         $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
         if (!$course) {
             $this->Session->setFlash(__('Error: Course does not exist or you do not have permission to view this course.', true));
-            $this->redirect('index');
+            $this->redirect('/courses');
             return;
         }
         $surveys = $this->Event->find('all', array(

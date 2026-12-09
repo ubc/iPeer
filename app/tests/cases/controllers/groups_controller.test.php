@@ -101,8 +101,11 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
         $groupModel->delete($otherGroupId, false);
     }
 
-    // ajaxList checks the course it is asked for, as index does.
+    // ajaxList checks the course it is asked for, as index does. If the check
+    // is missing, the list is served instead and no message is set (the flash
+    // is cleared first, so a message left by an earlier test cannot count).
     function testAjaxListRefusesACourseOfSomeoneElse() {
+        (new SessionComponent())->delete('Message.flash');
         $this->login = ['User' => ['username' => 'instructor2', 'password' => md5('ipeeripeer')]];
         $this->testAction('/groups/ajaxList/1', ['method' => 'post']);
 
@@ -111,6 +114,7 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
     }
 
     function testAjaxListWithoutACourseIsRefused() {
+        (new SessionComponent())->delete('Message.flash');
         $this->testAction('/groups/ajaxList', ['method' => 'post']);
 
         $message = $this->controller->Session->read('Message.flash');
