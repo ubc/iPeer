@@ -31,6 +31,10 @@ class AjaxListComponent extends CakeObject
     // all $actions to disable the context menu, and removing the
     // need for $disableContextMenu.
     public $disableContextMenu = false;
+    // One path segment (for example the course id) that the list's own data
+    // requests add to the ajaxList URL, so that each request names what it
+    // lists. The JS encodes it whole, so a '/' in it does not make two parts.
+    public $requestPath = '';
     public $joinFilters = null;
     public $extraFilters = null;
 
@@ -189,9 +193,9 @@ class AjaxListComponent extends CakeObject
                     $model = $split[0];
                     $col = $split[1];
                     foreach ($data as $key => $entry) {
-                        $date = strtotime($entry[$model][$col]);
-                        $date = Toolkit::formatDate($date);
-                        $data[$key][$model][$col] = $date;
+                        // Blank for NULL (courses.created can be NULL): strtotime(null) is deprecated.
+                        $value = $entry[$model][$col] ?? null;
+                        $data[$key][$model][$col] = empty($value) ? '' : Toolkit::formatDate(strtotime($value));
                     }
                 }
             }
@@ -433,7 +437,8 @@ class AjaxListComponent extends CakeObject
             header("expires: 0"); // HTTP/1.1
             header("Content-type: application/json");
             echo json_encode($listData, JSON_INVALID_UTF8_SUBSTITUTE);
-            exit;  // Nothing more to do.
+            // Through the controller, so tests that mock _stop() go on.
+            $this->controller->_stop();  // Nothing more to do.
         }
     }
 
@@ -568,6 +573,7 @@ class AjaxListComponent extends CakeObject
             'columns'     => $this->columns,
             'actions'     => $this->actions,
             'disableContextMenu' => $this->disableContextMenu,
+            'requestPath' => (string) $this->requestPath,
             'joinFilters' => $this->joinFilters,
             'data'        => $this->getListByState()
         );

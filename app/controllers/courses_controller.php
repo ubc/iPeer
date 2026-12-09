@@ -91,6 +91,7 @@ class CoursesController extends AppController
             array("Course.title",         __("Title", true),       "auto", "action", "Course Home"),
             array("!Custom.event_count", __("Events", true),     "4em",  "action", "View Events"),
             array("Course.term",          __("Term", true),       "auto", "string"),
+            array("Course.created",       __("Created", true),    "10em", "date"),
             array("Course.creator_id",           "",            "",     "hidden"),
             array("Course.record_status", __("Status", true),      "5em",  "map",     array("A" => __("Active", true), "I" => __("Inactive", true))),
             array("Course.creator",     __("Created by", true),  "10em", "action", "View Creator"),
@@ -233,9 +234,6 @@ class CoursesController extends AppController
         $this->set('data', $course);
         $this->set('title_for_layout', $course['Course']['full_name']);
         $this->set('canvasEnabled', in_array($this->SysParameter->get('system.canvas_enabled', 'false'), array('1', 'true', 'yes')));
-
-        //Setup the courseId to session
-        $this->Session->write('ipeerSession.courseId', $id);
 
         $topActionButtons = [
             ['url' => '/courses/edit/' . $id, 'label' => __('Edit Course', true), 'class' => 'edit-button'],
