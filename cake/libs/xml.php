@@ -913,7 +913,7 @@ class Xml extends XmlNode {
 /**
  * Initialize XML object from a given XML string. Returns false on error.
  *
- * @param string $input XML string, a path to a file, or an HTTP resource to load
+ * @param string $input XML string (iPeer: only strings, no paths or URLs)
  * @return boolean Success
  * @access public
  */
@@ -926,12 +926,6 @@ class Xml extends XmlNode {
 
 		if (strstr($input, "<")) {
 			$this->__rawData = $input;
-		} elseif (strpos($input, 'http://') === 0 || strpos($input, 'https://') === 0) {
-			App::import('Core', 'HttpSocket');
-			$socket = new HttpSocket();
-			$this->__rawData = $socket->get($input);
-		} elseif (file_exists($input)) {
-			$this->__rawData = file_get_contents($input);
 		} else {
 			trigger_error(__('XML cannot be read', true));
 			return false;
