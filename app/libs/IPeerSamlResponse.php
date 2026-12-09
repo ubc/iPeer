@@ -73,10 +73,11 @@ class IPeerSamlResponse extends Response
         $one = fn (DOMDocument $doc, string $all, string $top) =>
             Utils::query($doc, $all)->length === 1 && Utils::query($doc, $top)->length === 1;
 
-        // The parent constructor checks a Response signature before decrypting
-        // and does not decrypt when that check fails.
+        // The parent constructor checks a Response signature before decrypting.
+        // When that check or the decryption fails, it stops without throwing,
+        // so the response is not decrypted.
         if (!$this->encrypted && Utils::query($this->document, '//saml:EncryptedAssertion')->length > 0) {
-            throw new Exception('The Response signature could not be verified');
+            throw new Exception('The Response signature could not be verified, or its encrypted assertion could not be decrypted');
         }
         if (!$this->encrypted
             || Utils::query($this->document, '//samlp:Response')->length !== 1
