@@ -1962,13 +1962,13 @@ class DispatcherTest extends CakeTestCase {
 		ob_start();
 		$Dispatcher->asset('theme/test_theme/js/theme.js');
 		$result = ob_get_clean();
-		$this->assertEqual('root theme js file', $result);
+		$this->assertEqual('/* root theme js file */', $result);
 
 		$Dispatcher->params = $Dispatcher->parseParams('theme/test_theme/js/one/theme_one.js');
 		ob_start();
 		$Dispatcher->asset('theme/test_theme/js/one/theme_one.js');
 		$result = ob_get_clean();
-		$this->assertEqual('nested theme js file', $result);
+		$this->assertEqual('/* nested theme js file */', $result);
 
 		ob_start();
 		$Dispatcher->asset('test_plugin/root.js');
