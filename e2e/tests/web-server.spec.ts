@@ -1,0 +1,20 @@
+import { expect, test } from '../support/test';
+
+// Only the front controller (/index.php) runs as PHP; other .php paths get 404.
+// The SAML URLs under /public/saml/ end in .php but are app routes.
+
+for (const path of ['/app/config/database.php', '/vendor/autoload.php', '/app/webroot/index.php']) {
+  test(`${path} gets 404`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+
+    expect(response.status()).toBe(404);
+  });
+}
+
+test('/index.php still runs the app', async ({ request }) => {
+  const response = await request.get('/index.php', { maxRedirects: 0 });
+
+  // Logged out, the app shows the login page or redirects to it. Either way it
+  // is the app that answers, not the 404 of the rule above.
+  expect([200, 302]).toContain(response.status());
+});
