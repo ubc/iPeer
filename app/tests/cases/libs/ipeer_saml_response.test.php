@@ -235,7 +235,8 @@ class IPeerSamlResponseTestCase extends CakeTestCase
     public function testWrappedResponseIsRefused()
     {
         try {
-            // Refused when it is decrypted, or else by validate().
+            // Refused by validate(): the nested encrypted assertion is not the
+            // Response's own, so it is not decrypted.
             $response = new IPeerSamlResponse($this->settings,
                 $this->samlTestKit->buildWrappedResponse('student1', 'admin1'));
             $response->validate();
