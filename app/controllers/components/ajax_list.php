@@ -193,9 +193,9 @@ class AjaxListComponent extends CakeObject
                     $model = $split[0];
                     $col = $split[1];
                     foreach ($data as $key => $entry) {
-                        $date = strtotime($entry[$model][$col]);
-                        $date = Toolkit::formatDate($date);
-                        $data[$key][$model][$col] = $date;
+                        // Blank for NULL (courses.created can be NULL): strtotime(null) is deprecated.
+                        $value = $entry[$model][$col] ?? null;
+                        $data[$key][$model][$col] = empty($value) ? '' : Toolkit::formatDate(strtotime($value));
                     }
                 }
             }
