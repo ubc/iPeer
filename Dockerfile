@@ -3,15 +3,13 @@ FROM php:8.5-fpm
 # Xdebug is for local development only; docker-compose turns it on
 ARG INSTALL_XDEBUG=false
 
-RUN apt-get update && apt-get install --no-install-recommends --no-install-suggests  -y \
-        libpng-dev \
-        libxml2-dev \
-        libzip-dev \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install --no-install-recommends --no-install-suggests  -y \
         unzip \
         git \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install -j$(nproc) xml gd mysqli pdo_mysql zip \
+    && docker-php-ext-install -j$(nproc) mysqli pdo_mysql \
     && pecl install timezonedb \
     && docker-php-ext-enable timezonedb \
     && if [ "$INSTALL_XDEBUG" = "true" ]; then pecl install xdebug && docker-php-ext-enable xdebug; fi

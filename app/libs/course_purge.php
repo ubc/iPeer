@@ -32,10 +32,10 @@ class CoursePurge
     const CUTOFF_MIN_YEARS_AGO = 5;
 
     // A candidate with any activity in this many years before now is skipped.
-    const SKIP_IF_ACTIVE_WITHIN_YEARS = 3;
+    const SKIP_IF_ACTIVE_WITHIN_YEARS = 2;
 
     // Do a gradual deletion of a few courses per batch
-    const MAX_COURSES_PER_RUN = 100;
+    const MAX_COURSES_PER_RUN = 300;
 
     // The date for "no date", so that GREATEST() ignores a NULL.
     const NO_DATE = '1000-01-01 00:00:00';
