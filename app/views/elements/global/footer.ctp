@@ -7,6 +7,7 @@
   } ?>
   </p>
   <?php if (!empty($ipeerCommitHash)): ?>
+  <p><strong><?php __('Super admin information'); ?></strong></p>
   <p>
       Container image built from Git commit <?php echo $ipeerCommitHash; ?>
       <a href="https://github.com/ubc/iPeer/commit/<?php echo $ipeerCommitHash; ?>">(Github)</a>
