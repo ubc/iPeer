@@ -876,8 +876,8 @@ class Xml extends XmlNode {
  *   to have its tags run through Inflector::slug().  Defaults to true
  *
  * @param mixed $input The content with which this XML document should be initialized.  Can be a
- *    string, array or object.  If a string is specified, it may be a literal XML
- *    document, or a URL or file path to read from.
+ *    string, array or object.  If a string is specified, it must be a literal XML
+ *    document (iPeer: paths and URLs are not read).
  * @param array $options Options to set up with, for valid options see above:
  * @see XmlNode::normalize()
  */
@@ -913,7 +913,7 @@ class Xml extends XmlNode {
 /**
  * Initialize XML object from a given XML string. Returns false on error.
  *
- * @param string $input XML string, a path to a file, or an HTTP resource to load
+ * @param string $input XML string (iPeer: only strings, no paths or URLs)
  * @return boolean Success
  * @access public
  */
@@ -926,12 +926,6 @@ class Xml extends XmlNode {
 
 		if (strstr($input, "<")) {
 			$this->__rawData = $input;
-		} elseif (strpos($input, 'http://') === 0 || strpos($input, 'https://') === 0) {
-			App::import('Core', 'HttpSocket');
-			$socket = new HttpSocket();
-			$this->__rawData = $socket->get($input);
-		} elseif (file_exists($input)) {
-			$this->__rawData = file_get_contents($input);
 		} else {
 			trigger_error(__('XML cannot be read', true));
 			return false;

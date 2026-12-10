@@ -221,8 +221,7 @@ class RequestHandlerComponent extends CakeObject {
  * - If a helper with the same name as the extension exists, it is added to the controller.
  * - If the extension is of a type that RequestHandler understands, it will set that
  *   Content-type in the response header.
- * - If the XML data is POSTed, the data is parsed into an XML object, which is assigned
- *   to the $data property of the controller, which can then be saved to a model object.
+ * - (iPeer: POSTed XML data is no longer parsed into the controller's $data.)
  *
  * @param object $controller A reference to the controller
  * @return void
@@ -247,19 +246,8 @@ class RequestHandlerComponent extends CakeObject {
 		} elseif (empty($this->ext) || in_array($this->ext, array('html', 'htm'))) {
 			$this->respondAs('html', array('charset' => Configure::read('App.encoding')));
 		}
-
-		if ($this->requestedWith('xml')) {
-			if (!class_exists('XmlNode')) {
-				App::import('Core', 'Xml');
-			}
-			$xml = new Xml(trim(file_get_contents('php://input')));
-
-			if (count($xml->children) == 1 && is_object($dataNode = $xml->child('data'))) {
-				$controller->data = $dataNode->toArray();
-			} else {
-				$controller->data = $xml->toArray();
-			}
-		}
+		// iPeer: XML request bodies are not turned into $controller->data; the
+		// app sends none.
 	}
 
 /**
