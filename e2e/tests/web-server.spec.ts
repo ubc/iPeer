@@ -11,6 +11,13 @@ for (const path of ['/app/config/database.php', '/vendor/autoload.php', '/app/we
   });
 }
 
+test('/public/saml/ URLs reach the app', async ({ request }) => {
+  const response = await request.get('/public/saml/metadata.php', { maxRedirects: 0 });
+
+  // The app answers even without SAML settings; nginx's own 404 page names nginx.
+  expect(await response.text()).not.toContain('<center>nginx');
+});
+
 test('/index.php still runs the app', async ({ request }) => {
   const response = await request.get('/index.php', { maxRedirects: 0 });
 

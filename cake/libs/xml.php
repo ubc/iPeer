@@ -876,8 +876,8 @@ class Xml extends XmlNode {
  *   to have its tags run through Inflector::slug().  Defaults to true
  *
  * @param mixed $input The content with which this XML document should be initialized.  Can be a
- *    string, array or object.  If a string is specified, it may be a literal XML
- *    document, or a URL or file path to read from.
+ *    string, array or object.  If a string is specified, it must be a literal XML
+ *    document (iPeer: paths and URLs are not read).
  * @param array $options Options to set up with, for valid options see above:
  * @see XmlNode::normalize()
  */

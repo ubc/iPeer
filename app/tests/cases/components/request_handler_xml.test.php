@@ -15,22 +15,30 @@ class RequestHandlerXmlTestController extends Controller
  */
 class RequestHandlerXmlTestCase extends CakeTestCase
 {
+    private array $savedServer = [];
+
     function startTest($method)
     {
-        $this->savedContentType = $_SERVER['CONTENT_TYPE'] ?? null;
+        foreach (['CONTENT_TYPE', 'REQUEST_METHOD'] as $key) {
+            $this->savedServer[$key] = $_SERVER[$key] ?? null;
+        }
     }
 
     function endTest($method)
     {
-        if ($this->savedContentType === null) {
-            unset($_SERVER['CONTENT_TYPE']);
-        } else {
-            $_SERVER['CONTENT_TYPE'] = $this->savedContentType;
+        foreach ($this->savedServer as $key => $value) {
+            if ($value === null) {
+                unset($_SERVER[$key]);
+            } else {
+                $_SERVER[$key] = $value;
+            }
         }
     }
 
     function testXmlBodyIsNotParsed()
     {
+        // Only a POST or PUT counts as an XML request.
+        $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['CONTENT_TYPE'] = 'application/xml';
         $controller = new RequestHandlerXmlTestController();
         $handler = new RequestHandlerComponent();
