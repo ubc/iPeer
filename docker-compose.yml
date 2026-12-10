@@ -46,7 +46,7 @@ services:
     command: bash -c "sleep 5 && cake/console/cake worker run"
     volumes: []
   web:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.8-alpine
     volumes:
       - ./app/webroot:/var/www/html
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
@@ -98,7 +98,7 @@ services:
     networks: [ "test" ]
 
   web-test:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.8-alpine
     volumes:
       - ./app/webroot:/var/www/html
       - ./docker/nginx-unittest.conf:/etc/nginx/conf.d/default.conf
