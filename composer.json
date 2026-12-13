@@ -28,7 +28,7 @@
       "nategood/httpful": "^1.0",
     "imsglobal/caliper": "1.2.0",
     "onelogin/php-saml": "^4.5.0",
-    "tecnickcom/tcpdf": "^6.11"
+    "tecnickcom/tcpdf": "^7.0"
   },
   "scripts": {
       "post-install-cmd": [
