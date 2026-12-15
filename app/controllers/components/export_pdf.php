@@ -609,7 +609,8 @@ Class ExportPdfComponent extends ExportBaseNewComponent
             $rSTBL .= $header;
             foreach ($evaluator as $evaluatorId => $details) {
                 $drop = in_array($evaluatorId, $dropped) ? ' *' : '';
-                $rSTBL .= '<tr><td rowspan="2">'.$names[$evaluatorId].$drop.'</td>';
+                // No rowspan here: TCPDF cuts off joined rows that are taller than a page.
+                $rSTBL .= '<tr><td>'.$names[$evaluatorId].$drop.'</td>';
                 foreach ($details as $mark) {
                     $critCom = ($params['include']['comments']) ? $this->_h($mark['criteria_comment']) : '-';
                     $critGrd = ($params['include']['grade_tables']) ? $mark['grade'].' / '.$rubricMark[$mark['criteria_number']] : '-';
@@ -617,7 +618,7 @@ Class ExportPdfComponent extends ExportBaseNewComponent
                     $rSTBL .= '<br><b>'.__('Comment', true).'</b>: '.$critCom.'</td>';
                 }
                 $rSTBL .= '</tr>';
-                $rSTBL .= '<tr><td colspan="'.count($rubricMark).'">';
+                $rSTBL .= '<tr><td colspan="'.(count($rubricMark) + 1).'">';
                 $genCom = ($params['include']['comments']) ? $this->_h($comments[$evaluateeId][$evaluatorId]) : '-';
                 $rSTBL .= '<b>'.__('General Comment', true).':</b><br>'.$genCom.'</td></tr>'; 
             }

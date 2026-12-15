@@ -1,6 +1,14 @@
 <?php
 // TCPDF comes from the Composer package tecnickcom/tcpdf. The entry points
 // (app/webroot/index.php, cake/console/cake.php) load vendor/autoload.php.
+
+// The Composer packages come without font files. The metrics of the only font in
+// use (Helvetica) are in tcpdf_fonts; its README says how they were made.
+// TCPDF reads this constant when its class loads, so it must be set first.
+if (!defined('K_PATH_FONTS')) {
+    define('K_PATH_FONTS', __DIR__.'/tcpdf_fonts/');
+}
+
 class XTCPDF  extends TCPDF
 {
 
