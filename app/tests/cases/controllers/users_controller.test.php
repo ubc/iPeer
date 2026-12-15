@@ -210,6 +210,8 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
             '16;6;61' => '16;5;61',
             'save_reminder;61;16;6' => 'save_reminder;61;16;5',
             '5;6;7' => '5;7',
+            '6;6' => '5;5',
+            '5;6;6;7' => '5;7',
             '16;26;60' => '16;26;60',
         ];
         $ids = [];

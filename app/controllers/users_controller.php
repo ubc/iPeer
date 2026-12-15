@@ -2071,13 +2071,14 @@ class UsersController extends AppController
             array('EmailSchedule.from' => $primary),
             array('EmailSchedule.from' => $secondary)
         );
-        // `to` is a list such as 5;17;170. With a ; at both ends, ;17; matches
-        // only the whole id. A list that already has the primary account just
-        // loses the secondary one, so nobody gets the email twice.
+        // `to` is a list such as 5;17;170. With a ; on both sides of each id, ;17;
+        // matches only the whole id, also when it repeats. If the primary account
+        // is already in the list, the secondary one is only removed.
         $list = "CONCAT(';', `EmailSchedule`.`to`, ';')";
         $updated = $updated && $this->EmailSchedule->updateAll(
-            array('EmailSchedule.to' => "TRIM(BOTH ';' FROM REPLACE($list, ';$secondary;',
-                IF($list LIKE '%;$primary;%', ';', ';$primary;')))"),
+            array('EmailSchedule.to' => "TRIM(BOTH ';' FROM REPLACE(REPLACE(
+                REPLACE($list, ';', ';;'), ';$secondary;',
+                IF($list LIKE '%;$primary;%', '', ';$primary;')), ';;', ';'))"),
             array("$list LIKE '%;$secondary;%'")
         );
 
