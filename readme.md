@@ -62,7 +62,7 @@ To run the unit tests on containers:
 Run these in the app container, or from outside with `docker compose exec app-test composer <name>`:
 - `composer syntax`: syntax check
 - `composer analyse`: runs PHPStan (settings in `phpstan.neon`). It finds bugs such as unknown classes and methods, wrong arguments and undefined variables. Problems that existed when PHPStan was added are listed in `build/phpstan-baseline.neon`, so it reports only new ones. When you fix one of them, remove its entry from the baseline: PHPStan reports an entry that no longer matches an error.
-- `composer check` runs both of the above, then `composer audit --no-dev`, which looks for security advisories in the production packages. CI runs `composer check`.
+- `composer check` runs both of the above. CI runs `composer check`.
 
 ### Updating the translation template
 
