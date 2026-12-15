@@ -1995,7 +1995,7 @@ class UsersController extends AppController
             $conflict = array_intersect($primaryUser, $secondaryUser);
             if ($conflict) {
                 $updated = $updated && $this->$_merge_model->deleteAll(
-                    array('user_id' => $secondaryUser, $model[User::MERGE_FIELD] => $conflict));
+                    array('user_id' => $secondary, $model[User::MERGE_FIELD] => $conflict));
             }
             $conditions = array($_merge_model.'.user_id' => $secondary);
             if ($conflict) {
@@ -2062,20 +2062,24 @@ class UsersController extends AppController
             $conditions
         );
 
-        // email_schedules: the REPLACE() calls below cannot be expressed through updateAll() since
-        // CakePHP's ORM has no equivalent for MySQL's REPLACE() string function. Raw queries are
-        // safe here because $primary and $secondary are cast to (int) at the start of merge() and
-        // validated as integers by the is_int() guard at the top of this function.
-        $updated = $updated && $this->EmailSchedule->query("UPDATE email_schedules SET creator_id=".$primary." WHERE creator_id=".$secondary.";");
-        $updated = $updated && $this->EmailSchedule->query("UPDATE email_schedules SET `from`=".$primary." WHERE `from`=".$secondary.";");
-        // middle of the string eg. ;17;
-        $updated = $updated && $this->EmailSchedule->query('UPDATE email_schedules SET `to`=REPLACE(`to`, ";'.$secondary.';", ";'.$primary.';");');
-        // end of the string eg. ;17
-        $updated = $updated && $this->EmailSchedule->query('UPDATE email_schedules SET `to`=REPLACE(`to`, ";'.$secondary.'", ";'.$primary.'");');
-        // beginning of the string eg. 17;
-        $updated = $updated && $this->EmailSchedule->query('UPDATE email_schedules SET `to`=REPLACE(`to`, "'.$secondary.';", "'.$primary.';");');
-        // the whole string eg. 17
-        $updated = $updated && $this->EmailSchedule->query('UPDATE email_schedules SET `to`=REPLACE(`to`, "'.$secondary.'", "'.$primary.'");');
+        // email_schedules
+        $updated = $updated && $this->EmailSchedule->updateAll(
+            array('EmailSchedule.creator_id' => $primary),
+            array('EmailSchedule.creator_id' => $secondary)
+        );
+        $updated = $updated && $this->EmailSchedule->updateAll(
+            array('EmailSchedule.from' => $primary),
+            array('EmailSchedule.from' => $secondary)
+        );
+        // `to` is a list such as 5;17;170. With a ; at both ends, ;17; matches
+        // only the whole id. A list that already has the primary account just
+        // loses the secondary one, so nobody gets the email twice.
+        $list = "CONCAT(';', `EmailSchedule`.`to`, ';')";
+        $updated = $updated && $this->EmailSchedule->updateAll(
+            array('EmailSchedule.to' => "TRIM(BOTH ';' FROM REPLACE($list, ';$secondary;',
+                IF($list LIKE '%;$primary;%', ';', ';$primary;')))"),
+            array("$list LIKE '%;$secondary;%'")
+        );
 
         return $updated;
     }

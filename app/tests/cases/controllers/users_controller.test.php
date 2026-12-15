@@ -164,6 +164,69 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertFalse($secondary, 'Secondary account should have been deleted after merge.');
     }
 
+    private function mergeUser6Into5(): void
+    {
+        $this->testAction('/users/merge', [
+            'fixturize' => true,
+            'method' => 'post',
+            'data' => ['User' => ['primaryAccount' => '5', 'secondaryAccount' => '6']],
+        ]);
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'The two accounts have successfully merged.');
+    }
+
+    /**
+     * Users 5 and 6 are both in group 1 and in survey group set 3. The added
+     * members have the same id as that group and that set.
+     */
+    public function testMergeInASharedGroupKeepsTheOtherMembers()
+    {
+        $members = ClassRegistry::init('GroupsMembers');
+        $surveyMembers = ClassRegistry::init('SurveyGroupMember');
+        $members->create();
+        $members->save(['group_id' => 1, 'user_id' => 1], false);
+        $surveyMembers->create();
+        $surveyMembers->save(['group_set_id' => 3, 'group_id' => 5, 'user_id' => 3], false);
+        $userIds = fn($model, $conditions) => array_map('intval', array_values($model->find('list', [
+            'conditions' => $conditions,
+            'fields' => [$model->alias . '.id', $model->alias . '.user_id'],
+            'order' => $model->alias . '.user_id',
+        ])));
+        $surveyBefore = $userIds($surveyMembers, ['group_set_id' => 3]);
+
+        $this->mergeUser6Into5();
+
+        $this->assertEqual($userIds($members, ['group_id' => 1]), [1, 5, 7, 35]);
+        $this->assertEqual($userIds($surveyMembers, ['group_set_id' => 3]),
+            array_values(array_diff($surveyBefore, [6])));
+    }
+
+    public function testMergeChangesOnlyTheMergedUserInScheduledEmails()
+    {
+        $emails = ClassRegistry::init('EmailSchedule');
+        $expected = [
+            '6' => '5',
+            '6;16;61;166' => '5;16;61;166',
+            '16;6;61' => '16;5;61',
+            'save_reminder;61;16;6' => 'save_reminder;61;16;5',
+            '5;6;7' => '5;7',
+            '16;26;60' => '16;26;60',
+        ];
+        $ids = [];
+        foreach (array_keys($expected) as $to) {
+            $emails->create();
+            $emails->save(['subject' => 's', 'content' => 'c', 'from' => '1', 'to' => (string) $to,
+                'date' => '2030-01-01 00:00:00', 'creator_id' => 1], false);
+            $ids[$to] = $emails->id;
+        }
+
+        $this->mergeUser6Into5();
+
+        foreach ($expected as $to => $after) {
+            $this->assertIdentical($emails->field('to', ['EmailSchedule.id' => $ids[$to]]), $after);
+        }
+    }
+
     private function mergeAccountSearch(string $field, string $value): array
     {
         $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
