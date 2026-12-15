@@ -37,7 +37,7 @@ chmod -R 777 app/tmp
 
 # create DB schema and load sample data
 # (or use another seed file instead of ipeer_samples_data.sql)
-docker compose exec -T db bash -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" ipeer' < app/config/sql/ipeer_samples_data.sql
+docker compose exec -T db bash -c 'mariadb -u root -p"$MYSQL_ROOT_PASSWORD" ipeer' < app/config/sql/ipeer_samples_data.sql
 
 # restart containers
 docker compose restart
