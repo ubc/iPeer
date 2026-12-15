@@ -1,6 +1,17 @@
 services:
   db:
-    image: mariadb:10.11
+    image: mariadb:12.3
+    # Keep two defaults of older MariaDB versions:
+    # - the collation of the existing tables, also for new tables and connections
+    # - innodb-snapshot-isolation=OFF: a transaction can update a row that changed
+    #   since its first read. With ON, that rolls it back with error 1020. Not
+    #   worth enabling now: the app has few transactions to protect, and it does
+    #   not retry, so a long one (merging users) could fail on a busy site.
+    #   Before enabling, make the merge users and the mixed evaluation save handle that error.
+    command: &mariadb-options
+      - --character-set-collations=utf8mb3=utf8mb3_general_ci,utf8mb4=utf8mb4_general_ci
+      - --collation-server=utf8mb4_general_ci
+      - --innodb-snapshot-isolation=OFF
     environment:
       - MYSQL_ROOT_PASSWORD=randompassword
       - MYSQL_DATABASE=ipeer
@@ -56,7 +67,8 @@ services:
       - app
 
   db-test:
-    image: mariadb:10.11
+    image: mariadb:12.3
+    command: *mariadb-options
     environment:
       - MYSQL_ROOT_PASSWORD=randompassword
       - MYSQL_DATABASE=ipeer_test
