@@ -13,7 +13,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
-    "mysql2": "3.24.6",
+    "mysql2": "3.26.0",
     "prettier": "3.10.1",
     "typescript": "7.0.2",
     "unpdf": "2.2.3"
