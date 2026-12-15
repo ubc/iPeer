@@ -23,6 +23,11 @@ updates:
       timezone: America/Vancouver
     cooldown:
       default-days: 14
+    ignore:
+      # Frequent releases, and each update needs a visual check of the PDF
+      # exports. Minor and major versions still get a PR.
+      - dependency-name: tecnickcom/tcpdf
+        update-types: ["version-update:semver-patch"]
 
   - package-ecosystem: npm
     directory: /e2e
@@ -32,6 +37,13 @@ updates:
       timezone: America/Vancouver
     cooldown:
       default-days: 14
+    groups:
+      e2e:
+        patterns: ["*"]
+        # Playwright gets its own PR: its Docker image must be updated with it.
+        exclude-patterns: ["@playwright/test"]
+        # A major version gets its own PR.
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
     directory: /
