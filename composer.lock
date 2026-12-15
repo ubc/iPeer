@@ -694,16 +694,16 @@
         },
         {
             "name": "tecnickcom/tc-lib-pdf",
-            "version": "8.92.1",
+            "version": "8.93.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tecnickcom/tc-lib-pdf.git",
-                "reference": "0ea2128476149086755d16ab396d53e1e86e7323"
+                "reference": "48dff6febb7e23a09a0bae5714a4722b37da4a2d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf/zipball/0ea2128476149086755d16ab396d53e1e86e7323",
-                "reference": "0ea2128476149086755d16ab396d53e1e86e7323",
+                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf/zipball/48dff6febb7e23a09a0bae5714a4722b37da4a2d",
+                "reference": "48dff6febb7e23a09a0bae5714a4722b37da4a2d",
                 "shasum": ""
             },
             "require": {
@@ -721,13 +721,13 @@
                 "tecnickcom/tc-lib-color": "^3.2",
                 "tecnickcom/tc-lib-file": "^3.9",
                 "tecnickcom/tc-lib-pdf-encrypt": "^2.12",
-                "tecnickcom/tc-lib-pdf-font": "^4.12",
+                "tecnickcom/tc-lib-pdf-font": "^4.13",
                 "tecnickcom/tc-lib-pdf-graph": "^2.19",
-                "tecnickcom/tc-lib-pdf-image": "^3.15",
+                "tecnickcom/tc-lib-pdf-image": "^3.16",
                 "tecnickcom/tc-lib-pdf-page": "^4.19",
                 "tecnickcom/tc-lib-pdf-parser": "^3.16",
                 "tecnickcom/tc-lib-pdf-sign": "^2.0",
-                "tecnickcom/tc-lib-unicode": "^3.3",
+                "tecnickcom/tc-lib-unicode": "^3.4",
                 "tecnickcom/tc-lib-unicode-data": "^3.1"
             },
             "require-dev": {
@@ -776,7 +776,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-12T11:09:19+00:00"
+            "time": "2026-12-13T16:21:54+00:00"
         },
         {
             "name": "tecnickcom/tc-lib-pdf-encrypt",
@@ -911,16 +911,16 @@
         },
         {
             "name": "tecnickcom/tc-lib-pdf-font",
-            "version": "4.12.1",
+            "version": "4.13.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tecnickcom/tc-lib-pdf-font.git",
-                "reference": "e63d2dc55970b475ccd4db833ff40c4f6ee9efc0"
+                "reference": "73be09b66632098f7d3e58c36a929e2d62cdc39b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf-font/zipball/e63d2dc55970b475ccd4db833ff40c4f6ee9efc0",
-                "reference": "e63d2dc55970b475ccd4db833ff40c4f6ee9efc0",
+                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf-font/zipball/73be09b66632098f7d3e58c36a929e2d62cdc39b",
+                "reference": "73be09b66632098f7d3e58c36a929e2d62cdc39b",
                 "shasum": ""
             },
             "require": {
@@ -980,7 +980,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-12T11:01:29+00:00"
+            "time": "2026-12-13T09:20:39+00:00"
         },
         {
             "name": "tecnickcom/tc-lib-pdf-graph",
@@ -1047,16 +1047,16 @@
         },
         {
             "name": "tecnickcom/tc-lib-pdf-image",
-            "version": "3.15.8",
+            "version": "3.16.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tecnickcom/tc-lib-pdf-image.git",
-                "reference": "866f0302b1645f4a116778f17ff9bc6382296a3d"
+                "reference": "d4fe8aaa748afb7b4058a290a9d640ca375299c9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf-image/zipball/866f0302b1645f4a116778f17ff9bc6382296a3d",
-                "reference": "866f0302b1645f4a116778f17ff9bc6382296a3d",
+                "url": "https://api.github.com/repos/tecnickcom/tc-lib-pdf-image/zipball/d4fe8aaa748afb7b4058a290a9d640ca375299c9",
+                "reference": "d4fe8aaa748afb7b4058a290a9d640ca375299c9",
                 "shasum": ""
             },
             "require": {
@@ -1072,7 +1072,8 @@
                 "phpunit/phpunit": "^11.5 || ^12.5 || ^13.4"
             },
             "suggest": {
-                "ext-gd": "Required to import the images that need a conversion: resizing, alpha channel extraction, and the formats other than JPEG and PNG"
+                "ext-gd": "Required to import the images that need a conversion: resizing, interlaced PNG images, and the formats other than JPEG and PNG; also splits the alpha channel",
+                "ext-imagick": "Splits the alpha channel when gd is not loaded"
             },
             "type": "library",
             "autoload": {
@@ -1111,7 +1112,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-12T11:00:33+00:00"
+            "time": "2026-12-13T16:18:22+00:00"
         },
         {
             "name": "tecnickcom/tc-lib-pdf-page",
@@ -1306,16 +1307,16 @@
         },
         {
             "name": "tecnickcom/tc-lib-unicode",
-            "version": "3.3.4",
+            "version": "3.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tecnickcom/tc-lib-unicode.git",
-                "reference": "93e98d3eedd3f11353b82938cd45f6e61acfe4e0"
+                "reference": "a80292a7361fb3a691c7571e86dd43abcd24da04"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tecnickcom/tc-lib-unicode/zipball/93e98d3eedd3f11353b82938cd45f6e61acfe4e0",
-                "reference": "93e98d3eedd3f11353b82938cd45f6e61acfe4e0",
+                "url": "https://api.github.com/repos/tecnickcom/tc-lib-unicode/zipball/a80292a7361fb3a691c7571e86dd43abcd24da04",
+                "reference": "a80292a7361fb3a691c7571e86dd43abcd24da04",
                 "shasum": ""
             },
             "require": {
@@ -1366,7 +1367,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-12T10:59:15+00:00"
+            "time": "2026-12-13T09:10:41+00:00"
         },
         {
             "name": "tecnickcom/tc-lib-unicode-data",
@@ -1430,25 +1431,25 @@
         },
         {
             "name": "tecnickcom/tcpdf",
-            "version": "7.0.26",
+            "version": "7.0.28",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tecnickcom/TCPDF.git",
-                "reference": "9ee85224676f75283a433a4ebcfa5a1d5fb2d2b2"
+                "reference": "c91883c17afe4fffd638eb88299ff6199f7e843f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tecnickcom/TCPDF/zipball/9ee85224676f75283a433a4ebcfa5a1d5fb2d2b2",
-                "reference": "9ee85224676f75283a433a4ebcfa5a1d5fb2d2b2",
+                "url": "https://api.github.com/repos/tecnickcom/TCPDF/zipball/c91883c17afe4fffd638eb88299ff6199f7e843f",
+                "reference": "c91883c17afe4fffd638eb88299ff6199f7e843f",
                 "shasum": ""
             },
             "require": {
                 "ext-curl": "*",
                 "php": ">=8.2",
-                "tecnickcom/tc-lib-pdf": "^8.86"
+                "tecnickcom/tc-lib-pdf": "^8.89"
             },
             "require-dev": {
-                "carthage-software/mago": "1.60.2",
+                "carthage-software/mago": "1.62.0",
                 "pdepend/pdepend": "^3.1",
                 "phpunit/phpunit": "^11.5 || ^12.5 || ^13.4"
             },
@@ -1497,7 +1498,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T09:59:54+00:00"
+            "time": "2026-11-30T20:13:01+00:00"
         }
     ],
     "packages-dev": [
