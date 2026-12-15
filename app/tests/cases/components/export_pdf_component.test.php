@@ -409,7 +409,9 @@ class ExportPdfComponentTestCase extends CakeTestCase
         $this->_assertSafe($html);
         $this->_assertHas($html, '(1) Team &lt;i&gt;work&lt;/i&gt;</th>');
         $this->_assertHas($html, '<b>Evaluatee: Ann &quot;Q&quot; O&#039;Neil</b>');
-        $this->_assertHas($html, '<tr><td rowspan="2">Tom &amp; Jerry</td>');
+        $this->_assertHas($html, '<tr><td>Tom &amp; Jerry</td>');
+        // TCPDF cuts off joined rows that are taller than a page
+        $this->_assertHasNot($html, 'rowspan');
         // criteria comment and general comment
         $this->_assertHas($html, '<b>Comment</b>: ' . $this->payloadEscaped . '</td>');
         $this->_assertHas($html, '<b>General Comment:</b><br>' . $this->payloadEscaped . '</td>');

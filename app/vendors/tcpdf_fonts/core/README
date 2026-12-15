@@ -1,0 +1,20 @@
+# core font files for tc-lib-pdf-font
+
+This folder contains font files and/or font data extracted from:
+https://github.com/tecnickcom/tc-font-core14-afms
+using the "bulk_convert.php" utility in https://github.com/tecnickcom/tc-lib-pdf-font
+
+The original files (if present) have been renamed and compressed using the ZLIB data format (.z files).
+The files contain font metrics converted from the Adobe AFM files, not the AFM files themselves.
+The font files and data are distributed under the terms in the LICENSE file, including any notice and exception stated there.
+
+Copyright notice of the original AFM files:
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All Rights Reserved.
+Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+The JSON files are modified versions of the AFM files: the metrics were converted to
+another format. Only the four Helvetica files are included.
+
+For further information please consult the original documentation at the link above.
+
+SPDX-License-Identifier: APAFML

@@ -608,6 +608,35 @@ test('the PDF export of a rubric evaluation shows each criterion', async ({
   readInOrder(groupText(pages, OTHER)).expect(['Group Average', '0.00', '0.00', '0.00', '0.00']);
 });
 
+// A table row taller than a page goes on over the next pages.
+test('the PDF export of a rubric evaluation keeps the whole of a long comment', async ({
+  page,
+  testDatabase,
+}) => {
+  const words = (prefix: string) => Array.from({ length: 1500 }, (_, i) => `${prefix}${i}`);
+  const criterion = words('crit');
+  const general = words('gen');
+  const eventId = await insertExportEvent(testDatabase, {
+    title: 'Rubric Export',
+    type: 'RUBRIC',
+    template: 'Term Report Evaluation',
+  });
+  await insertRubricSubmission(testDatabase, eventId, GROUP.id, ED.username, [
+    {
+      member: ALEX,
+      levels: [5, 4, 4],
+      comments: [criterion.join(' '), 'helpful', 'on time'],
+      general: general.join(' '),
+    },
+  ]);
+  await endSubmissions(testDatabase, eventId);
+
+  await login(page, USERS.instructor1);
+  const pages = await exportPdf(page, eventId);
+  const shown = new Set(groupText(pages, GROUP.name).split(/\s+/));
+  expect([...criterion, ...general].filter((word) => !shown.has(word))).toEqual([]);
+});
+
 test('the PDF export of a mixed evaluation shows each question', async ({ page, testDatabase }) => {
   const eventId = await insertExportEvent(testDatabase, {
     title: 'Mixed Export',
