@@ -134,7 +134,7 @@ jobs:
           IPEER_APP_TEST_PREBUILT: "1"
 
       - name: Check the code
-        # Syntax, PHPStan and the security audit (composer check).
+        # Syntax and PHPStan (composer check).
         run: docker compose exec -T app-test composer check
 
       - name: Run tests
