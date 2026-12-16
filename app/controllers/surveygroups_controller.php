@@ -557,30 +557,33 @@ class SurveyGroupsController extends AppController
             if (!$this->SurveyGroup->save($this->data, array('validate' => 'only'))) {
                 // check a filename is provided
                 return;
-            } else if (!isset($this->data['SurveyGroup']['survey_group_set'])) {
+            }
+            // Only the group sets and fields that the form offers.
+            $groupSetId = $this->data['SurveyGroup']['survey_group_set'] ?? null;
+            $fields = array_intersect_key($header, array_flip(
+                array_filter((array) ($this->data['SurveyGroup']['fields'] ?? []), 'is_string')));
+            if (!is_string($groupSetId) || !isset($surveyGrp[$groupSetId])) {
                 // check that a survey group set is selected
                 $this->Session->setFlash(__('Please select a survey group set to export.', true));
                 return;
-            } else if (empty($this->data['SurveyGroup']['fields'])) {
-                // check that a survey group set is selected
+            } else if (empty($fields)) {
+                // check that a field is selected
                 $this->Session->setFlash(__('Please select at least one export field.', true));
                 return;
             }
             $this->autoRender = false;
-            $fields = array_flip($this->data['SurveyGroup']['fields']);
-            $header = array_intersect_key($header, $fields);
-            $group_no = false;
-            if (in_array('group_no', $this->data['SurveyGroup']['fields'])) {
-                unset($fields['group_no']);
-                $group_no = true;
-            }
+            $header = $fields;
+            $group_no = isset($fields['group_no']);
+            unset($fields['group_no']);
             $groups = $this->SurveyGroup->find('all', array(
-                'conditions' => array('group_set_id' => $this->data['SurveyGroup']['survey_group_set']),
+                'conditions' => array('group_set_id' => $groupSetId),
                 'contain' => array('Member' => array('fields' => array_keys($fields)))
             ));
             $members = array_merge(array(implode(',', $header)),
                 $this->ExportCsv->buildSurveyGroupSet($groups, $fields, $group_no));
             $members = implode("\n", $members);
+            CakeLog::write('info', sprintf('User %d exported survey group set %d of course %d',
+                User::get('id'), $groupSetId, $courseId));
             header('Content-Type: application/csv');
             header('Content-Disposition: attachment; filename=' .$this->data['SurveyGroup']['file_name']. '.csv');
             echo $members;

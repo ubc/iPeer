@@ -123,3 +123,49 @@ test('an import that removes old students makes the class list match the file', 
   await expectInClassList(page, COURSES.apsc201.id, STUDENTS.geoff);
   await expectClassSize(page, COURSES.apsc201.id, COURSES.apsc201.studentCount);
 });
+
+test('an import leaves staff accounts and existing passwords as they are', async ({
+  page,
+  testDatabase: { connection },
+}) => {
+  const accounts = async () => {
+    const [rows] = await connection.query(
+      'SELECT username, first_name, email, password FROM users WHERE username IN (?, ?) ORDER BY username',
+      [USERS.superAdmin, STUDENTS.ed.username]
+    );
+    return rows as { username: string; first_name: string; email: string; password: string }[];
+  };
+  const before = await accounts();
+
+  await login(page, USERS.instructor1);
+  await importUsers(page, COURSES.mech328.id, {
+    name: 'class.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      [USERS.superAdmin, STUDENTS.ed.username]
+        .map((username) => `${username},Imported,Name,999,new@example.com,newpassword`)
+        .join('\n')
+    ),
+  });
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+
+  expect(await accounts()).toEqual(
+    before.map((row) =>
+      row.username === STUDENTS.ed.username
+        ? { ...row, first_name: 'Imported', email: 'new@example.com' }
+        : row
+    )
+  );
+});
+
+test('an import goes only into the course of its page', async ({ page }) => {
+  await login(page, USERS.superAdmin);
+  await page.goto(`/users/import/${COURSES.apsc201.id}`);
+  await page.locator('input[type="hidden"][name="data[Course][Course]"]').evaluate((input, id) => {
+    (input as HTMLInputElement).value = id;
+  }, COURSES.mech328.id);
+  await submitImport(page, fixture('newClass_APSC201.csv'));
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+  await expectInClassList(page, COURSES.apsc201.id, NEW_STUDENT);
+  await expectNotInClassList(page, COURSES.mech328.id, NEW_STUDENT);
+});

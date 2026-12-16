@@ -1045,6 +1045,8 @@ class EventsController extends AppController
             
             if(is_numeric($importResult)) {
                 // success
+                CakeLog::write('info', sprintf('User %d imported %d events into course %d from a file',
+                    User::get('id'), $importResult, $courseId));
                 $this->Session->setFlash("$importResult event(s) were imported successfully.", 'good');
                 $this->redirect('index/'.$courseId);
             } else {

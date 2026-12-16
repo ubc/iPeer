@@ -1470,13 +1470,20 @@ class UsersController extends AppController
      */
     public function import($courseId = null, $importFrom = 'file')
     {
+        // The course is the one in the URL, or else the one chosen in the form.
+        if (!empty($this->data)) {
+            $courseId ??= $this->data['Course']['Course'] ?? '';
+        }
         $iPeerCourse = null;
         if (!is_null($courseId)) {
-            $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
+            $course = is_numeric($courseId)
+                ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
+                : null;
             $iPeerCourse = $course;
             if (empty($course)) {
                 $this->Session->setFlash(__('Error: That course does not exist.', true));
                 $this->redirect('/courses');
+                return;
             }
             $this->breadcrumb->push(array('course' => $course['Course']));
         }
@@ -1484,10 +1491,6 @@ class UsersController extends AppController
         $courses = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'list');
         $this->set('courses', $courses);
 
-        // make sure we know the course we're importing users into
-        if ($courseId == null && !empty($this->data)) {
-            $courseId = $this->data['Course']['Course'];
-        }
         $this->set('courseId', $courseId);
         $this->set('formUrl', Router::url(null, true));
 
@@ -1698,7 +1701,7 @@ class UsersController extends AppController
                 $insertedIds = array_merge(
                     $insertedIds,
                     Set::extract('/User/id', $result['updated_users']));
-                $this->Course->enrolStudents($insertedIds, $this->data['Course']['Course']);
+                $this->Course->enrolStudents($insertedIds, $courseId);
             }
 
             if (!isset($resultInstructors['failed_users'])) {
@@ -1712,7 +1715,7 @@ class UsersController extends AppController
                 foreach ($combinedInstructorIds as $user_id_instructor) {
                     if ($this->User->getRoleName($user_id_instructor) === 'instructor') {
                         // only add as instructor if system role is instructor
-                        $this->Course->addInstructor($this->data['Course']['Course'], $user_id_instructor);
+                        $this->Course->addInstructor($courseId, $user_id_instructor);
                     } else {
                         // newly created instructors should be fine. so here we are dealing with updated users only
                         $resultInstructors['failed_users'] = array_merge(
@@ -1721,6 +1724,11 @@ class UsersController extends AppController
                     }
                 }
             }
+
+            CakeLog::write('info', sprintf('User %d imported users into course %d from %s: %d new, %d existing',
+                User::get('id'), $courseId, $importFrom === 'canvas' ? 'Canvas' : 'a file',
+                count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
+                count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
 
             $this->set('data', $result);
             $this->set('dataInstructors', $resultInstructors);

@@ -659,51 +659,32 @@ class User extends AppModel
             return false;
         }
 
-        // remove the existings
-        $existings = $this->getByUsernames(Set::extract('/User/username', array_values($data)));
+        // Existing accounts keep their password, and only student and tutor
+        // accounts are changed or made active again.
+        $existings = $this->getByUsernames(Set::extract('/User/username', array_values($data)), ['Role']);
+        $updates = [];
 
         foreach ($existings as $key => $e) {
-            if ($updateExisting) {
-                $new = $data[$e['User']['username']];
-                $temp['id'] = $e['User']['id'];
-                $temp['username'] = $e['User']['username'];
-                // update updatable colun and changed field
-                if ($e['User']['first_name'] != $new['User']['first_name']) {
-                    $temp['first_name'] = $new['User']['first_name'];
-                } else {
-                    $temp['first_name'] = $e['User']['first_name'];
+            $isStaff = array_any($e['Role'], fn($role) => $role['id'] < $this->USER_TYPE_TA);
+            $account = [
+                'id' => $e['User']['id'],
+                'username' => $e['User']['username'],
+                'first_name' => $e['User']['first_name'],
+                'last_name' => $e['User']['last_name'],
+                'email' => '',
+            ];
+            if ($updateExisting && !$isStaff) {
+                $new = $data[$e['User']['username']]['User'];
+                foreach (['first_name', 'last_name', 'email', 'student_no'] as $field) {
+                    $account[$field] = $new[$field];
                 }
-
-                if ($e['User']['last_name'] != $new['User']['last_name']) {
-                    $temp['last_name'] = $new['User']['last_name'];
-                } else {
-                    $temp['last_name'] = $e['User']['last_name'];
-                }
-
-                if ($e['User']['email'] != $new['User']['email']) {
-                    $temp['email'] = $new['User']['email'];
-                } else {
-                    $temp['email'] = $e['User']['email'];
-                }
-
-                if ($e['User']['student_no'] != $new['User']['student_no']) {
-                    $temp['student_no'] = $new['User']['student_no'];
-                } else {
-                    $temp['student_no'] = $e['User']['student_no'];
-                }
-
-                // ignore the password if not exists in import source
-                if ($new['User']['import_password']) {
-                    $temp['password'] = $new['User']['password'];
-                } else {
-                    $temp['password'] = $e['User']['password'];
-                }
-
-                $existings[$key]['User'] = $temp;
+                $updates[] = ['User' => $account];
             }
+            $existings[$key] = ['User' => $account];
 
-            //change inactive status to active
-            $this->readdUser($e['User']['id']);
+            if (!$isStaff) {
+                $this->readdUser($e['User']['id']);
+            }
 
             // remove the existings from the data array
             unset($data[$e['User']['username']]);
@@ -714,10 +695,8 @@ class User extends AppModel
             return array('errors'=>$this->errorMessage);
         }
 
-        if ($updateExisting && !empty($existings)) {
-            if (!$this->saveAll($existings, array('validate' => false))) {
-                return false;
-            }
+        if (!empty($updates) && !$this->saveAll($updates, array('validate' => false))) {
+            return false;
         }
 
         return array('created_users' => $data, 'updated_users' => $existings);

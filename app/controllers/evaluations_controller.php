@@ -363,6 +363,8 @@ class EvaluationsController extends AppController
                     $this->redirect(['action' => 'export', $type, $id]);
                     return;
             }
+            CakeLog::write('info', sprintf('User %d exported the results of event %d',
+                User::get('id'), $event['Event']['id']));
             $this->log('Memory Usage for exporting event '.$event['Event']['title'].': '.memory_get_peak_usage(), 'debug');
         } else {
             // Set up data
