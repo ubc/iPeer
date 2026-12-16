@@ -130,6 +130,14 @@ test('a setting hides their own username from everyone except super admins', asy
   await expect(username).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Edit Profile' })).toBeVisible();
   expect(await page.content()).not.toContain(USERS.student);
+  // The evaluation form names the evaluator, and an error page has the header
+  // too. Event 1 is a simple evaluation of group 1.
+  await page.goto('/evaluations/makeEvaluation/1/1');
+  await expect(page.locator('table.standardtable').first()).toContainText('You');
+  expect(await page.content()).not.toContain(USERS.student);
+  await page.goto('/users/noSuchPage');
+  expect(await page.content()).not.toContain(USERS.student);
+  await page.goto('/users/editProfile');
 
   await page.getByLabel('First Name').fill('Edna');
   await page.getByRole('button', { name: 'Save' }).click();

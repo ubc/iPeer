@@ -1530,7 +1530,7 @@ INSERT INTO `sys_parameters` (`parameter_code`, `parameter_value`, `parameter_ty
 ('banner.custom_logo', '', 'S', 'custom logo that appears on the left side of the banner', 'A', 0, NOW(), 0, NOW()),
 ('system.timezone', '', 'S', 'timezone', 'A', 0, NOW(), 0, NOW()),
 ('system.student_number', 'false', 'B', 'allow students to change their student number', 'A', 0, NOW(), 0, NOW()),
-('display.hide_own_username', 'false', 'B', 'hide their own username from all users except super admins', 'A', 0, NOW(), 0, NOW()),
+('display.hide_own_username', 'false', 'B', 'hide their own username from users, except super admins, on their profile, user pages and evaluations', 'A', 0, NOW(), 0, NOW()),
 ('course.creation.instructions', '', 'S', 'Display course creation instructions', 'A', 0, NOW(), 0, NOW());
 
 -- --------------------------------------------------------

@@ -324,6 +324,10 @@ class CoursesController extends AppController
         $fields = ['course', 'title', 'term', 'record_status', 'homepage', 'canvas_id'];
         $posted = array_intersect_key($this->data['Course'] ?? [], array_flip($fields));
         $save = ['Course' => array_map('trim', array_filter($posted, 'is_string'))];
+        $canvasId = $save['Course']['canvas_id'] ?? '';
+        if ($canvasId !== '' && !ctype_digit($canvasId)) {
+            unset($save['Course']['canvas_id']);
+        }
 
         $lists = [
             'Instructor' => $instructors,
@@ -455,6 +459,10 @@ class CoursesController extends AppController
                 return;
             } else {
                 $this->Session->setFlash('Add course failed.');
+                // The form shows the names of the selected instructors.
+                $selected = array_flip($save['Instructor']['Instructor']);
+                $this->data['Instructor']['Instructor'] = $save['Instructor']['Instructor'];
+                $this->set('instructors', $this->viewVars['instructors'] + array_intersect_key($instructors, $selected));
             }
         }
         $this->render('edit');
@@ -494,6 +502,10 @@ class CoursesController extends AppController
         if (!empty($this->data)) {
             $save = $this->_postedCourse($this->viewVars['instructors']);
             $save['Course']['id'] = $course['Course']['id'];
+            // The form selects no Canvas course when it cannot list the linked one.
+            if (empty($save['Course']['canvas_id']) && !isset($this->viewVars['canvasCourses'][$course['Course']['canvas_id']])) {
+                unset($save['Course']['canvas_id']);
+            }
             // Keep the departments that this user's form does not list.
             $save['Department']['Department'] = array_merge(
                 $save['Department']['Department'],

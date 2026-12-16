@@ -331,3 +331,17 @@ test('deleting a course with evaluations leaves none of its rows', async ({
   );
   expect(Number(student.n)).toBe(1);
 });
+
+test('the edit form treats a stored Canvas id as text', async ({ page, testDatabase }) => {
+  await testDatabase.connection.query('UPDATE courses SET canvas_id = ? WHERE id = 1', [
+    "'-(window.x=1)-'",
+  ]);
+  await login(page, USERS.superAdmin);
+  await page.goto('/courses/edit/1');
+  await expect(page.locator('#CourseCourse')).toHaveValue('MECH 328');
+  expect(await page.evaluate(() => 'x' in window)).toBe(false);
+  // The rest of the page script ran: it removes those who already teach.
+  await expect(page.locator('#CourseInstructors option', { hasText: 'Instructor 1' })).toHaveCount(
+    0
+  );
+});

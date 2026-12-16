@@ -719,6 +719,61 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($this->linked('UserTutor', 1), $tutors);
     }
 
+    /**
+     * A course from Canvas can have instructors of a faculty that admin2 is
+     * not in, so the normal list has only instructor2 (user 3).
+     */
+    function testAddFromCanvasKeepsInstructorsOfOtherFaculties()
+    {
+        $data = [
+            'Course' => ['course' => 'MECH 328', 'title' => 'New', 'canvas_id' => '777'],
+            'Instructor' => ['Instructor' => ['2', '4']],
+        ];
+        $this->postCourse('/courses/add', 'admin2', $data);
+        $this->assertEqual($this->flashText(), 'Add course failed.');
+        $listed = array_keys($this->controller->viewVars['instructors']);
+        $this->assertEqual(array_diff([2, 4], $listed), []);
+
+        $data['Course']['course'] = 'NEW 100';
+        $this->postCourse('/courses/add', 'admin2', $data);
+        $this->assertEqual($this->flashText(), 'Course created!');
+        $course = ClassRegistry::init('Course')->find('first', [
+            'conditions' => ['course' => 'NEW 100'], 'recursive' => -1,
+        ])['Course'];
+        $this->assertEqual($course['canvas_id'], '777');
+        $this->assertEqual($this->linked('UserCourse', (int) $course['id']), [2, 4]);
+    }
+
+    /**
+     * The Canvas course is not in the list of root, who has no Canvas courses.
+     */
+    function testEditKeepsTheLinkedCanvasCourse()
+    {
+        $canvasId = fn() => ClassRegistry::init('Course')->field('canvas_id', ['Course.id' => 1]);
+        foreach (['777' => '777', '' => '777', "'-x-'" => '777', '888' => '888'] as $posted => $stored) {
+            $this->postCourse('/courses/edit/1', 'root', [
+                'Course' => ['course' => 'MECH 328', 'canvas_id' => (string) $posted],
+            ]);
+            $this->assertEqual($canvasId(), $stored);
+        }
+    }
+
+    function testEditByAFacultyAdmin()
+    {
+        $tutors = $this->linked('UserTutor', 1);
+        $this->postCourse('/courses/edit/1', 'admin1', [
+            'Course' => ['course' => 'MECH 328', 'title' => 'Changed'],
+            'Instructor' => ['Instructor' => ['4']],
+            'Tutor' => ['Tutor' => $tutors],
+            'Department' => ['Department' => ['2']],
+        ]);
+        $this->assertEqual($this->flashText(), 'The course was updated successfully.');
+        $this->assertEqual($this->courseTitle(1), 'Changed');
+        $this->assertEqual($this->linked('UserCourse', 1), [4]);
+        $this->assertEqual($this->linked('UserTutor', 1), $tutors);
+        $this->assertEqual($this->linked('CourseDepartment', 1, 'department_id'), [2]);
+    }
+
     function testEditRemovesTheLastInstructorAndTutor()
     {
         // The form posts no list when it is empty.
