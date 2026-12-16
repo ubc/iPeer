@@ -43,7 +43,12 @@ updates:
         # Playwright gets its own PR: its Docker image must be updated with it.
         exclude-patterns: ["@playwright/test"]
         # A major version gets its own PR.
-        update-types: ["minor", "patch"]
+        update-types: ["minor"]
+    ignore:
+      # Test tooling only, so patch releases are not worth a PR each. Minor and
+      # major versions still get one, and so do security fixes.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-patch"]
 
   - package-ecosystem: docker
     directory: /
