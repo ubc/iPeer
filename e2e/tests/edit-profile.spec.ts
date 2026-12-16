@@ -138,12 +138,15 @@ test('a setting hides their own username from everyone except super admins', asy
 
   // A faculty admin can also open their own user pages, and still sees the
   // usernames of others. Seed user 38 is admin2.
+  const scriptErrors: string[] = [];
+  page.on('pageerror', (error) => scriptErrors.push(error.message));
   await login(page, USERS.admin);
   for (const path of ['/users/editProfile', '/users/view/38', '/users/edit/38']) {
     await page.goto(path);
     await expect(page.locator('body')).toContainText('First Name');
     expect(await page.content()).not.toContain(USERS.admin);
   }
+  expect(scriptErrors).toEqual([]);
   await page.goto(`/users/edit/${STUDENT_ID}`);
   await expect(username).toHaveValue(USERS.student);
   await page.goto(`/users/view/${STUDENT_ID}`);
