@@ -71,7 +71,7 @@
         foreach ($studentResult['comments'] as $row) {
             $evalMarkSimple = $row['EvaluationSimple'];
             if (!empty($evalMarkSimple['comment'])) {
-                echo '<tr><td>'.$evalMarkSimple['comment'].'</td></tr>';
+                echo '<tr><td>'.h($evalMarkSimple['comment']).'</td></tr>';
             } else {
                 echo '<tr><td>n/a</td></tr>';
             }

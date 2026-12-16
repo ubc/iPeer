@@ -51,6 +51,13 @@ class AccessesController extends AppController {
      */
     public function edit($access, $acoId, $aroId, $action='all')
     {
+        // The editor posts a form; a link does not change a permission.
+        if (env('REQUEST_METHOD') !== 'POST') {
+            $this->Session->setFlash(__('Error: Updating Permissions failed.', true));
+            $this->redirect('view/' . (int) $aroId);
+            return;
+        }
+
         $permission = $this->Access->find('first', array(
             'conditions' => array('aro_id' => $aroId, 'aco_id' => $acoId)
         ));
@@ -109,6 +116,8 @@ class AccessesController extends AppController {
         $permission = array('Access' => $permission);
 
         if (!empty($permission) && $this->Access->save($permission)) {
+            CakeLog::write('info', sprintf('User %d set permission %d of role node %d: %s %s',
+                User::get('id'), $acoId, $aroId, $access === 1 ? 'allow' : 'deny', $action));
             $this->Session->setFlash(__('Permissions have been updated', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Updating Permissions failed.', true));

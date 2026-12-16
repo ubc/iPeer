@@ -34,7 +34,7 @@ echo $html->script('ricoaccordion');
     $users = array();
     foreach ($inCompleteMembers as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
 } ?>
@@ -46,7 +46,7 @@ if (!empty($notInGroup)) {
     $users = array();
     foreach ($notInGroup as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
     $notInGroup = Set::extract('/User/id', $notInGroup);
@@ -105,7 +105,7 @@ if ($viewReleaseBtns && array_filter((array) $evalResult)) { ?>
     <?php foreach ($mixevalDetails as $evaluteeId => $scores):?>
         <div id="panel<?php echo $evaluteeId?>" class="panelName">
             <div id="panel<?php echo $evaluteeId?>Header" class="panelheader">
-                <?php echo __('Evaluatee', true).': '.$memberList[$evaluteeId]?>
+                <?php echo __('Evaluatee', true).': '.h((string) $memberList[$evaluteeId])?>
             </div>
             <div style="height: 200px;text-align: center;" id="panel<?php echo $evaluteeId?>Content" class="panelContent">
             <br><b><?php

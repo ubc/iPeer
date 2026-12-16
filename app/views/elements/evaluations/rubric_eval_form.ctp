@@ -151,7 +151,7 @@ jQuery( document ).ready(function() {
             <input type="hidden" name="memberIDs[]" value="<?php echo $user['id']?>"/>
             <div id="panel<?php echo $user['id']?>" class="panelName" data-fullname="<?php echo h($user['first_name'].' '.$user['last_name']);?>">
                 <div id="panel<?php echo $user['id']?>Header" class="panelheader">
-                <?php echo $user['first_name'].' '.$user['last_name'];?>
+                <?php echo h($user['first_name'].' '.$user['last_name']);?>
                 <?php if (isset($row['User']['Evaluation'])): ?>
                     <font color="#259500"> ( Saved )</font>
                 <?php else: ?>

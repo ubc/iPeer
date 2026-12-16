@@ -42,11 +42,11 @@
                         <?php echo $this->Html->link($member['student_no'],
                             'evaluations/viewEvaluationResults/'.$event_id.'/'.$member['id'])?></td>
                     <?php else:?>
-                        <?php echo $member['student_no']?>
+                        <?php echo h((string) $member['student_no'])?>
                     <?php endif;?>
                     </td>
 
-                    <td width="30%"><?php echo $member['full_name']?></td>
+                    <td width="30%"><?php echo h((string) $member['full_name'])?></td>
 
                     <td width="100">
                     <?php
@@ -80,7 +80,7 @@
                 }
               }
             } else {
-              echo $response['response_text'].' ';
+              echo h((string) $response['response_text']).' ';
             }
             ?>
 

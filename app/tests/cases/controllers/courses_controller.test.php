@@ -719,6 +719,23 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($this->linked('UserTutor', 1), $tutors);
     }
 
+    // The text of a Canvas course can be longer than the columns.
+    function testAddNamesTheTextThatIsTooLong()
+    {
+        foreach (['course' => 80, 'title' => 80, 'term' => 50] as $field => $length) {
+            $course = ['course' => 'NEW 100', 'title' => 'Writing: Part 1', 'term' => '2026 W1'];
+            $course[$field] = str_repeat('é', $length + 1);
+            $this->postCourse('/courses/add', 'root', ['Course' => $course]);
+            $this->assertEqual($this->flashText(), 'Add course failed.');
+            $errors = $this->controller->Course->validationErrors;
+            $this->assertEqual(array_keys($errors), [$field]);
+            $this->assertPattern("/at most $length characters/", $errors[$field] ?? '');
+        }
+        $course = ['course' => str_repeat('é', 80), 'title' => str_repeat('é', 80), 'term' => str_repeat('é', 50)];
+        $this->postCourse('/courses/add', 'root', ['Course' => $course]);
+        $this->assertEqual($this->flashText(), 'Course created!');
+    }
+
     /**
      * A course from Canvas can have instructors of a faculty that admin2 is
      * not in, so the normal list has only instructor2 (user 3).

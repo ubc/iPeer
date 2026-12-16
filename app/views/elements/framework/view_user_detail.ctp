@@ -2,7 +2,7 @@
     <tr>
         <th><?php __('Username')?></th>
         <?php $hidden = ($hideOwnUsername ?? false) && (int) $user['User']['id'] === (int) User::get('id'); ?>
-        <td><?php echo User::hasPermission('functions/viewusername') && !$hidden ? $user['User']['username'] : 'N/A'; ?></td>
+        <td><?php echo User::hasPermission('functions/viewusername') && !$hidden ? h((string) $user['User']['username']) : 'N/A'; ?></td>
         <th> <?php __('Role')?></th>
         <td>
         <?php
@@ -13,27 +13,27 @@
     </tr>
     <tr>
         <th id="last_name_label"><?php __('Last Name')?></th>
-        <td><?php echo $user['User']['last_name']; ?></td>
+        <td><?php echo h((string) $user['User']['last_name']); ?></td>
         <td></td>
         <td></td>
     </tr>
     <tr>
         <th><?php __('First Name')?></th>
-        <td><?php echo $user['User']['first_name']; ?> </td>
+        <td><?php echo h((string) $user['User']['first_name']); ?> </td>
         <td></td>
         <td></td>
     </tr>
     <?php if (in_array($user['Role']['0']['name'], array('student', 'tutor'))): ?>
     <tr>
         <th><?php __('Student No.')?></th>
-        <td><?php echo $user['User']['student_no']; ?> </td>
+        <td><?php echo h((string) $user['User']['student_no']); ?> </td>
         <td></td>
         <td></td>
     </tr>
     <?php else: ?>
     <tr>
         <th><?php __('Title')?></th>
-        <td><?php echo $user['User']['title']; ?> </td>
+        <td><?php echo h((string) $user['User']['title']); ?> </td>
         <td></td>
         <td></td>
     </tr>
@@ -43,9 +43,9 @@
         <td>
         <?php if(!empty($user['User']['email'])): ?>
             <?php if (User::hasPermission('functions/viewemailaddresses')) { ?>
-                <a href="mailto:<?php echo $user['User']['email']; ?>">
+                <a href="mailto:<?php echo h((string) $user['User']['email']); ?>">
                 <?php echo $html->image('icons/email_icon.gif', array('border'=>'0','alt'=>'Email'));?>
-                <?php echo $user['User']['email']; ?>
+                <?php echo h((string) $user['User']['email']); ?>
             <?php } else {
                 echo 'N/A';
             } ?>
@@ -57,9 +57,9 @@
     </tr>
     <tr>
         <th><?php __('Creator')?></th>
-        <td><?php echo $user['User']['creator'];?></td>
+        <td><?php echo h((string) $user['User']['creator']);?></td>
         <th><?php __('Updater')?></th>
-        <td><?php echo $user['User']['updater'];?></td>
+        <td><?php echo h((string) $user['User']['updater']);?></td>
     </tr>
     <tr>
         <th><?php __('Create Date')?></th>

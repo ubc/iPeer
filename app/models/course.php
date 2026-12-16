@@ -103,6 +103,8 @@ class Course extends AppModel
         self::STATUS_INACTIVE => 'Inactive'
     );
 
+    // The lengths are those of the columns. The form fills in the text of a
+    // Canvas course, which can be longer.
     public $validate = array (
         'course' => array (
             'courseRule1' => array(
@@ -112,6 +114,25 @@ class Course extends AppModel
             'courseRule2' => array(
                 'rule' => 'notEmpty',
                 'message' => 'The course name is required.'
+            ),
+            'length' => array(
+                'rule' => array('maxLength', 80),
+                'allowEmpty' => true,
+                'message' => 'The course name can be at most 80 characters.'
+            )
+        ),
+        'title' => array(
+            'length' => array(
+                'rule' => array('maxLength', 80),
+                'allowEmpty' => true,
+                'message' => 'The title can be at most 80 characters.'
+            )
+        ),
+        'term' => array(
+            'length' => array(
+                'rule' => array('maxLength', 50),
+                'allowEmpty' => true,
+                'message' => 'The term can be at most 50 characters.'
             )
         ),
         'homepage' => array(

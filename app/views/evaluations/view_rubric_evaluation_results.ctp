@@ -11,7 +11,7 @@
     $users = array();
     foreach ($inCompleteMembers as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
 } ?>
@@ -23,7 +23,7 @@ if (!empty($notInGroup)) {
     $users = array();
     foreach ($notInGroup as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
 }
@@ -50,7 +50,7 @@ array_pop($scoreRecords);
 foreach ($scoreRecords as $userId => $member) {
     $tmp = array();
     in_array($userId, Set::extract($notInGroup,'/User/id')) ? $class = array('class' => 'blue') : $class = array();
-    $tmp[] = array($memberList[$userId], $class);
+    $tmp[] = array(h((string) $memberList[$userId]), $class);
 
     if (isset($scoreRecords[$userId]['total'])) {
         $avgScore = $scoreRecords[$userId]['total'];

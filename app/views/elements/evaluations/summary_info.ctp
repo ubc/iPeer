@@ -12,7 +12,7 @@ if (!empty($inCompletedMembers)) {
     foreach ($inCompletedMembers as $row) {
         $user = $row['User'];
         array_push($incompletedMembersArr, $user['first_name'] . " " . $user['last_name']);
-        $users[] = array($user['first_name'] . " " . $user['last_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['first_name'] . " " . $user['last_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $html->tableCells($users);
 }

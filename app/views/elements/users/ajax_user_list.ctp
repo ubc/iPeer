@@ -38,18 +38,18 @@
                   echo $html->link(
                             $html->image("icons/view.gif", array("border"=>"0","alt"=>"View")),
                             "/users/view/".$user['id'],
-                            array('escape'=>false, 'title'=>'View '.$user['full_name'])
+                            array('escape'=>false, 'title'=>'View '.h((string) $user['full_name']))
                   );
             ?>
 	    <?php if($currentUser['Role']['name'] == 'superadmin' || $currentUser['Role']['name'] == 'admin'):
                    echo $html->link(
                                     $html->image('icons/edit.gif',array('border'=>'0','alt'=>'Edit')),
                                     "/users/edit/".$user['id'],
-                                    array('escape'=>false, 'title'=>'Edit '.$user['full_name'])
+                                    array('escape'=>false, 'title'=>'Edit '.h((string) $user['full_name']))
                    );
             ?>
    	    <?php if($currentUser['Role']['name'] == 'superadmin' || $currentUser['Role']['name'] == 'admin'):
-                  echo $html->link($user['full_name'], "/users/delete/".$user['id'],
+                  echo $html->link(h((string) $user['full_name']), "/users/delete/".$user['id'],
                       array('onClick' => "return confirm('".__('Are you sure you want to delete user', true)."&ldquo;".$user["username"]."&rdquo;?')",
                       'escape'=>false,
                       'class' => 'delete-button')
@@ -68,8 +68,8 @@
 	    </td>
 		  <td><?php echo $user['username'] ?></td>
 		  <td></td>
-	    <td><?php echo $user['first_name'] ?></td>
-	    <td><?php echo $user['last_name'] ?></td>
+	    <td><?php echo h((string) $user['first_name']) ?></td>
+	    <td><?php echo h((string) $user['last_name']) ?></td>
 
 	    <td><a href="mailto:<?php echo $user['email']; ?>"><?php echo $user['email']; ?></a></td>
  </tr>

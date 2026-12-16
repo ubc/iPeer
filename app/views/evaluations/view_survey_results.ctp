@@ -1,4 +1,4 @@
-<h2><?php echo $name; ?></h2>
+<h2><?php echo h((string) $name); ?></h2>
 <div id='SurveyResults'>
 <?php
 $ques_num = 1;
@@ -47,7 +47,7 @@ foreach ($questions as $ques) {
         if (isset($answers[$ques['id']]) &&
             !empty($answers[$ques['id']]['0']['SurveyInput']['response_text'])
         ) {
-            echo '<p>'.$answers[$ques['id']]['0']['SurveyInput']['response_text'].'</p>';
+            echo '<p>'.h($answers[$ques['id']]['0']['SurveyInput']['response_text']).'</p>';
         // no response
         } else {
             echo '<p class="noanswer">-- No Answer --</p>';
@@ -59,7 +59,7 @@ foreach ($questions as $ques) {
         if (isset($answers[$ques['id']]) &&
             !empty($answers[$ques['id']]['0']['SurveyInput']['response_text'])
         ) {
-            echo '<pre wrap="hard">'.$answers[$ques['id']]['0']['SurveyInput']['response_text'].'</pre>';
+            echo '<pre wrap="hard">'.h($answers[$ques['id']]['0']['SurveyInput']['response_text']).'</pre>';
         // no response
         } else {
             echo '<p class="noanswer">-- No Answer --</p>';

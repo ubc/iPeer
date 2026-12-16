@@ -64,6 +64,8 @@ class AccessesControllerTest extends ExtendedAuthTestCase
     public function startTest($method)
     {
         echo $method.TEST_LB;
+        $this->requestMethod = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
         $this->controller = new MockAccessesController();
     }
     
@@ -77,6 +79,11 @@ class AccessesControllerTest extends ExtendedAuthTestCase
             $this->controller->Auth->logout();
         }
         $this->controller = null;
+        if ($this->requestMethod === null) {
+            unset($_SERVER['REQUEST_METHOD']);
+        } else {
+            $_SERVER['REQUEST_METHOD'] = $this->requestMethod;
+        }
         ClassRegistry::flush();
     }
     
@@ -85,6 +92,19 @@ class AccessesControllerTest extends ExtendedAuthTestCase
         return $this->controller;
     }
     
+    // REQUEST_METHOD before each test, put back after it
+    private $requestMethod = null;
+
+    function testEditNeedsAPost()
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $this->testAction('/accesses/edit/allow/11/2');
+        $result = ClassRegistry::init('Access')->find('first', array(
+            'conditions' => array('aro_id' => 2, 'aco_id' => 11)
+        ));
+        $this->assertEqual($result, array());
+    }
+
     function testView()
     {
     	//id should not be used since it can change

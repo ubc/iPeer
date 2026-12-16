@@ -37,7 +37,7 @@ if (!empty($results['Incomplete'])) {
     $users = array();
     foreach($results['Incomplete'] as $userid) {
         $user = $results['evaluators'][$userid];
-        $users[] = array($user['User']['full_name'] .
+        $users[] = array(h($user['User']['full_name']) .
             ($user['Role'][0]['id']==4 ? ' (TA)' : ' (student)'));
     }
     echo $html->tableCells($users);
@@ -57,7 +57,7 @@ if (!empty($results['Dropped'])) {
     $users = array();
     foreach($results['Dropped'] as $userid) {
         $user = $results['evaluators'][$userid];
-        $users[] = array($user['User']['full_name'] .
+        $users[] = array(h($user['User']['full_name']) .
             ($user['Role'][0]['id']==4 ? ' (TA)' : ' (student)'));
     }
     echo $html->tableCells($users);
@@ -84,7 +84,7 @@ if (!empty($results['Dropped'])) {
         else if (in_array($member['User']['id'], $results['Incomplete'])) {
             $class = "class='red'";
         }
-        echo "<th scope='col' data-member-id='".(int) $member['User']['id']."' $class>" . $member['User']['full_name'] . '</th>';
+        echo "<th scope='col' data-member-id='".(int) $member['User']['id']."' $class>" . h($member['User']['full_name']) . '</th>';
     }
     ?>
 </tr>
@@ -101,7 +101,7 @@ foreach ($results['evaluators'] as $evaluatorId => $evaluator) {
         $class = "class='red'";
     }
     echo "<tr data-evaluator-id='".(int) $evaluatorId."'>";
-    echo "<th scope='row' $class>" . $evaluator['User']['full_name'] . '</th>';
+    echo "<th scope='row' $class>" . h($evaluator['User']['full_name']) . '</th>';
     foreach ($results['evaluatees'] as $evaluatee) {
         $evaluateeId = $evaluatee['User']['id'];
         $score = '-';
@@ -280,7 +280,7 @@ if (isset($results['Submissions'])) {
             $class = "class='blue'";
         }
         $evaluatorInfo = $results['evaluators'][$evaluatorId]['User'];
-        echo "<h3 $class id='simple-comments-".(int) $evaluatorId."'>Evaluator: ".$evaluatorInfo['full_name'].'</h3>';
+        echo "<h3 $class id='simple-comments-".(int) $evaluatorId."'>Evaluator: ".h($evaluatorInfo['full_name']).'</h3>';
         $headers = array(__('Evaluatee', true), __('Comment', true));
         if ($viewReleaseBtns) {
             $headers[] = __('Released', true);
@@ -298,9 +298,9 @@ if (isset($results['Submissions'])) {
             }
             $evaluateeInfo = $results['evaluators'][$evaluateeId]['User'];
             $tmp = array();
-            $tmp[] = array($evaluateeInfo['full_name'],
+            $tmp[] = array(h($evaluateeInfo['full_name']),
                 array('width' => '15%', 'class' => $class, 'data-member-id' => (int) $evaluateeId));
-            $tmp[] = isset($evalMark['comment']) ? $evalMark['comment'] : '-';
+            $tmp[] = isset($evalMark['comment']) ? h($evalMark['comment']) : '-';
             
             if ($viewReleaseBtns) {
                 $releaseChk = "";

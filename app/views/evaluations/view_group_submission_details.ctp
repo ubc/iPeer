@@ -18,8 +18,8 @@ $memberSubmissions = array();
 foreach($members as $member) {
     $userinfo = $member['Member'];
     $tmp = array();
-    $tmp[] = $userinfo['full_name'];
-    $tmp[] = $userinfo['student_no'];
+    $tmp[] = h((string) $userinfo['full_name']);
+    $tmp[] = h((string) $userinfo['student_no']);
     // date submitted
     if ($member['users']['submitted']) {
         $tmp[] = Toolkit::formatDate(

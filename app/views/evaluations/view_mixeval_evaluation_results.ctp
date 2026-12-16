@@ -21,7 +21,7 @@ $table = $this->Evaluation->getSummaryTable($memberList, $mixevalDetails, $numbe
     $users = array();
     foreach ($inCompleteMembers as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
 } ?>
@@ -33,7 +33,7 @@ if (!empty($notInGroup)) {
     $users = array();
     foreach ($notInGroup as $row) {
         $user = $row['User'];
-        $users[] = array($user['full_name'] . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
+        $users[] = array(h($user['full_name']) . ($row['Role'][0]['id'] == 4 ? ' (TA)' : ' (student)'));
     }
     echo $this->Html->tableCells($users);
 }

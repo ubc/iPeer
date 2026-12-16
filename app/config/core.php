@@ -191,6 +191,11 @@
 	Configure::write('Session.checkAgent', true);
 
 /**
+ * iPeer: the browser does not give the session cookie to JavaScript.
+ */
+	Configure::write('Session.httpOnly', true);
+
+/**
  * The level of CakePHP security. The session timeout time defined
  * in 'Session.timeout' is multiplied according to the settings here.
  * Valid values:

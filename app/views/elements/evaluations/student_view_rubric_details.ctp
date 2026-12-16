@@ -23,7 +23,7 @@ $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment
                 $memberRubric = $row['EvaluationRubric']; ?>
                 <?php // One evaluation: the marks, then the general comment. ?>
                 <tbody>
-                <tr><td width='15%'><?php echo $membersList[$memberRubric['evaluatee']] ?></td>
+                <tr><td width='15%'><?php echo h((string) $membersList[$memberRubric['evaluatee']]) ?></td>
                 <?php foreach ($row['EvaluationRubricDetail'] as $detail) { ?>
                     <td valign="middle">
                     <!-- Points Detail -->
@@ -50,7 +50,7 @@ $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment
                     //Comments
                     ?>
                     <br/><strong><?php echo __('Comment', true) ?>: </strong>
-                    <?php echo isset($detail) && ($detail['comment_release'] || isset($status['review'])) ? $detail["criteria_comment"]: __('n/a', true)?>
+                    <?php echo isset($detail) && ($detail['comment_release'] || isset($status['review'])) ? h((string) $detail["criteria_comment"]) : __('n/a', true)?>
                     </td>
                 <?php } ?>
             </tr>
@@ -60,7 +60,7 @@ $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment
             <td> </td>
             <td colspan="<?php echo $col ?>">
                 <strong><?php __('General Comment') ?>: </strong><br>
-                <?php echo ($memberRubric['comment_release'] || isset($status['review']) ? $memberRubric['comment'] : __('n/a', true))?><br><br>
+                <?php echo ($memberRubric['comment_release'] || isset($status['review']) ? h((string) $memberRubric['comment']) : __('n/a', true))?><br><br>
             </td>
             </tr>
             </tbody>
