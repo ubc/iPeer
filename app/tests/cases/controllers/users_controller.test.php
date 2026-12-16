@@ -696,6 +696,99 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($this->facultiesOf($created['User']['id']), [1]);
     }
 
+    /**
+     * A save that fails validation must not change the enrolments. User 5 is
+     * a student in course 1 and in group 1.
+     */
+    public function testEditKeepsTheEnrolmentWhenValidationFails()
+    {
+        $inGroup = fn() => ClassRegistry::init('GroupsMembers')->find('count', [
+            'conditions' => ['user_id' => 5, 'group_id' => 1],
+        ]);
+        $this->assertEqual($inGroup(), 1);
+        $data = [
+            'User' => ['id' => '5', 'email' => 'bad'],
+            'Role' => ['RolesUser' => ['role_id' => '4']],
+            'CourseEnroll' => ['1' => '4'],
+        ];
+        $this->postUserForm('/users/edit/5', 'instructor1', $data);
+        $this->assertEqual($this->flashText(), 'Error: Unable to update user.');
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 1));
+        $this->assertEqual($inGroup(), 1);
+        $this->assertEqual($this->roleOf(5), 5);
+
+        $data['User']['email'] = 'ed@example.com';
+        $this->postUserForm('/users/edit/5', 'instructor1', $data);
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertFalse($this->isInCourse('UserEnrol', 5, 1));
+        $this->assertTrue($this->isInCourse('UserTutor', 5, 1));
+    }
+
+    /**
+     * instructor2 (user 3) is in faculties 1 and 2, admin2 only in 2.
+     */
+    public function testEditByFacultyAdminKeepsTheRoleOfAUserInMoreFaculties()
+    {
+        $this->postUserForm('/users/edit/3', 'admin2', [
+            'User' => ['id' => '3', 'first_name' => 'Changed'],
+            'Role' => ['RolesUser' => ['role_id' => '2']],
+        ]);
+        $this->assertEqual($this->flashText(),
+            'Error: This user is also in another faculty, so only a super admin can give this role.');
+        $this->assertEqual($this->roleOf(3), 3);
+        $this->assertNotEqual($this->storedUser(3)['first_name'], 'Changed');
+
+        $this->postUserForm('/users/edit/3', 'root', [
+            'User' => ['id' => '3'],
+            'Role' => ['RolesUser' => ['role_id' => '2']],
+        ]);
+        $this->assertEqual($this->roleOf(3), 2);
+        $this->assertEqual($this->facultiesOf(3), [1, 2]);
+    }
+
+    public function testSuperAdminClearsTheFaculties()
+    {
+        // User 3 teaches course 2; someone who teaches a course stays an
+        // instructor, and an instructor needs a faculty.
+        $this->postUserForm('/users/edit/3', 'root', [
+            'User' => ['id' => '3'],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'Faculty' => ['Faculty' => ''],
+            'CourseEnroll' => ['2' => '0'],
+        ]);
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertEqual($this->roleOf(3), 5);
+        $this->assertEqual($this->facultiesOf(3), []);
+    }
+
+    private function formVars(string $url, string $username): array
+    {
+        unset($_SESSION['ipeerSession']);
+        $this->loginAs($username);
+        return $this->testAction($url, ['fixturize' => true, 'method' => 'get']);
+    }
+
+    public function testAdminWithoutFacultyIsNotOfferedRolesThatNeedOne()
+    {
+        $roles = fn($url) => array_values($this->formVars($url, 'admin1')['roleOptions']);
+        $this->assertEqual($roles('/users/add'), ['admin', 'instructor', 'tutor', 'student']);
+        ClassRegistry::init('UserFaculty')->deleteAll(['UserFaculty.user_id' => 34]);
+        $this->assertEqual($roles('/users/add'), ['tutor', 'student']);
+        $this->assertEqual($roles('/users/edit/5'), ['tutor', 'student']);
+    }
+
+    public function testInstructorRoleInAnUnlistedCourseAddsNoOption()
+    {
+        // instructor1 teaches course 1 only.
+        $userCourse = ClassRegistry::init('UserCourse');
+        $userCourse->create();
+        $userCourse->save(['user_id' => 5, 'course_id' => 2], false);
+        $this->assertTrue($this->isInCourse('UserCourse', 5, 2));
+
+        $vars = $this->formVars('/users/edit/5', 'instructor1');
+        $this->assertFalse(isset($vars['courseLevelRoles'][3]));
+    }
+
     private function newUser(array $user, string $role, array $courses): array
     {
         return [

@@ -485,9 +485,10 @@ class UsersController extends AppController
         }
         $this->set('coursesSelected', $coursesId);
 
-        // Keep the option when the user already has this course role, or the
-        // select would show "none".
-        if (!isset($this->viewVars['roleOptions'][3]) && !in_array(3, $coursesId)) {
+        // Keep the option when the user already has this role in a listed
+        // course, or the select would show "none".
+        $listed = array_intersect_key($coursesId, $this->viewVars['coursesOptions']);
+        if (!isset($this->viewVars['roleOptions'][3]) && !in_array(3, $listed)) {
             unset($this->viewVars['courseLevelRoles'][3]);
         }
     }
@@ -509,8 +510,15 @@ class UsersController extends AppController
 
         $this->set('courseLevelRoles', array( 0 => 'none', 3 => 'instructor', 4 => 'tutor', 5 => 'student'));
 
-        $this->set('roleOptions', $this->AccessControl->getEditableRoles());
-        $this->set('faculties', $this->_selectableFaculties($userId));
+        $roleOptions = $this->AccessControl->getEditableRoles();
+        $faculties = $this->_selectableFaculties($userId);
+        if (!$faculties && !User::hasPermission('functions/superadmin')
+            && ($userId === null || !$this->_facultyIds($userId))) {
+            // Admins and instructors need a faculty, and there is none to pick.
+            $roleOptions = array_diff($roleOptions, ['admin', 'instructor']);
+        }
+        $this->set('roleOptions', $roleOptions);
+        $this->set('faculties', $faculties);
     }
 
     /**
@@ -932,7 +940,6 @@ class UsersController extends AppController
             foreach ($tutorCourses as $course) $courseEnrol[$course] = 4;
             foreach ($instructors as $course) $courseEnrol[$course] = 3;
 
-            // Validate before the first enrolment change is made.
             // The form posts every course it listed, so keep only the changes.
             $postedCourses = array_filter($postedCourses,
                 fn($newRole, $course) => $newRole != ($courseEnrol[$course] ?? 0), ARRAY_FILTER_USE_BOTH);
@@ -944,10 +951,7 @@ class UsersController extends AppController
                 }
             }
             if ($error !== null) {
-                CakeLog::write('warning', sprintf('Edit of user %d refused for user %d: %s',
-                    $userId, User::get('id'), $error));
-                $this->Session->setFlash($error);
-                $this->redirect('edit/' . $userId . (is_null($courseId) ? '' : '/' . $courseId));
+                $this->_refuseEdit($userId, $courseId, $error);
                 return;
             }
             $roleId = (int) $roleId;
@@ -958,19 +962,13 @@ class UsersController extends AppController
             // happening at around 1k courses.  To avoid this, this new
             // implementation only modify enrolments that are actually sent in
             // the submit.
+            $removals = [];
             foreach ($postedCourses as $course => $newRole) {
                 if (isset($courseEnrol[$course])) {
                     // modify existing enrolment
                     $oldRole = $courseEnrol[$course];
                     if ($oldRole != $newRole) {
-                        // honestly not sure if the remove functions are good
-                        // but trying not to change too much, so calling them
-                        if ($oldRole == 5)
-                            $this->User->removeStudent($userId, $course);
-                        elseif ($oldRole == 4)
-                            $this->User->removeTutor($userId, $course);
-                        elseif ($oldRole == 3)
-                            $this->User->removeInstructor($userId, $course);
+                        $removals[$course] = $oldRole;
                         $courseEnrol[$course] = $newRole;
                     }
                 }
@@ -1009,6 +1007,14 @@ class UsersController extends AppController
                 $roleId = 3;
             }
 
+            // A higher role applies to all faculties of the user.
+            if ($roleId < $currentRole && $roleId <= 3 && !User::hasPermission('functions/superadmin')
+                && array_diff($this->_facultyIds($userId), $this->_facultyIds(User::get('id')))) {
+                $this->_refuseEdit($userId, $courseId,
+                    __('Error: This user is also in another faculty, so only a super admin can give this role.', true));
+                return;
+            }
+
             $fields = ['first_name', 'last_name', 'email', 'title', 'student_no'];
             if (User::hasPermission('functions/viewusername')) {
                 $fields[] = 'username';
@@ -1027,8 +1033,21 @@ class UsersController extends AppController
             $this->data['User']['id'] = $userId;
             $this->data['Role']['RolesUser']['role_id'] = $roleId;
 
+            // Validate before the old enrolments and their groups are removed.
+            $this->User->set($save);
+            $valid = $this->User->validates();
+            if ($valid) {
+                foreach ($removals as $course => $oldRole) {
+                    match ($oldRole) {
+                        5 => $this->User->removeStudent($userId, $course),
+                        4 => $this->User->removeTutor($userId, $course),
+                        3 => $this->User->removeInstructor($userId, $course),
+                    };
+                }
+            }
+
             // Now we actually attempt to save the data
-            if ($this->User->save($save)) {
+            if ($valid && $this->User->save($save)) {
                 if ($roleId !== $currentRole) {
                     CakeLog::write('info', sprintf('User %d changed the role of user %d from %d to %d',
                         User::get('id'), $userId, $currentRole, $roleId));
@@ -1054,6 +1073,23 @@ class UsersController extends AppController
 
         // not saving, need to load data for forms to fill in
         $this->data = $this->User->read(null, $userId);
+    }
+
+    /**
+     * Log why an edit was not saved, and show the form again.
+     *
+     * @param mixed  $userId   the user being edited
+     * @param mixed  $courseId the course the user is accessed from
+     * @param string $error    the error message
+     *
+     * @return void
+     */
+    private function _refuseEdit($userId, $courseId, string $error): void
+    {
+        CakeLog::write('warning', sprintf('Edit of user %d refused for user %d: %s',
+            $userId, User::get('id'), $error));
+        $this->Session->setFlash($error);
+        $this->redirect('edit/' . $userId . (is_null($courseId) ? '' : '/' . $courseId));
     }
 
     /**
