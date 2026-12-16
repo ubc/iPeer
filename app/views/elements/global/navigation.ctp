@@ -75,9 +75,15 @@ if (User::isLoggedIn()) {
     );
     echo "</li>";
 
+    // full_name is the username when the user has no name. Error pages do not
+    // set $hideOwnUsername.
+    $profileLabel = User::get('full_name');
+    if (($hideOwnUsername ?? true) && $profileLabel === User::get('username')) {
+        $profileLabel = __('Edit Profile', true);
+    }
     echo "<li>";
     echo $this->Html->link(
-        User::get('full_name'),
+        $profileLabel,
         '/users/editProfile',
         array('class' => 'miniLinks')
     );

@@ -3,7 +3,9 @@
 echo $this->Form->create('User', array('id' => 'UserForm', 'url' => '/'.$this->params['url']['url']));
 echo '<input type="hidden" name="required" id="required" value="username" />';
 echo $this->Form->input('id');
-if (User::hasPermission('functions/viewusername'))
+$isOwnUsername = (int) $this->data['User']['id'] === (int) User::get('id');
+$showUsername = User::hasPermission('functions/viewusername') && !(($hideOwnUsername ?? false) && $isOwnUsername);
+if ($showUsername)
 {
     echo $this->Form->input('username');
 }
@@ -76,16 +78,18 @@ echo $this->Form->hidden('Courses.enrollment');
 echo $this->Form->end();
 
 // dynamically check username availability
-echo $ajax->observeField(
-  'UserUsername',
-  array(
-    'update'=>'usernameErr',
-    'url'=>'checkDuplicateName/',
-    'frequency'=>1,
-    'loading'=>"Element.show('loading');",
-    'complete'=>"Element.hide('loading');stripe();"
-  )
-);
+if ($showUsername) {
+    echo $ajax->observeField(
+      'UserUsername',
+      array(
+        'update'=>'usernameErr',
+        'url'=>'checkDuplicateName/',
+        'frequency'=>1,
+        'loading'=>"Element.show('loading');",
+        'complete'=>"Element.hide('loading');stripe();"
+      )
+    );
+}
 
 ?>
 </div>

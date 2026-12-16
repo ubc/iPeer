@@ -131,7 +131,7 @@
     </tr>
     <tr>
         <td width="10%"><?php __('Evaluator')?>:</td>
-        <td width="25%"><?php echo $fullName ?></td>
+        <td width="25%"><?php echo ($hideOwnUsername ?? false) && $fullName === User::get('username') ? __('You', true) : $fullName ?></td>
         <td width="10%"><?php __('Evaluating')?>:</td>
         <td width="25%"><?php echo $event['Group']['group_name'] ?></td>
     </tr>

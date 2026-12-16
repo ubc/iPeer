@@ -125,23 +125,24 @@ echo $form->end(); ?>
 <script type="text/javascript">
 <?php
 if ($canvasEnabled) { 
-    $canvasId = isset($this->data['Course']['canvas_id']) ? $this->data['Course']['canvas_id'] : '';
+    $canvasId = (string) ($this->data['Course']['canvas_id'] ?? '');
 ?>
+var canvasId = <?php echo json_encode($canvasId, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 // add the empty option
 jQuery('#canvas_id').prepend('<option value="" <?php echo empty($canvasId)? 'selected="selected"' : '' ?>></option>');
 // select the empty option if no linked canvas course
-if (jQuery('#canvas_id option[value="<?php echo $canvasId ?>"]').length == 0) {
+if (jQuery('#canvas_id option').filter(function() { return this.value == canvasId; }).length == 0) {
     jQuery('#canvas_id').val('');
 }
 // warn user if there is already a linked canvas course and they are changing it
 else if (jQuery('#canvas_id').val() != '') {
-    var prevCanvasId = '<?php echo $canvasId ?>';
+    var prevCanvasId = canvasId;
     jQuery('#canvas_id').focus(function() {
         prevCanvasId = jQuery(this).val();
     }).change(function(){
         jQuery(this).blur();
-        if (jQuery(this).val() != '<?php echo $canvasId ?>' &&
-            prevCanvasId == '<?php echo $canvasId ?>' &&
+        if (jQuery(this).val() != canvasId &&
+            prevCanvasId == canvasId &&
             !confirm('If you change the associated Canvas course, all the data about this association might be erased. Are you sure you want to continue?')) {
             jQuery(this).val(prevCanvasId);
             return false;
