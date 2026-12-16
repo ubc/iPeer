@@ -609,8 +609,30 @@ class UserTestCase extends CakeTestCase {
         }
     }
 
+    function testAddUserByArrayMatchesUsernamesInAnyCase() {
+        $result = $this->User->addUserByArray([$this->importRow(' REDSHIRT0001')], true);
+        $this->assertEqual($result['created_users'], []);
+        $this->assertEqual($this->User->field('first_name', ['username' => 'redshirt0001']), 'Imported');
+    }
+
+    function testAddUserByArrayKeepsStoredValuesThatTheImportLeavesOut() {
+        $before = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => false]);
+        $row = [
+            User::IMPORT_USERNAME => 'redshirt0001',
+            User::IMPORT_FIRSTNAME => 'Imported',
+            User::IMPORT_LASTNAME => 'Name',
+            User::GENERATED_PASSWORD => 'generated',
+        ];
+        $this->User->addUserByArray([$row], true);
+        $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => false]);
+        $this->assertEqual($after['User']['first_name'], 'Imported');
+        $this->assertEqual($after['User']['student_no'], $before['User']['student_no']);
+        $this->assertEqual($after['User']['email'], $before['User']['email']);
+    }
+
     function testremoveOldStudents() {
-        // TODO
+        $this->User->removeOldStudents(['REDSHIRT0001 '], 1);
+        $this->assertEqual(Set::extract('/User/username', $this->User->getEnrolledStudents(1)), ['redshirt0001']);
     }
 
     function testGetEnrolledCourses() {

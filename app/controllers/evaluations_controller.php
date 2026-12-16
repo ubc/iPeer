@@ -570,6 +570,8 @@ class EvaluationsController extends AppController
                         $errorCount++;
                     }
                     else {
+                        CakeLog::write('info', sprintf('User %d exported the grades of event %d to Canvas',
+                            User::get('id'), $eventId));
                         $this->set('canvasProgressId', $gradeExportProgress->id);
                     }
                 }

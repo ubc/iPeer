@@ -42,6 +42,8 @@
 
 <p>
 <?php
-echo $html->link(__('Back to Course', true), "/courses/home/$courseId");
+echo empty($courseId)
+    ? $html->link(__('Back to Users', true), '/users')
+    : $html->link(__('Back to Course', true), "/courses/home/$courseId");
 ?>
 </p>

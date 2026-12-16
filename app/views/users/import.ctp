@@ -47,8 +47,13 @@ else {
         echo $this->Form->hidden('canvasCourse', array('value' => $defaultCanvasId));
     }
 }
-echo $this->Form->input('Course', array('label'=>'Into iPeer Course', 'multiple' => false, 'default' => $courseId, 'disabled' => 'disabled'));
-echo $this->Form->hidden('Course', array('value' => $courseId));
+if (empty($courseId)) {
+    echo $this->Form->input('Course', ['label' => 'Into iPeer Course', 'multiple' => false,
+        'empty' => $isFileImport ? __('None (only add the accounts)', true) : false]);
+} else {
+    echo $this->Form->input('Course', array('label'=>'Into iPeer Course', 'multiple' => false, 'default' => $courseId, 'disabled' => 'disabled'));
+    echo $this->Form->hidden('Course', array('value' => $courseId));
+}
 if ($isFileImport) {
     echo $this->Form->input('update_class', array('label'=>'Remove old students', 'type'=>'checkbox'));
 }

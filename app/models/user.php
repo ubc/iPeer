@@ -633,7 +633,9 @@ class User extends AppModel
                 $u[User::IMPORT_PASSWORD] = trim($u[User::IMPORT_PASSWORD]);
             }
 
-            $tmp['username']     = $u[User::IMPORT_USERNAME];
+            // The database does not tell upper and lower case apart.
+            $tmp['username']     = trim($u[User::IMPORT_USERNAME]);
+            $key = mb_strtolower($tmp['username']);
             $tmp['first_name']   = isset($u[User::IMPORT_FIRSTNAME]) ? trim($u[User::IMPORT_FIRSTNAME]) : "";
             $tmp['last_name']    = isset($u[User::IMPORT_LASTNAME]) ? trim($u[User::IMPORT_LASTNAME]) : "";
             $tmp['student_no']   = isset($u[User::IMPORT_STUDENT_NO]) ? trim($u[User::IMPORT_STUDENT_NO]) : "";
@@ -650,8 +652,8 @@ class User extends AppModel
             }
 
             $tmp['creator_id']   = User::get('id');
-            $data[$u[User::IMPORT_USERNAME]]['User'] = $tmp;
-            $data[$u[User::IMPORT_USERNAME]]['Role']['RolesUser']['role_id'] = $role_id;
+            $data[$key]['User'] = $tmp;
+            $data[$key]['Role']['RolesUser']['role_id'] = $role_id;
         }
 
         if (!count($data)) {
@@ -660,11 +662,13 @@ class User extends AppModel
         }
 
         // Existing accounts keep their password, and only student and tutor
-        // accounts are changed or made active again.
+        // accounts are changed or made active again. An empty value in the
+        // import keeps the stored value.
         $existings = $this->getByUsernames(Set::extract('/User/username', array_values($data)), ['Role']);
         $updates = [];
 
         foreach ($existings as $key => $e) {
+            $username = mb_strtolower($e['User']['username']);
             $isStaff = array_any($e['Role'], fn($role) => $role['id'] < $this->USER_TYPE_TA);
             $account = [
                 'id' => $e['User']['id'],
@@ -674,9 +678,9 @@ class User extends AppModel
                 'email' => '',
             ];
             if ($updateExisting && !$isStaff) {
-                $new = $data[$e['User']['username']]['User'];
+                $new = $data[$username]['User'];
                 foreach (['first_name', 'last_name', 'email', 'student_no'] as $field) {
-                    $account[$field] = $new[$field];
+                    $account[$field] = $new[$field] !== '' ? $new[$field] : $e['User'][$field];
                 }
                 $updates[] = ['User' => $account];
             }
@@ -687,7 +691,7 @@ class User extends AppModel
             }
 
             // remove the existings from the data array
-            unset($data[$e['User']['username']]);
+            unset($data[$username]);
         }
 
         if (!empty($data) && !($this->saveAll(array_values($data)))) {
@@ -935,9 +939,10 @@ class User extends AppModel
      */
     public function removeOldStudents($newList, $courseId) {
         //match usernames
+        $newList = array_map(fn($username) => mb_strtolower(trim((string) $username)), $newList);
         $oldList = $this->getEnrolledStudents($courseId);
         foreach ($oldList as $student) {
-            if (!in_array($student['User']['username'], $newList)) {
+            if (!in_array(mb_strtolower($student['User']['username']), $newList, true)) {
                 $this->removeStudent($student['User']['id'], $courseId);
             }
         }

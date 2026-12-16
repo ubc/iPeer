@@ -35,9 +35,18 @@ test('an instructor exports the chosen groups of their course', async ({ page, t
   await page.locator('#selected_groups').evaluate((list, id) => {
     (list as HTMLSelectElement).add(new Option('Other course', id));
   }, otherGroup);
+  // An instructor may not see usernames, so the form has no such field, and
+  // a posted one is left out.
+  await expect(page.locator('input[name="include_usernames"]')).toHaveCount(0);
+  await page.locator('#frm').evaluate((form) => {
+    form.insertAdjacentHTML(
+      'beforeend',
+      '<input type="hidden" name="include_usernames" value="on">'
+    );
+  });
 
   const lines = await downloadCsv(page);
-  expect(lines[0]).toMatch(/^Group Number,Group Name,(Username,)?Student No,First Name,Last Name$/);
+  expect(lines[0]).toBe('Group Number,Group Name,Student No,First Name,Last Name');
   // Ed, Alex, Matt and a tutor.
   expect(lines).toHaveLength(5);
   for (const line of lines.slice(1)) expect(line).toMatch(/^1,Reapers,/);
@@ -52,7 +61,7 @@ test('an instructor exports the chosen fields of a survey group set', async ({ p
   await login(page, USERS.instructor1);
   await open();
   let lines = await downloadCsv(page);
-  expect(lines[0]).toMatch(/^Group #,(Username,)?Student No,First Name,Last Name$/);
+  expect(lines[0]).toBe('Group #,Student No,First Name,Last Name');
   // Three groups of four students.
   expect(lines).toHaveLength(13);
   expect(lines.filter((line) => line.startsWith('3,'))).toHaveLength(4);
@@ -61,8 +70,6 @@ test('an instructor exports the chosen fields of a survey group set', async ({ p
   await open();
   for (const label of ['Group #', 'Student No', 'Last Name'])
     await page.getByLabel(label).uncheck();
-  const username = page.getByLabel('Username');
-  if (await username.count()) await username.uncheck();
   await page.getByLabel('Student No').evaluate((box) => {
     (box as HTMLInputElement).value = 'email';
     (box as HTMLInputElement).checked = true;

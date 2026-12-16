@@ -158,6 +158,60 @@ test('an import leaves staff accounts and existing passwords as they are', async
   );
 });
 
+function usersCsv(...rows: string[]): ImportFile {
+  return { name: 'users.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
+}
+
+test('an import that fails removes no students from the course', async ({
+  page,
+  testDatabase: { connection },
+}) => {
+  await login(page, USERS.superAdmin);
+  // The student number is too long for the database.
+  const row = `${STUDENTS.ed.username},Ed,Student,${'9'.repeat(40)}`;
+  await importUsers(page, COURSES.mech328.id, usersCsv(row), true);
+  await expect(flashMessage(page)).toContainText('Error: Unable to import users');
+  await expectClassSize(page, COURSES.mech328.id, COURSES.mech328.studentCount);
+  const [rows] = await connection.query('SELECT student_no FROM users WHERE username = ?', [
+    STUDENTS.ed.username,
+  ]);
+  expect(rows).toEqual([{ student_no: STUDENTS.ed.number }]);
+});
+
+test('an import from the user list can have a course or none', async ({ page }) => {
+  await login(page, USERS.superAdmin);
+  const open = async () => {
+    await page.goto('/users');
+    await page.getByRole('link', { name: 'Import User', exact: true }).click();
+  };
+
+  await open();
+  await submitImport(page, usersCsv('importnone,Import,None,700001'));
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+  await expect(page.getByRole('link', { name: 'Back to Users' })).toBeVisible();
+  await expectClassSize(page, COURSES.mech328.id, COURSES.mech328.studentCount);
+
+  await open();
+  await page.getByLabel('Into iPeer Course').selectOption(COURSES.apsc201.id);
+  await submitImport(page, usersCsv('importcourse,Import,Course,700002'));
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+  await expectInClassList(page, COURSES.apsc201.id, {
+    name: 'Import Course',
+    number: '700002',
+  });
+});
+
+test('an import into a course of another instructor is refused', async ({ page }) => {
+  await login(page, USERS.instructor1);
+  await page.goto('/users/import');
+  await page.getByLabel('Into iPeer Course').evaluate((list, id) => {
+    const select = list as HTMLSelectElement;
+    select.add(new Option('Other', id, true, true));
+  }, COURSES.apsc201.id);
+  await submitImport(page, usersCsv('importother,Import,Other,700003'));
+  await expect(flashMessage(page)).toHaveText('Error: That course does not exist.');
+});
+
 test('an import goes only into the course of its page', async ({ page }) => {
   await login(page, USERS.superAdmin);
   await page.goto(`/users/import/${COURSES.apsc201.id}`);

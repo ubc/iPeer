@@ -391,7 +391,9 @@ class GroupsController extends AppController
 
         // validate course
         if (!empty($courseId)) {
-            $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
+            $course = is_numeric($courseId)
+                ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
+                : null;
             if (empty($course)) {
                 $this->Session->setFlash(__('Error: Invalid course. Please select a valid course.', true));
                 $courseId = null;
@@ -782,6 +784,9 @@ class GroupsController extends AppController
                 ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
                 : null;
             if (empty($course)) {
+                if ($this->FileUpload->success) {
+                    $this->FileUpload->removeFile($this->FileUpload->uploadDir.DS.$this->FileUpload->finalFile);
+                }
                 $this->Session->setFlash(__('Error: That course does not exist.', true));
                 $this->redirect('/courses');
                 return;
@@ -815,8 +820,10 @@ class GroupsController extends AppController
                 $lines = Toolkit::parseCSV($uploadFile);
                 //Mass create groups
                 $this->_addGroupByImport($lines, $courseId, $update, $identifier);
-                CakeLog::write('info', sprintf('User %d imported groups into course %d from a file',
-                    User::get('id'), $courseId));
+                if (!empty($lines)) {
+                    CakeLog::write('info', sprintf('User %d imported groups into course %d from a file',
+                        User::get('id'), $courseId));
+                }
                 // Delete the uploaded file
                 $this->FileUpload->removeFile($uploadFile);
             } else {
@@ -1016,7 +1023,12 @@ class GroupsController extends AppController
             $groups = $this->Group->find('list', ['conditions' => [
                 'Group.course_id' => $courseId,
                 'Group.id' => $this->data['Member']['Member'],
-            ], 'fields' => ['Group.id']]);
+            ], 'fields' => ['Group.id'], 'order' => ['Group.group_num', 'Group.id']]);
+            if (empty($groups)) {
+                $this->Session->setFlash("Please select at least one group to export.");
+                $this->redirect('');
+                return;
+            }
             $GroupColumns = array(
                 'Group.group_num' => array('form' => 'include_group_numbers', 'title' => __('Group Number', true)),
                 'Group.group_name' => array('form' => 'include_group_names', 'title' => __('Group Name', true)),
@@ -1149,7 +1161,7 @@ class GroupsController extends AppController
                     $insertedIds[] = $new;
                 }
 
-                foreach ($result['updated_users'] as $updated_user) {
+                foreach ($result['updated_users'] ?? [] as $updated_user) {
                     $insertedIds[] = $updated_user['User']['id'];
                 }
 
@@ -1165,6 +1177,12 @@ class GroupsController extends AppController
                         }
                     }
                 }
+
+                if ($result === false) {
+                    $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
+                }
+                CakeLog::write('info', sprintf('User %d imported %d users into course %d from Canvas, with its groups',
+                    User::get('id'), count($insertedIds), $courseId));
 
                 // enrol the users in this course
                 $res = $this->Course->enrolStudents($insertedIds, $courseId);
@@ -1467,6 +1485,9 @@ class GroupsController extends AppController
             }
         }
 
+        if ($someSuccess) {
+            CakeLog::write('info', sprintf('User %d exported groups to Canvas course %d', User::get('id'), $canvasCourseId));
+        }
         return array($groupsAndUsers, $canvasGroupCategory, $someSuccess);
     }
 

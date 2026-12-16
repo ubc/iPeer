@@ -957,6 +957,8 @@ class CoursesController extends AppController
                 }
 
             }
+            CakeLog::write('info', sprintf('User %d %s %d students from course %d to course %d with a file',
+                User::get('id'), $move ? 'moved' : 'copied', count($success), $data['sourceCourses'], $data['destCourses']));
             $this->set('errors', $error);
             $this->set('success', $success);
             $this->set('courseId', $data['destCourses']);
