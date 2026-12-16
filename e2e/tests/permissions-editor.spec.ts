@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '../support/test';
-import { expectAccessDenied, login, pageTitle } from '../support/helpers';
+import { expectAccessDenied, flashMessage, login, pageTitle } from '../support/helpers';
 import {
   changePermission,
   expectPermissionActions,
@@ -102,4 +102,16 @@ test('denied actions can be allowed again one at a time, and the role gets the p
   await login(page, USERS.instructor1);
   await page.goto('/mixevals');
   await expect(pageTitle(page)).toContainText('Mixed Evaluations');
+});
+
+test('a link to a permission change changes nothing', async ({ page, testDatabase, baseURL }) => {
+  const access = async () =>
+    (await testDatabase.connection.query('SELECT * FROM aros_acos ORDER BY id'))[0];
+  const before = await access();
+
+  // Permission 11 of the admin role, as a link on a page of the app.
+  await page.goto('/accesses/edit/allow/11/2', { referer: new URL('/home', baseURL).href });
+  await expect(flashMessage(page)).toHaveText('Error: Updating Permissions failed.');
+  await expect(page).toHaveURL(/\/accesses\/view\/2$/);
+  expect(await access()).toEqual(before);
 });

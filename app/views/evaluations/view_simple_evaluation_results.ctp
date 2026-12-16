@@ -280,7 +280,7 @@ if (isset($results['Submissions'])) {
             $class = "class='blue'";
         }
         $evaluatorInfo = $results['evaluators'][$evaluatorId]['User'];
-        echo "<h3 $class id='simple-comments-".(int) $evaluatorId."'>Evaluator: ".$evaluatorInfo['full_name'].'</h3>';
+        echo "<h3 $class id='simple-comments-".(int) $evaluatorId."'>Evaluator: ".h($evaluatorInfo['full_name']).'</h3>';
         $headers = array(__('Evaluatee', true), __('Comment', true));
         if ($viewReleaseBtns) {
             $headers[] = __('Released', true);
@@ -298,9 +298,9 @@ if (isset($results['Submissions'])) {
             }
             $evaluateeInfo = $results['evaluators'][$evaluateeId]['User'];
             $tmp = array();
-            $tmp[] = array($evaluateeInfo['full_name'],
+            $tmp[] = array(h($evaluateeInfo['full_name']),
                 array('width' => '15%', 'class' => $class, 'data-member-id' => (int) $evaluateeId));
-            $tmp[] = isset($evalMark['comment']) ? $evalMark['comment'] : '-';
+            $tmp[] = isset($evalMark['comment']) ? h($evalMark['comment']) : '-';
             
             if ($viewReleaseBtns) {
                 $releaseChk = "";

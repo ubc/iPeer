@@ -56,19 +56,19 @@ function fnFormatDetails (oTable, nTr)
 
     sOut += '<li>';
     sOut += '<a href="<?php echo $this->base; ?>/accesses/edit/allow/'+aData[0]+'/'+roleId+'"';
-    sOut += 'onclick="return changeConfirmed(&quot;'+aData[1]+'&quot;)">Allow All</a>';
+    sOut += ' onclick="return changePermission(this, &quot;'+aData[1]+'&quot;)">Allow All</a>';
     sOut += '</li>';
 
     sOut += '<li>';
     sOut += '<a href="<?php echo $this->base; ?>/accesses/edit/deny/'+aData[0]+'/'+roleId+'"';
-    sOut += 'onclick="return changeConfirmed(&quot;'+aData[1]+'&quot;)">Deny All</a>';
+    sOut += ' onclick="return changePermission(this, &quot;'+aData[1]+'&quot;)">Deny All</a>';
     sOut += '</li>';
 
     for (var i=0; i<4; i++) {
         sOut += '<li>';
         sOut += '<a href="<?php echo $this->base; ?>/accesses/edit/';
         sOut += actions[i].toLowerCase()+'/'+aData[0]+'/'+roleId+'/'+types[i].toLowerCase()+'"';
-        sOut += 'onclick="return changeConfirmed(&quot;'+aData[1]+'&quot;)">'+actions[i]+' '+types[i]+'</a>';
+        sOut += ' onclick="return changePermission(this, &quot;'+aData[1]+'&quot;)">'+actions[i]+' '+types[i]+'</a>';
         sOut += '</li>';
     }
 
@@ -77,10 +77,13 @@ function fnFormatDetails (oTable, nTr)
     return sOut;
 }
 
-function changeConfirmed(access)
+// Post the change that the link names, after a confirmation.
+function changePermission(link, access)
 {
-    var confirmed = confirm("Are you sure you want to change the access to "+access+"?");
-    return confirmed;
+    if (confirm("Are you sure you want to change the access to "+access+"?")) {
+        jQuery('<form method="post"></form>').attr('action', link.href).appendTo('body').submit();
+    }
+    return false;
 }
 
 jQuery(document).ready(function() {

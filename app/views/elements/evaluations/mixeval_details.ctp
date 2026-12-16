@@ -52,7 +52,7 @@ if ($details) {
                 $name = '';
                 if (isset($names)) {
                     $class = in_array($sub['evaluator'], $notInGroup) ? 'blue' : 'name';
-                    $name = '<label class='.$class.'>'.$names[$sub['evaluator']].':</label>';
+                    $name = '<label class='.$class.'>'.h((string) $names[$sub['evaluator']]).':</label>';
                 }
                 if ($type == '1') {
                     $grade = '<label class="grade">'.__('Grade:', true).' ';
@@ -86,7 +86,7 @@ if ($details) {
                         'name' => 'releaseComments[]',
                         'checked' => $sub['comment_release'], 
                     );
-                    $comment = ($instructorMode || $sub['comment_release']) ? $sub['question_comment'] : __('n/a', true);
+                    $comment = ($instructorMode || $sub['comment_release']) ? h((string) $sub['question_comment']) : __('n/a', true);
                     $check = $instructorMode && $viewReleaseBtns ? $form->checkbox($chkParam['name'], $chkParam) : '';
                     echo '<li>'.$name.$check.$comment.'</li>';
                 }

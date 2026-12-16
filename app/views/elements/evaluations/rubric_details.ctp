@@ -10,7 +10,7 @@ foreach ($result AS $evaluator => $row) {
     $class = in_array($evaluator, $notInGroup) ? ' class="blue" ' : ' ';
     // The rows of one evaluator: the marks, then the general comment.
     echo "<tbody data-evaluator-id='".(int) $evaluator."'>";
-    echo "<tr><td".$class."width='15%'>".$memberList[$evaluator]."</td>";
+    echo "<tr><td".$class."width='15%'>".h((string) $memberList[$evaluator])."</td>";
     $comment = array_pop($row);
     foreach ($row as $num => $grade) {
         $empty = $rubric['lom_max'];
@@ -42,7 +42,7 @@ foreach ($result AS $evaluator => $row) {
             echo $form->checkbox($chkParam['name'], $chkParam);
         }
         echo "<strong>".__('Comment:', true)." </strong>";
-        echo $grade["comment"];
+        echo h((string) $grade["comment"]);
         echo "</td>";
     }
     echo "</tr>";
@@ -58,7 +58,7 @@ foreach ($result AS $evaluator => $row) {
     if ($viewReleaseBtns) {
         echo $form->checkbox($checkParam['name'], $checkParam);
     }
-    echo $comment['comment'];
+    echo h((string) $comment['comment']);
     echo "<br><br></td></tr>";
     echo '</tbody>';
 }

@@ -21,6 +21,10 @@ test('a user can log in, see the home page and log out', async ({ page }) => {
     nav(page).getByRole('link', { name: FULL_NAMES.superAdmin, exact: true })
   ).toBeVisible();
 
+  // Scripts on the page cannot read the session cookie.
+  const session = (await page.context().cookies()).find(({ name }) => name === 'IPEER');
+  expect(session?.httpOnly).toBe(true);
+
   await page.getByRole('link', { name: 'Logout' }).click();
 
   await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();

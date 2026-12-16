@@ -46,7 +46,7 @@
                     <?php endif;?>
                     </td>
 
-                    <td width="30%"><?php echo $member['full_name']?></td>
+                    <td width="30%"><?php echo h((string) $member['full_name'])?></td>
 
                     <td width="100">
                     <?php
@@ -80,7 +80,7 @@
                 }
               }
             } else {
-              echo $response['response_text'].' ';
+              echo h((string) $response['response_text']).' ';
             }
             ?>
 
