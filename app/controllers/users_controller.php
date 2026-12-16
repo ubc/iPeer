@@ -467,7 +467,7 @@ class UsersController extends AppController
      * @return void
      * */
     private function _initEditFormEnv($userId) {
-        $this->_initFormEnv();
+        $this->_initFormEnv((int) $userId);
 
         // set this user's role
         $user = $this->User->findById($userId);
@@ -484,15 +484,23 @@ class UsersController extends AppController
             $coursesId[$course['id']] = 4; // tutor = 4
         }
         $this->set('coursesSelected', $coursesId);
+
+        // Keep the option when the user already has this course role, or the
+        // select would show "none".
+        if (!isset($this->viewVars['roleOptions'][3]) && !in_array(3, $coursesId)) {
+            unset($this->viewVars['courseLevelRoles'][3]);
+        }
     }
 
     /**
      * Set the variables needed to fill in form elements on the add and edit
      * user forms.
      *
+     * @param int|null $userId the user being edited, null for a new user
+     *
      * @return void
      * */
-    private function _initFormEnv()
+    private function _initFormEnv(?int $userId = null)
     {
         // get the courses that this user is allowed access to
         $coursesOptions = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'list');
@@ -502,8 +510,105 @@ class UsersController extends AppController
         $this->set('courseLevelRoles', array( 0 => 'none', 3 => 'instructor', 4 => 'tutor', 5 => 'student'));
 
         $this->set('roleOptions', $this->AccessControl->getEditableRoles());
-        $this->set('faculties', $this->User->Faculty->find('list',
-            array('order' => 'Faculty.name ASC')));
+        $this->set('faculties', $this->_selectableFaculties($userId));
+    }
+
+    /**
+     * The User fields of the form, trimmed.
+     *
+     * @param string[] $allowed names of the form fields
+     *
+     * @return array<string, string>
+     */
+    private function _postedUserFields(array $allowed): array
+    {
+        $posted = array_intersect_key($this->data['User'] ?? [], array_flip($allowed));
+        return array_map('trim', array_filter($posted, 'is_string'));
+    }
+
+    /**
+     * The faculties of a user.
+     *
+     * @param mixed $userId user id
+     *
+     * @return array faculty ids
+     */
+    private function _facultyIds($userId): array
+    {
+        return array_values($this->UserFaculty->find('list', [
+            'conditions' => ['UserFaculty.user_id' => $userId],
+            'fields' => ['UserFaculty.id', 'UserFaculty.faculty_id'],
+        ]));
+    }
+
+    /**
+     * The options of the faculty field. Super admins choose from all
+     * faculties. Faculty admins choose from their own, and only for a user who
+     * has no faculty yet. The form has no faculty field when this is empty.
+     *
+     * @param int|null $userId the user being edited, null for a new user
+     *
+     * @return array faculty id => name
+     */
+    private function _selectableFaculties(?int $userId): array
+    {
+        $options = ['order' => 'Faculty.name ASC'];
+        if (!User::hasPermission('functions/superadmin')) {
+            $own = User::hasPermission('functions/user/admin') ? $this->_facultyIds(User::get('id')) : [];
+            if (!$own || ($userId !== null && $this->_facultyIds($userId))) {
+                return [];
+            }
+            $options['conditions'] = ['Faculty.id' => $own];
+        }
+        return $this->User->Faculty->find('list', $options);
+    }
+
+    /**
+     * The selected faculties, in the format that User::save() expects. Empty
+     * when the save leaves the faculties of the user as they are.
+     *
+     * @param int|null $userId the user being edited, null for a new user
+     *
+     * @return array
+     */
+    private function _postedFaculties(?int $userId = null): array
+    {
+        if ($userId !== null) {
+            $keep = User::hasPermission('functions/superadmin')
+                ? !isset($this->data['Faculty'])
+                : (bool) $this->_facultyIds($userId);
+            if ($keep) {
+                return [];
+            }
+        }
+        $posted = (array) ($this->data['Faculty']['Faculty'] ?? []);
+        $selectable = array_keys($this->_selectableFaculties($userId));
+        // User::beforeValidate() needs the key to require a faculty for
+        // instructors and admins.
+        return ['Faculty' => ['Faculty' => array_values(array_intersect($selectable, $posted))]];
+    }
+
+    /**
+     * Validate the role and the courses selected in the form.
+     *
+     * @param mixed    $roleId      the primary role
+     * @param array    $courseIds   course ids
+     * @param int|null $currentRole the role the user already has, null for a new user
+     *
+     * @return string|null the error message, or null when valid
+     */
+    private function _checkRoleAndCourses($roleId, array $courseIds, ?int $currentRole = null): ?string
+    {
+        $roleId = filter_var($roleId, FILTER_VALIDATE_INT);
+        if ($roleId === false
+            || ($roleId !== $currentRole && !isset($this->AccessControl->getEditableRoles()[$roleId]))) {
+            return __('Error: You do not have permission to give this role.', true);
+        }
+        $accessible = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'list');
+        if (array_diff($courseIds, array_keys($accessible))) {
+            return __('Error: You do not have permission to change the enrolment in this course.', true);
+        }
+        return null;
     }
 
     /**
@@ -528,16 +633,10 @@ class UsersController extends AppController
         $ret = array('Enrolment' => array());
         $roleDefault = $this->Role->getDefaultId();
         $tutorRole = $this->Role->field('id', array('name'=>'tutor'));
-        $ownRole = $this->User->getRoleId($this->Auth->user('id'));
         if (!isset($courses)) {
             return $ret;
         }
         foreach ($courses as $id) {
-            if ($wantedRole < $ownRole) {
-                // trying to create a user with higher access than yourself
-                $this->Session->setFlash('Invalid role permission');
-                return;
-            }
             if ($wantedRole == $roleDefault) {
                 // we should add this user as a student
                 $ret['Enrolment'][]['UserEnrol']['course_id'] = $id;
@@ -576,28 +675,39 @@ class UsersController extends AppController
 
         // save the data which involves:
         if ($this->data) {
-            $this->data['User'] = array_map('trim', $this->data['User']);
-            $submit = $this->data['Form']['save'];
-            unset($this->data['Form']);
-            // create the enrolment entry depending on if instructor or student
-            // and also convert it into a CakePHP dark magic friendly format
-            if (!empty($this->data['Courses']['id'])) {
-                $enrolments = $this->_convertCourseEnrolment(
-                    $this->data['Courses']['id'],
-                    $this->data['Role']['RolesUser']['role_id']
-                );
-            } else {
-                $enrolments = array('Enrolment' => array());
+            $submit = $this->data['Form']['save'] ?? 'Save';
+            $roleId = $this->data['Role']['RolesUser']['role_id'] ?? null;
+            $courseIds = array_filter((array) ($this->data['Courses']['id'] ?? []));
+            $error = $this->_checkRoleAndCourses($roleId, $courseIds);
+            if ($error !== null) {
+                CakeLog::write('warning', sprintf('User add refused for user %d: %s', User::get('id'), $error));
+                $this->Session->setFlash($error);
+                $this->redirect('add' . (is_null($courseId) ? '' : '/' . $courseId));
+                return;
             }
 
-            $this->data = array_merge($this->data, $enrolments);
+            // Convert the course ids to the nested format that User::save() expects,
+            // as student, tutor or instructor enrolments depending on the role.
+            $enrolments = $this->_convertCourseEnrolment($courseIds, (int) $roleId);
 
             // Now we add in the password
             $password = $this->PasswordGenerator->generate();
-            $this->data['User']['password'] = Security::hash($password, null, true);
 
-            // Now we actually attempt to save the data
-            if ($ret = $this->User->save($this->data)) {
+            $user = $this->_postedUserFields([
+                'username', 'first_name', 'last_name', 'email',
+                'send_email_notification', 'title', 'student_no',
+            ]);
+            $user += ['username' => '', 'send_email_notification' => '0', 'email' => ''];
+            $user['password'] = Security::hash($password, null, true);
+            $save = [
+                'User' => $user,
+                'Role' => ['RolesUser' => ['role_id' => (int) $roleId]],
+            ] + $this->_postedFaculties() + $enrolments;
+
+            $this->User->create(false);
+            if ($ret = $this->User->save($save)) {
+                CakeLog::write('info', sprintf('User %d created user %d with role %d',
+                    User::get('id'), $this->User->id, $roleId));
                 // if the user added is a super admin
                 if ($ret['Role']['RolesUser']['role_id'] == '1') {
                     $userId = $this->User->getLastInsertID();
@@ -753,14 +863,16 @@ class UsersController extends AppController
         $instructors = $this->User->getInstructorCourses($userId);
         $role = $this->User->getRoleName($userId);
 
-        if (!$this->User->findById($userId)) {
+        if (!ctype_digit((string) $userId) || !$this->User->findById($userId)) {
             $this->Session->setFlash(__('Error: This user does not exist.', true));
             $this->redirect($this->referer());
+            return;
         }
 
         if (!User::hasPermission('functions/user')) {
             $this->Session->setFlash(__('Error: You do not have permission to edit users.', true));
             $this->redirect('/home');
+            return;
         }
 
         if (!User::hasPermission('functions/user/'.$role, 'update')) {
@@ -770,32 +882,84 @@ class UsersController extends AppController
             } else {
                 $this->redirect('goToClassList/'.$courseId);
             }
+            return;
+        }
+
+        // super admins can edit all users
+        // faculty admins can edit all students and tutors, and the admins and
+        // instructors of their faculties
+        // instructors can only edit students and tutors in their course(s)
+        if (!User::hasPermission('controllers/departments')) {
+            // instructors
+            $courses = User::getMyCourseList();
+            $models = array('UserTutor', 'UserEnrol');
+            $accessibleUsers = array();
+
+            foreach ($models as $model) {
+                $users = $this->$model->find('list', array(
+                    'conditions' => array('course_id' => array_keys($courses)),
+                    'fields' => array('user_id')
+                ));
+                $accessibleUsers = array_merge($accessibleUsers, $users);
+            }
+
+            if (!in_array($userId, $accessibleUsers)) {
+                $this->Session->setFlash(__('Error: You do not have permission to edit this user', true));
+                if (is_null($courseId)) {
+                    $this->redirect('index');
+                } else {
+                    $this->redirect('goToClassList/'.$courseId);
+                }
+                return;
+            }
+        } elseif (!User::hasPermission('functions/superadmin')
+            && in_array($role, ['admin', 'instructor'], true)
+            && !array_intersect($this->_facultyIds(User::get('id')), $this->_facultyIds($userId))) {
+            $this->Session->setFlash(__('Error: You do not have permission to edit this user', true));
+            $this->redirect(is_null($courseId) ? 'index' : 'goToClassList/'.$courseId);
+            return;
         }
 
         // save the data which involves:
         if ($this->data) {
-            $this->data['User'] = array_map('trim', $this->data['User']);
+            $currentRole = (int) $this->User->getRoleId($userId);
+            $roleId = $this->data['Role']['RolesUser']['role_id'] ?? $currentRole;
+            $postedCourses = (array) ($this->data['CourseEnroll'] ?? []);
 
-            // add list of courses the user is enrolled in but the logged
-            // in user does not have access to
-            $hiddenCourses = $this->_notUnenrolCourses($this->Auth->user('id'), $userId);
             // create a map of existing course enrolment, course id => role id
             $courseEnrol = [];
             foreach ($enrolCourses as $course) $courseEnrol[$course] = 5;
             foreach ($tutorCourses as $course) $courseEnrol[$course] = 4;
             foreach ($instructors as $course) $courseEnrol[$course] = 3;
+
+            // Validate before the first enrolment change is made.
+            // The form posts every course it listed, so keep only the changes.
+            $postedCourses = array_filter($postedCourses,
+                fn($newRole, $course) => $newRole != ($courseEnrol[$course] ?? 0), ARRAY_FILTER_USE_BOTH);
+            $canGiveInstructor = isset($this->AccessControl->getEditableRoles()[3]);
+            $error = $this->_checkRoleAndCourses($roleId, array_keys($postedCourses), $currentRole);
+            foreach ($postedCourses as $newRole) {
+                if (!in_array($newRole, $canGiveInstructor ? ['0', '3', '4', '5'] : ['0', '4', '5'])) {
+                    $error ??= __('Error: You do not have permission to give this role.', true);
+                }
+            }
+            if ($error !== null) {
+                CakeLog::write('warning', sprintf('Edit of user %d refused for user %d: %s',
+                    $userId, User::get('id'), $error));
+                $this->Session->setFlash($error);
+                $this->redirect('edit/' . $userId . (is_null($courseId) ? '' : '/' . $courseId));
+                return;
+            }
+            $roleId = (int) $roleId;
+
             // NOTE: In previous implementation, sysadmins can mistakenly
             // unenrol users when editing a user. This is because it required
             // every submit to contain every enrolment and this stopped
             // happening at around 1k courses.  To avoid this, this new
             // implementation only modify enrolments that are actually sent in
             // the submit.
-            foreach ($this->data['CourseEnroll'] as $course => $newRole) {
-                if (in_array($course, $hiddenCourses)) {
-                    // logged in user isn't allowed to edit enrolment for course
-                    continue;
-                }
-                elseif (isset($courseEnrol[$course])) {
+            foreach ($postedCourses as $course => $newRole) {
+                if (isset($courseEnrol[$course])) {
                     // modify existing enrolment
                     $oldRole = $courseEnrol[$course];
                     if ($oldRole != $newRole) {
@@ -840,22 +1004,35 @@ class UsersController extends AppController
                 }
             }
 
-            unset($this->data['CourseEnroll']); //unset to avoid confusing CakePHP model insertion
-
-            // combine the query data
-            $this->data = array_merge($this->data,
-                                      $this->_convertCourseEnrolment($newInstructorCourses,3),
-                                      $this->_convertCourseEnrolment($newTutorCourses,4),
-                                      $this->_convertCourseEnrolment($newStudentCourses,5)
-                                     );
-
             // upgrade to instructor, but don't downgrade
-            if(!empty($newInstructorCourses) && $this->data['Role']['RolesUser']['role_id'] > 3) {
-                $this->data['Role']['RolesUser']['role_id'] = 3;
+            if (!empty($newInstructorCourses) && $roleId > 3 && $canGiveInstructor) {
+                $roleId = 3;
             }
 
+            $fields = ['first_name', 'last_name', 'email', 'title', 'student_no'];
+            if (User::hasPermission('functions/viewusername')) {
+                $fields[] = 'username';
+            }
+            $save = array_merge(
+                [
+                    'User' => ['id' => $userId] + $this->_postedUserFields($fields),
+                    'Role' => ['RolesUser' => ['role_id' => $roleId]],
+                ],
+                $this->_postedFaculties((int) $userId),
+                $this->_convertCourseEnrolment($newInstructorCourses, 3),
+                $this->_convertCourseEnrolment($newTutorCourses, 4),
+                $this->_convertCourseEnrolment($newStudentCourses, 5)
+            );
+            // The form is shown again after the save.
+            $this->data['User']['id'] = $userId;
+            $this->data['Role']['RolesUser']['role_id'] = $roleId;
+
             // Now we actually attempt to save the data
-            if ($this->User->save($this->data)) {
+            if ($this->User->save($save)) {
+                if ($roleId !== $currentRole) {
+                    CakeLog::write('info', sprintf('User %d changed the role of user %d from %d to %d',
+                        User::get('id'), $userId, $currentRole, $roleId));
+                }
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
                 // course id given - assume an instructor
@@ -877,32 +1054,6 @@ class UsersController extends AppController
 
         // not saving, need to load data for forms to fill in
         $this->data = $this->User->read(null, $userId);
-
-        // super admins and faculty admins can edit all users
-        // instructors can only edit students and tutors in their course(s)
-        if (!User::hasPermission('controllers/departments')) {
-            // instructors
-            $courses = User::getMyCourseList();
-            $models = array('UserTutor', 'UserEnrol');
-            $accessibleUsers = array();
-
-            foreach ($models as $model) {
-                $users = $this->$model->find('list', array(
-                    'conditions' => array('course_id' => array_keys($courses)),
-                    'fields' => array('user_id')
-                ));
-                $accessibleUsers = array_merge($accessibleUsers, $users);
-            }
-
-            if (!in_array($userId, $accessibleUsers)) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this user', true));
-                if (is_null($courseId)) {
-                    $this->redirect('index');
-                } else {
-                    $this->redirect('goToClassList/'.$courseId);
-                }
-            }
-        }
     }
 
     /**
@@ -2083,40 +2234,6 @@ class UsersController extends AppController
         );
 
         return $updated;
-    }
-
-    /**
-     * helper function for users/edit, to not unenrol the user being edited from
-     * courses the logged user don't have access to
-     *
-     * @param int $editor
-     * @param int $userId
-     *
-     * @return array of courses to not unenrol
-     */
-    private function _notUnenrolCourses($editor, $userId)
-    {
-        $editor = $this->User->findById($editor);
-        $user = $this->User->findById($userId);
-        $editorCourses = array();
-        $userCourses = array();
-
-        // user's list of courses
-        foreach ($user['Course'] as $course) {
-            $userCourses[] = $course['id'];
-        }
-        foreach ($user['Enrolment'] as $course) {
-            $userCourses[] = $course['id'];
-        }
-        foreach ($user['Tutor'] as $course) {
-            $userCourses[] = $course['id'];
-        }
-
-        // get editor's list of courses
-        $editorCourses = $this->Course->getAccessibleCourses(User::get('id'),
-            User::getCourseFilterPermission(), 'list');
-
-        return array_diff($userCourses, array_keys($editorCourses));
     }
 
     /**

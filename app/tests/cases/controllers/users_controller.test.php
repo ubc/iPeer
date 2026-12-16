@@ -442,4 +442,302 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertFalse(in_array('/users/resetPassword/5', $urls));
         $this->assertFalse(in_array('/users/resetPasswordWithoutEmail/5', $urls));
     }
+
+    private function postUserForm(string $url, string $username, array $data): void
+    {
+        // Drop the cached permissions of the user before.
+        unset($_SESSION['ipeerSession']);
+        $this->loginAs($username);
+        $this->testAction($url, ['fixturize' => true, 'method' => 'post', 'data' => $data]);
+    }
+
+    private function flashText(): ?string
+    {
+        $message = $this->controller->Session->read('Message.flash');
+        return $message['message'] ?? null;
+    }
+
+    private function roleOf($id): int
+    {
+        return (int) ClassRegistry::init('User')->getRoleId($id);
+    }
+
+    private function isInCourse(string $model, $userId, $courseId): bool
+    {
+        return ClassRegistry::init($model)->find('count', [
+            'conditions' => ["$model.user_id" => $userId, "$model.course_id" => $courseId],
+        ]) > 0;
+    }
+
+    /**
+     * instructor1 teaches course 1, and redshirt0001 (user 5) is in it.
+     */
+    public function testEditSavesOnlyTheUserInTheUrl()
+    {
+        $this->postUserForm('/users/edit/5', 'instructor1', [
+            'User' => [
+                'id' => '1', 'first_name' => ' Edna ', 'username' => 'renamed',
+                'record_status' => 'I', 'password' => 'x',
+            ],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'CourseEnroll' => ['1' => '5'],
+            'Faculty' => ['Faculty' => ['1']],
+            'Group' => ['Group' => ['2']],
+        ]);
+
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $root = $this->storedUser(1);
+        $this->assertEqual($root['username'], 'root');
+        $this->assertNotEqual($root['first_name'], 'Edna');
+        $this->assertEqual($this->roleOf(1), 1);
+
+        $student = $this->storedUser(5);
+        $this->assertEqual($student['first_name'], 'Edna');
+        // Instructors do not see the username field.
+        $this->assertEqual($student['username'], 'redshirt0001');
+        $this->assertEqual($student['record_status'], 'A');
+        $this->assertNotEqual($student['password'], 'x');
+        $this->assertEqual($this->roleOf(5), 5);
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 1));
+        $this->assertFalse(ClassRegistry::init('GroupsMembers')->find('count', [
+            'conditions' => ['user_id' => 5, 'group_id' => 2],
+        ]));
+        $this->assertFalse(ClassRegistry::init('UserFaculty')->find('count', [
+            'conditions' => ['UserFaculty.user_id' => 5],
+        ]));
+    }
+
+    public function testEditRefusesUserOutsideTheInstructorsCourses()
+    {
+        // redshirt0005 (user 9) is in course 2 only.
+        $this->postUserForm('/users/edit/9', 'instructor1', [
+            'User' => ['id' => '9', 'first_name' => 'Changed'],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'CourseEnroll' => ['1' => '5'],
+        ]);
+
+        $this->assertEqual($this->flashText(), 'Error: You do not have permission to edit this user');
+        $this->assertNotEqual($this->storedUser(9)['first_name'], 'Changed');
+        $this->assertFalse($this->isInCourse('UserEnrol', 9, 1));
+    }
+
+    public function testEditRefusesRolesTheEditorCannotGive()
+    {
+        // admin1 is user 34.
+        foreach ([['instructor1', 5, '1'], ['instructor1', 5, '3'], ['admin1', 34, '1'], ['root', 5, '99']] as [$editor, $id, $role]) {
+            $before = $this->roleOf($id);
+            $this->postUserForm("/users/edit/$id", $editor, [
+                'User' => ['id' => (string) $id, 'first_name' => 'Changed'],
+                'Role' => ['RolesUser' => ['role_id' => $role]],
+            ]);
+
+            $this->assertEqual($this->flashText(), 'Error: You do not have permission to give this role.');
+            $this->assertEqual($this->roleOf($id), $before);
+            $this->assertNotEqual($this->storedUser($id)['first_name'], 'Changed');
+        }
+    }
+
+    public function testEditRefusesCourseChangesTheEditorCannotMake()
+    {
+        // instructor1 teaches course 1 only. Course role 3 is instructor.
+        $attempts = [
+            [['2' => '5'], 'Error: You do not have permission to change the enrolment in this course.'],
+            [['1' => '3'], 'Error: You do not have permission to give this role.'],
+            [['1' => '1'], 'Error: You do not have permission to give this role.'],
+        ];
+        foreach ($attempts as [$courses, $expected]) {
+            $this->postUserForm('/users/edit/5', 'instructor1', [
+                'User' => ['id' => '5', 'first_name' => 'Changed'],
+                'Role' => ['RolesUser' => ['role_id' => '5']],
+                'CourseEnroll' => $courses,
+            ]);
+
+            $this->assertEqual($this->flashText(), $expected);
+            $this->assertNotEqual($this->storedUser(5)['first_name'], 'Changed');
+            $this->assertEqual($this->roleOf(5), 5);
+            $this->assertTrue($this->isInCourse('UserEnrol', 5, 1));
+            $this->assertFalse($this->isInCourse('UserEnrol', 5, 2));
+            $this->assertFalse($this->isInCourse('UserCourse', 5, 1));
+        }
+    }
+
+    /**
+     * redshirt0003 (user 7) is also in course 2, which instructor1 cannot
+     * see. A save must keep that enrolment.
+     */
+    public function testEditKeepsEnrolmentsTheEditorCannotSee()
+    {
+        $this->postUserForm('/users/edit/7', 'instructor1', [
+            'User' => ['id' => '7', 'first_name' => 'Changed'],
+            'Role' => ['RolesUser' => ['role_id' => '4']],
+            'CourseEnroll' => ['1' => '4'],
+        ]);
+
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertEqual($this->roleOf(7), 4);
+        $this->assertTrue($this->isInCourse('UserTutor', 7, 1));
+        $this->assertFalse($this->isInCourse('UserEnrol', 7, 1));
+        $this->assertTrue($this->isInCourse('UserEnrol', 7, 2));
+    }
+
+    /**
+     * The form posts a row for every course it listed. Course 3 is inactive,
+     * as if it was deactivated while the form was open.
+     */
+    public function testEditIgnoresUnchangedCoursesThatAreNoLongerListed()
+    {
+        $this->postUserForm('/users/edit/5', 'root', [
+            'User' => ['id' => '5', 'first_name' => 'Edna'],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'CourseEnroll' => ['1' => '5', '3' => '0'],
+        ]);
+
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertEqual($this->storedUser(5)['first_name'], 'Edna');
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 1));
+    }
+
+    public function testEditBySuperAdminChangesUsernameAndRaisesTheRole()
+    {
+        $this->postUserForm('/users/edit/5', 'root', [
+            'User' => ['id' => '5', 'username' => 'renamed'],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'CourseEnroll' => ['4' => '3'],
+            'Faculty' => ['Faculty' => ['1']],
+        ]);
+
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertEqual($this->storedUser(5)['username'], 'renamed');
+        $this->assertEqual($this->roleOf(5), 3);
+        $this->assertTrue($this->isInCourse('UserCourse', 5, 4));
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 1));
+        $this->assertEqual(ClassRegistry::init('UserFaculty')->find('count', [
+            'conditions' => ['UserFaculty.user_id' => 5],
+        ]), 1);
+    }
+
+    private function facultiesOf($id): array
+    {
+        $ids = array_map('intval', array_values(ClassRegistry::init('UserFaculty')->find('list', [
+            'conditions' => ['UserFaculty.user_id' => $id],
+            'fields' => ['UserFaculty.id', 'UserFaculty.faculty_id'],
+        ])));
+        sort($ids);
+        return $ids;
+    }
+
+    /**
+     * admin1 (user 34) is in faculty 1, and instructor2 (user 3) in 1 and 2.
+     */
+    public function testEditByFacultyAdminKeepsTheFaculties()
+    {
+        foreach ([34 => '2', 3 => '3'] as $id => $role) {
+            $before = $this->facultiesOf($id);
+            $this->postUserForm("/users/edit/$id", 'admin1', [
+                'User' => ['id' => (string) $id, 'first_name' => 'Changed'],
+                'Role' => ['RolesUser' => ['role_id' => $role]],
+                'Faculty' => ['Faculty' => ['2']],
+            ]);
+
+            $this->assertEqual($this->flashText(), 'User successfully updated!');
+            $this->assertEqual($this->storedUser($id)['first_name'], 'Changed');
+            $this->assertEqual($this->facultiesOf($id), $before);
+        }
+    }
+
+    /**
+     * admin1 (user 34) and instructor1 (user 2) are in faculty 1 only, and
+     * admin2 (user 38) is in faculty 2 only. Students have no faculty.
+     */
+    public function testEditByFacultyAdminOfAnotherFaculty()
+    {
+        foreach ([['admin1', 38, '2'], ['admin2', 2, '3']] as [$editor, $id, $role]) {
+            $this->postUserForm("/users/edit/$id", $editor, [
+                'User' => ['id' => (string) $id, 'first_name' => 'Changed'],
+                'Role' => ['RolesUser' => ['role_id' => $role]],
+            ]);
+
+            $this->assertEqual($this->flashText(), 'Error: You do not have permission to edit this user');
+            $this->assertNotEqual($this->storedUser($id)['first_name'], 'Changed');
+        }
+
+        $this->postUserForm('/users/edit/5', 'admin2', [
+            'User' => ['id' => '5', 'first_name' => 'Changed'],
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+        ]);
+        $this->assertEqual($this->storedUser(5)['first_name'], 'Changed');
+    }
+
+    /**
+     * An instructor needs a faculty. For a user without one, a faculty admin
+     * picks from their own.
+     */
+    public function testFacultyAdminGivesTheFirstFaculty()
+    {
+        $promote = fn($faculties) => $this->postUserForm('/users/edit/5', 'admin1', [
+            'User' => ['id' => '5'],
+            'Role' => ['RolesUser' => ['role_id' => '3']],
+            'Faculty' => ['Faculty' => $faculties],
+        ]);
+        $promote(['2']);
+        $this->assertEqual($this->flashText(), 'Error: Unable to update user.');
+        $this->assertEqual($this->roleOf(5), 5);
+        $promote(['1', '2']);
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertEqual($this->roleOf(5), 3);
+        $this->assertEqual($this->facultiesOf(5), [1]);
+
+        $this->postUserForm('/users/add', 'admin1',
+            $this->newUser([], '3', []) + ['Faculty' => ['Faculty' => ['2']]]);
+        $this->assertEqual($this->flashText(), 'Error: Unable to create user.');
+        $this->postUserForm('/users/add', 'admin1',
+            $this->newUser([], '3', []) + ['Faculty' => ['Faculty' => ['1', '2']]]);
+        $created = ClassRegistry::init('User')->getByUsername('newuser');
+        $this->assertEqual($this->facultiesOf($created['User']['id']), [1]);
+    }
+
+    private function newUser(array $user, string $role, array $courses): array
+    {
+        return [
+            'User' => $user + [
+                'username' => 'newuser', 'first_name' => 'New', 'last_name' => 'User',
+                'email' => '', 'send_email_notification' => '0',
+            ],
+            'Role' => ['RolesUser' => ['role_id' => $role]],
+            'Courses' => ['id' => $courses],
+            'Form' => ['save' => 'Save'],
+        ];
+    }
+
+    public function testAddCreatesANewUserOnly()
+    {
+        $this->postUserForm('/users/add/1', 'instructor1',
+            $this->newUser(['id' => '5', 'record_status' => 'I'], '5', ['1']));
+
+        $this->assertEqual($this->storedUser(5)['username'], 'redshirt0001');
+        $created = ClassRegistry::init('User')->getByUsername('newuser');
+        $this->assertNotEqual($created['User']['id'], 5);
+        $this->assertEqual($created['User']['record_status'], 'A');
+        $this->assertEqual($this->roleOf($created['User']['id']), 5);
+        $this->assertTrue($this->isInCourse('UserEnrol', $created['User']['id'], 1));
+    }
+
+    public function testAddRefusesRolesAndCoursesTheEditorCannotGive()
+    {
+        $attempts = [
+            ['instructor1', '1', [], 'Error: You do not have permission to give this role.'],
+            ['instructor1', '3', ['1'], 'Error: You do not have permission to give this role.'],
+            ['admin1', '1', ['1'], 'Error: You do not have permission to give this role.'],
+            ['instructor1', '0', ['1'], 'Error: You do not have permission to give this role.'],
+            ['instructor1', '0.5', ['1'], 'Error: You do not have permission to give this role.'],
+            ['instructor1', '5.5', ['1'], 'Error: You do not have permission to give this role.'],
+            ['instructor1', '5', ['1', '2'], 'Error: You do not have permission to change the enrolment in this course.'],
+        ];
+        foreach ($attempts as [$editor, $role, $courses, $expected]) {
+            $this->postUserForm('/users/add', $editor, $this->newUser([], $role, $courses));
+
+            $this->assertEqual($this->flashText(), $expected);
+            $this->assertFalse(ClassRegistry::init('User')->getByUsername('newuser'));
+        }
+    }
 }
