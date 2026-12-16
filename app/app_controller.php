@@ -330,6 +330,12 @@ class AppController extends Controller
                 }
             }
 
+            // updateAll() leaves the modified date and updater as they are.
+            $this->User->updateAll(
+                ['User.last_login' => "'" . date('Y-m-d H:i:s') . "'"],
+                ['User.id' => User::get('id')]
+            );
+
             $this->AccessControl->loadPermissions();
             $this->SysParameter->reload();
             //TODO logging!

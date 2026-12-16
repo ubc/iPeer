@@ -1,10 +1,11 @@
 import { expect, test } from '../support/test';
-import { flashMessage, goodMessage, login } from '../support/helpers';
-import { COURSES, FACULTIES, STUDENTS, USERS } from '../support/seed';
+import { expectAccessDenied, flashMessage, goodMessage, login } from '../support/helpers';
+import { COURSES, FACULTIES, ROLES, STUDENTS, USERS } from '../support/seed';
 import { classListUserId, expectInClassList } from '../support/users';
-import { USER } from '../support/messages';
+import { ACCESS, USER } from '../support/messages';
 
-// The add and edit user forms, as an instructor and a faculty admin see them.
+// The add and edit user forms, as an instructor and a faculty admin see them,
+// and that students and tutors do not get them.
 
 const COURSE = COURSES.mech328.id; // taught by instructor1
 
@@ -56,3 +57,29 @@ test('a faculty admin picks from their own faculty, for users without one', asyn
     'Error: You do not have permission to edit this user'
   );
 });
+
+for (const username of [STUDENTS.alex.username, USERS.tutor]) {
+  test(`${username} cannot open or post the user forms`, async ({ page }) => {
+    await login(page, username);
+    const editPath = `/users/edit/${STUDENTS.ed.id}`;
+
+    for (const path of ['/users/add', editPath]) {
+      await page.goto(path);
+      await expectAccessDenied(page);
+    }
+
+    const response = await page.request.post(editPath, {
+      headers: { Referer: page.url() },
+      form: {
+        'data[User][id]': STUDENTS.ed.id,
+        'data[User][first_name]': 'Changed',
+        'data[Role][RolesUser][role_id]': ROLES.student,
+      },
+    });
+    expect(await response.text()).toContain(ACCESS.deniedStart);
+
+    await login(page, USERS.superAdmin);
+    await page.goto(editPath);
+    await expect(page.getByLabel('First Name')).toHaveValue('Ed');
+  });
+}

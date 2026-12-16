@@ -165,6 +165,18 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
         }
     }
 
+    function testLoginSetsOnlyTheLastLoginDate()
+    {
+        $user = fn() => ClassRegistry::init('User')->find('first', [
+            'conditions' => ['User.username' => 'root'], 'recursive' => -1,
+        ])['User'];
+        $before = $user();
+        $this->post($this->samlTestKit->buildResponse(['username' => 'root']));
+        $after = $user();
+        $this->assertTrue(abs(time() - strtotime((string) $after['last_login'])) < 60);
+        $this->assertEqual(['last_login' => $before['last_login']] + $after, $before);
+    }
+
     function testValidResponseLogsTheUserIn()
     {
         $url = $this->post($this->samlTestKit->buildResponse(['username' => 'root']));
