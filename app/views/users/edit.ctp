@@ -21,7 +21,7 @@ echo $this->Form->input(
     'after' => 'If the user is an instructor below, their primary role should match.'
   )
 );
-if (User::hasPermission('functions/user/admin', 'update')) {
+if (!empty($faculties)) {
     echo $this->Form->input('Faculty',
         array('label' => 'Faculty<br>(instructor/admin only)'));
 }

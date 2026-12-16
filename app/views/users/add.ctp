@@ -21,7 +21,7 @@ echo $this->Form->input(
     'options' => $roleOptions,
   )
 );
-if (User::hasPermission('functions/user/admin', 'create')) {
+if (!empty($faculties)) {
     echo $this->Form->input('Faculty',
         array('label' => 'Faculty (admins & instructors)'));
 }
