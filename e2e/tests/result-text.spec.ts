@@ -3,9 +3,10 @@ import type { TestDatabase } from '../support/db';
 import { login } from '../support/helpers';
 import { STUDENTS, USERS } from '../support/seed';
 
-// The result pages show the text of a student as they typed it.
+// The result pages show the text and the name of a student as they typed it.
 
 const TYPED = '<b id="typed">Great</b> work & "ideas" <3';
+const NAME = '<i class="typed-name">Ed</i> & "Co"';
 
 // The seed has submissions of Matt (user 7) about Ed (user 5) for events 1 to
 // 3, and survey answers of user 17 for event 5. User 7 is in survey group set
@@ -22,6 +23,11 @@ async function typeText({ connection }: TestDatabase): Promise<void> {
   await connection.query(
     'UPDATE evaluation_mixeval_details SET question_comment = ? WHERE question_comment IS NOT NULL',
     [TYPED]
+  );
+  await connection.query(
+    `UPDATE users JOIN roles_users ON roles_users.user_id = users.id
+        SET users.first_name = ? WHERE roles_users.role_id = 5`,
+    [NAME]
   );
   // The survey group page shows the answer to a text question.
   await connection.query("UPDATE questions SET type = 'S' WHERE id = 1");
@@ -58,5 +64,7 @@ for (const [name, username, path] of [
     await page.goto(path);
     await expect(page.locator('body')).toContainText(TYPED);
     await expect(page.locator('#typed')).toHaveCount(0);
+    await expect(page.locator('body')).toContainText(NAME);
+    await expect(page.locator('.typed-name')).toHaveCount(0);
   });
 }

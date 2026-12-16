@@ -18,7 +18,7 @@
 </tr>
 <?php foreach($data['Member'] as $user):?>
 <tr>
-    <td><?php echo $user['full_name']?></td>
+    <td><?php echo h((string) $user['full_name'])?></td>
     <?php if ($emailInterfaceEnabled ?? true): ?>
     <td><?php echo $html->link(
             __('Email to ', true).$user['full_name'],
@@ -26,8 +26,7 @@
                 'controller' => 'emailer',
                 'action' => 'write',
                 'U/'.$user['id']
-            ),
-            array('escape'=>false)
+            )
         )?></td>
     <?php endif; ?>
     <td><?php echo $html->link(

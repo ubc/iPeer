@@ -23,7 +23,7 @@ $commentReleased = $status['autoRelease'] || (isset($release)? $release['comment
                 $memberRubric = $row['EvaluationRubric']; ?>
                 <?php // One evaluation: the marks, then the general comment. ?>
                 <tbody>
-                <tr><td width='15%'><?php echo $membersList[$memberRubric['evaluatee']] ?></td>
+                <tr><td width='15%'><?php echo h((string) $membersList[$memberRubric['evaluatee']]) ?></td>
                 <?php foreach ($row['EvaluationRubricDetail'] as $detail) { ?>
                     <td valign="middle">
                     <!-- Points Detail -->

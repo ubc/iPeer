@@ -125,11 +125,11 @@ elseif (empty($disableSync)):
                                         <td <?php if(isset($user['justAdded']) && $user['justAdded']){ echo ' class="highlight-green"'; } ?>>
                                             <?php if ($user['isInCanvasCourse']) : ?>
                                                 <span title="<?php echo $user['username']; ?>">
-                                                    <?php echo $user['full_name']; ?>
+                                                    <?php echo h((string) $user['full_name']); ?>
                                                 </span>
                                             <?php else: ?>
                                                 <span class="disabled" title="<?php echo $user['username']; ?>">
-                                                    <?php echo $user['full_name'] . ' *'; ?>
+                                                    <?php echo h((string) $user['full_name']) . ' *'; ?>
                                                 </span>
                                             <?php endif; ?>
                                         </td>
@@ -188,11 +188,11 @@ elseif (empty($disableSync)):
                                         <td <?php if(isset($user['justAdded']) && $user['justAdded']){ echo ' class="highlight-green"'; } ?>>
                                             <?php if ($user['isIniPeer']) : ?>
                                                 <span title="<?php echo $user[$canvasUserKey]; ?>">
-                                                    <?php echo $user['full_name']; ?>
+                                                    <?php echo h((string) $user['full_name']); ?>
                                                 </span>
                                             <?php else: ?>
                                                 <span class="disabled" title="<?php echo $user[$canvasUserKey]; ?>">
-                                                    <?php echo $user['full_name'] . ' *'; ?>
+                                                    <?php echo h((string) $user['full_name']) . ' *'; ?>
                                                 </span>
                                             <?php endif; ?>
                                         </td>

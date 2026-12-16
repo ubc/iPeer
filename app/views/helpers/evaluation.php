@@ -91,7 +91,7 @@ class EvaluationHelper extends AppHelper
         foreach ($scoreRecords as $evaluteeId => $scores) {
             $tr = array();
             (in_array($evaluteeId, Set::extract($notInGroup, '/User/id'))) ? $class=array('class'=>'blue') : $class=array();
-            $tr[] = array($memberList[$evaluteeId], $class);
+            $tr[] = array(h((string) $memberList[$evaluteeId]), $class);
             foreach ($numberQuestions as $question) {
                 if (!in_array($question['question_num'], $required)) {
                     unset($scores[$question['question_num']]);
@@ -182,7 +182,7 @@ class EvaluationHelper extends AppHelper
         foreach ($scores as $userId => $score) {
             $user = array();
             in_array($userId, $notInGroup) ? $class=array('class' => 'blue') : $class=array();
-            $user[] = array($memberList[$userId], $class);
+            $user[] = array(h((string) $memberList[$userId]), $class);
             foreach ($score['grades'] as $criterion) {
                 $user[] = is_numeric($criterion) ? number_format($criterion, 2) : 'N/A';
             }
@@ -296,7 +296,7 @@ class EvaluationHelper extends AppHelper
         foreach ($status as $id => $details) {
             $row = array();
             $class = in_array($id, $notInGroup) ? array('class' => 'blue') : array();
-            $row[] = array($evaluatees[$id], $class);
+            $row[] = array(h((string) $evaluatees[$id]), $class);
             if ($details['release_status']['gradeRelease']) {
                 $row[] = '<input type="button" name="UnreleaseGrades" value="'.__('Unrelease Grades', true).'" onClick="location.href=\''.$this->webroot.$this->theme.'evaluations/markGradeRelease/'.$grpEventId.'/0/'.$id.'\'">';
             } else {

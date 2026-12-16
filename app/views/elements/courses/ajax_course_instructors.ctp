@@ -8,7 +8,7 @@
       <option value=''></option>
       <?php $is_empty_set = true;?>
     <?php endif;?>
-    <option value='<?php echo $user['id']?>'><?php echo $user['full_name']?></option>
+    <option value='<?php echo $user['id']?>'><?php echo h((string) $user['full_name'])?></option>
 	<?php endforeach;?>
   </select><br>
 

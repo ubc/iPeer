@@ -34,7 +34,7 @@ foreach ($questions as $question) {
         // responses
         $responders = "";
         foreach ($question['Response'] as $response) {
-            $responders .= $response['user_name']
+            $responders .= h((string) $response['user_name'])
                 . ', ';
         }
         $responders = trim($responders, ", ");
@@ -90,7 +90,7 @@ foreach ($students as $student) {
                 __('Not Submitted', true);
         }
         else {
-            $tmp[] = $student[$header];
+            $tmp[] = h((string) $student[$header]);
         }
     }
     $displayCells[] = $tmp;

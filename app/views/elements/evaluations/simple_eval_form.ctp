@@ -192,7 +192,7 @@
     </tr>
 <?php foreach ($groupMembers as $row): $user = $row['User'];?>
     <tr>
-        <td id="simple-member-<?php echo $user['id']?>"><?php echo $user['first_name'].' '.$user['last_name']?>
+        <td id="simple-member-<?php echo $user['id']?>"><?php echo h($user['first_name'].' '.$user['last_name'])?>
       <input type="hidden" name="memberIDs[]" value="<?php echo $user['id']?>"/></td>
       <td width="110">
         <table><tr>
