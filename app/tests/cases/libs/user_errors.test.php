@@ -42,6 +42,29 @@ class UserErrorsTestCase extends CakeTestCase
         $this->assertNull($db);
     }
 
+    function testDatabaseErrorIsLoggedWithoutTheValueWhenDebugIsOff()
+    {
+        $path = TMP . 'sql_error_' . uniqid() . DS;
+        mkdir($path);
+        CakeLog::config('sql_error_test', ['engine' => 'FileLog', 'path' => $path]);
+        $debug = Configure::read('debug');
+        Configure::write('debug', 0);
+        $db = ConnectionManager::getDataSource('default');
+        $result = $db->execute("SELECT secret_value FROM courses");
+        $duplicate = $db->execute("INSERT INTO courses (id, course) SELECT id, 'secret text' FROM courses LIMIT 1");
+        Configure::write('debug', $debug);
+        CakeLog::drop('sql_error_test');
+        $log = implode('', array_map('file_get_contents', glob($path . '*')));
+        array_map('unlink', glob($path . '*'));
+        rmdir($path);
+
+        $this->assertIdentical($result, false);
+        $this->assertIdentical($duplicate, false);
+        $this->assertPattern("/SQL error 1054 column 'secret_value'/", $log);
+        $this->assertPattern('/SQL error 1062/', $log);
+        $this->assertNoPattern('/secret text|PRIMARY/', $log);
+    }
+
     function testGuardErrorReportsErrorAndStops()
     {
         $guard = new MockGuardComponentForError();

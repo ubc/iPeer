@@ -265,6 +265,13 @@ class DboSource extends DataSource {
 
 		if ($this->error) {
 			$this->showQuery($sql);
+			if (Configure::read() == 0) {
+				// iPeer: showQuery() reports nothing without debug. The full
+				// message can hold the saved values, so log only the error
+				// number and the column.
+				preg_match('/column \'\w+\'/i', $this->error, $column);
+				CakeLog::write('warning', rtrim('SQL error ' . (int)$this->error . ' ' . ($column[0] ?? '')));
+			}
 			return false;
 		}
 		return $this->_result;

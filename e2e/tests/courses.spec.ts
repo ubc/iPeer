@@ -86,6 +86,15 @@ test('the Add Course form refuses an empty name, a duplicate name and an empty p
   await page.locator('#CourseCourse').fill('APSC 201');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(errorMessage(page)).toHaveText('A course with this name already exists');
+
+  // The form can fill in a Canvas title that is longer than the field allows.
+  await page.locator('#CourseCourse').fill('NEW 100');
+  await page.locator('#CourseTitle').evaluate((field: HTMLInputElement) => {
+    field.value = 'x'.repeat(81);
+  });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(errorMessage(page)).toHaveText('The title can be at most 80 characters.');
+  await expect(page.locator('#CourseTitle')).toHaveValue('x'.repeat(81));
 });
 
 test('an instructor who creates a course becomes its instructor by default', async ({ page }) => {
