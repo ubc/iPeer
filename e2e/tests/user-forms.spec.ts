@@ -83,3 +83,17 @@ for (const username of [STUDENTS.alex.username, USERS.tutor]) {
     await expect(page.getByLabel('First Name')).toHaveValue('Ed');
   });
 }
+
+test('the user page shows when the user last signed in', async ({ page }) => {
+  await login(page, USERS.superAdmin);
+  // The cell after the header, in the same row.
+  const lastSignedIn = page.locator('th', { hasText: 'Last Signed In' }).locator('+ td');
+
+  await page.goto(`/users/view/${STUDENTS.alex.id}`);
+  await expect(lastSignedIn).toHaveText('Unknown');
+
+  await login(page, STUDENTS.alex.username);
+  await login(page, USERS.superAdmin);
+  await page.goto(`/users/view/${STUDENTS.alex.id}`);
+  await expect(lastSignedIn).toHaveText(/^20\d\d-\d\d-\d\d \d\d:\d\d:\d\d$/);
+});

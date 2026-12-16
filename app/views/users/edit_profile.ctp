@@ -5,7 +5,9 @@ if (!$canEdit) {
 }
 $readonly = !$canEdit;
 echo $this->Form->create('User', array('id' => 'EditProfile', 'url' => array('action' => $this->action)));
-echo $this->Form->input('username', array('id' => 'username', 'size'=>'50', 'readonly' => true, 'label' => __('Username', true)));
+if (!($hideOwnUsername ?? false)) {
+    echo $this->Form->input('username', array('id' => 'username', 'size'=>'50', 'readonly' => true, 'label' => __('Username', true)));
+}
 echo $this->Form->input('first_name', array('size'=>'50', 'readonly' => $readonly, 'label' => __('First Name', true)));
 echo $this->Form->input('last_name', array('size'=>'50', 'readonly' => $readonly, 'label' => __('Last Name', true)));
 echo $this->Form->input('email', array('size'=>'50', 'after' => '', 'readonly' => $readonly, 'label' => __('Email', true)));

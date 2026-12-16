@@ -624,6 +624,126 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($message['message'], 'Error: Course does not exist or you do not have permission to view this course.');
     }
 
+    private function postCourse(string $url, string $username, array $data): void
+    {
+        $this->login = ['User' => ['username' => $username, 'password' => md5('ipeeripeer')]];
+        $this->testAction($url, ['fixturize' => true, 'method' => 'post', 'data' => $data]);
+    }
+
+    private function flashText(): string
+    {
+        return (string) $this->controller->Session->read('Message.flash')['message'];
+    }
+
+    private function courseTitle(int $id): string
+    {
+        return ClassRegistry::init('Course')->field('title', ['Course.id' => $id]);
+    }
+
+    /**
+     * The ids linked to a course, sorted: users, or departments.
+     */
+    private function linked(string $model, int $courseId, string $field = 'user_id'): array
+    {
+        $ids = ClassRegistry::init($model)->find('list', [
+            'conditions' => ["$model.course_id" => $courseId],
+            'fields' => [$field],
+        ]);
+        sort($ids);
+        return $ids;
+    }
+
+    function testEditSavesOnlyTheFormFieldsOfTheCourseInTheUrl()
+    {
+        $title = $this->courseTitle(2);
+        $instructors = $this->linked('UserCourse', 2);
+        $students = $this->linked('UserEnrol', 1);
+        $this->assertTrue(count($students) > 1);
+
+        $this->postCourse('/courses/edit/1', 'instructor1', [
+            'Course' => ['id' => '2', 'course' => 'MECH 328', 'title' => 'Changed', 'creator_id' => '2'],
+            'Instructor' => ['Instructor' => ['2']],
+            'Department' => ['Department' => ['1']],
+            'Enrol' => ['Enrol' => ['5']],
+        ]);
+        $this->assertEqual($this->flashText(), 'The course was updated successfully.');
+        $this->assertEqual($this->courseTitle(1), 'Changed');
+        $this->assertEqual($this->courseTitle(2), $title);
+        $this->assertEqual($this->linked('UserCourse', 2), $instructors);
+        $this->assertEqual($this->linked('UserEnrol', 1), $students);
+        $this->assertEqual(ClassRegistry::init('Course')->field('creator_id', ['Course.id' => 1]), 1);
+    }
+
+    function testAddAlwaysCreatesACourse()
+    {
+        $title = $this->courseTitle(2);
+        $instructors = $this->linked('UserCourse', 2);
+
+        $this->postCourse('/courses/add', 'instructor1', [
+            'Course' => ['id' => '2', 'course' => 'NEW 100', 'title' => 'New'],
+        ]);
+        $this->assertEqual($this->flashText(), 'Course created!');
+        $this->assertEqual($this->courseTitle(2), $title);
+        $this->assertEqual($this->linked('UserCourse', 2), $instructors);
+
+        $id = (int) ClassRegistry::init('Course')->field('id', ['course' => 'NEW 100']);
+        $this->assertTrue($id > 4);
+        $this->assertEqual($this->linked('UserCourse', $id), [2]);
+        // Without a selection, the departments come from the instructor's faculty.
+        $this->assertEqual($this->linked('CourseDepartment', $id, 'department_id'), [1, 2]);
+    }
+
+    /**
+     * User 5 is a student of course 1, so neither list offers them.
+     */
+    function testEditSavesOnlyListedPeople()
+    {
+        $this->postCourse('/courses/edit/1', 'instructor1', [
+            'Course' => ['course' => 'MECH 328', 'title' => 'Changed'],
+            'Instructor' => ['Instructor' => ['2', '3', '5']],
+            'Tutor' => ['Tutor' => ['35', '5']],
+        ]);
+        $this->assertEqual($this->linked('UserCourse', 1), [2, 3]);
+        $this->assertEqual($this->linked('UserTutor', 1), [35]);
+    }
+
+    function testEditKeepsThePeopleWhenTheSaveFails()
+    {
+        $tutors = $this->linked('UserTutor', 1);
+        $this->assertTrue(count($tutors) > 0);
+
+        // Another course has this name.
+        $this->postCourse('/courses/edit/1', 'root', ['Course' => ['course' => 'CPSC 101']]);
+        $this->assertEqual($this->flashText(), 'Error: Course edits could not be saved.');
+        $this->assertEqual($this->linked('UserCourse', 1), [2]);
+        $this->assertEqual($this->linked('UserTutor', 1), $tutors);
+    }
+
+    function testEditRemovesTheLastInstructorAndTutor()
+    {
+        // The form posts no list when it is empty.
+        $this->postCourse('/courses/edit/1', 'root', ['Course' => ['course' => 'MECH 328']]);
+        $this->assertEqual($this->flashText(), 'The course was updated successfully.');
+        $this->assertEqual($this->linked('UserCourse', 1), []);
+        $this->assertEqual($this->linked('UserTutor', 1), []);
+    }
+
+    /**
+     * instructor1 sees the departments of faculty 1 only: 1 and 2.
+     */
+    function testEditKeepsDepartmentsTheFormDoesNotList()
+    {
+        ClassRegistry::init('CourseDepartment')->insertCourses(1, [3]);
+        $this->assertEqual($this->linked('CourseDepartment', 1, 'department_id'), [1, 3]);
+
+        $this->postCourse('/courses/edit/1', 'instructor1', [
+            'Course' => ['course' => 'MECH 328'],
+            'Instructor' => ['Instructor' => ['2']],
+            'Department' => ['Department' => ['2']],
+        ]);
+        $this->assertEqual($this->linked('CourseDepartment', 1, 'department_id'), [2, 3]);
+    }
+
     function testDelete()
     {
         $courseModel = ClassRegistry::init('Course');

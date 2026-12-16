@@ -312,6 +312,37 @@ class CoursesController extends AppController
     }
 
     /**
+     * The posted course fields, and the posted people and departments that the
+     * form lists. The form leaves out an empty list, so a missing one is empty.
+     *
+     * @param array $instructors the instructors that can be selected, by user id
+     *
+     * @return array data for Course::save(), without the course id
+     */
+    private function _postedCourse(array $instructors): array
+    {
+        $fields = ['course', 'title', 'term', 'record_status', 'homepage', 'canvas_id'];
+        $posted = array_intersect_key($this->data['Course'] ?? [], array_flip($fields));
+        $save = ['Course' => array_map('trim', array_filter($posted, 'is_string'))];
+
+        $lists = [
+            'Instructor' => $instructors,
+            'Tutor' => $this->viewVars['tutors'],
+            'Department' => $this->viewVars['departments'],
+        ];
+        foreach ($lists as $name => $listed) {
+            $ids = array_filter((array) ($this->data[$name][$name] ?? []), 'is_numeric');
+            $save[$name][$name] = array_values(array_intersect(array_keys($listed), $ids));
+            $unlisted = array_diff($ids, array_keys($listed));
+            if ($unlisted) {
+                CakeLog::write('warning', sprintf('Course form of user %d: %s %s not listed, left out',
+                    User::get('id'), strtolower($name), implode(', ', $unlisted)));
+            }
+        }
+        return $save;
+    }
+
+    /**
      * Retrieves course data from Canvas and populate into $this->data
      */
    protected function _populateWithCanvasCourseData($canvas_course_id)
@@ -398,8 +429,14 @@ class CoursesController extends AppController
         }
 
         if (!empty($this->data)) {
-            $this->data['Course'] = array_map('trim', $this->data['Course']);
-            if ($this->Course->save($this->data)) {
+            $instructors = $this->viewVars['instructors'];
+            if ($this->canvasEnabled) {
+                // A Canvas course can preselect instructors of any faculty.
+                $instructors += $this->User->getInstructors('list', array());
+            }
+            $save = $this->_postedCourse($instructors);
+            $this->Course->create(false);
+            if ($this->Course->save($save)) {
                 // add current user to the new course if the user is not an admin
                 if (!User::hasPermission('controllers/departments')) {
                     $this->Course->addInstructor($this->Course->id,
@@ -407,7 +444,7 @@ class CoursesController extends AppController
                 }
                 // assign departments to the course if none were selected
                 // based on the faculties the instructor(s)' are in
-                if (empty($this->data['Department']['Department'])) {
+                if (empty($save['Department']['Department'])) {
                     $instructors = $this->UserCourse->findAllByCourseId($this->Course->id);
                     $faculty = $this->UserFaculty->findAllByUserId(Set::extract('/UserCourse/user_id', $instructors));
                     $department = $this->Department->findAllByFacultyId(Set::extract('/UserFaculty/faculty_id', $faculty));
@@ -455,17 +492,14 @@ class CoursesController extends AppController
         }
 
         if (!empty($this->data)) {
-            $this->data['Course'] = array_map('trim', $this->data['Course']);
-            $newInstructors = (!isset($this->data['Instructor'])) ? array() :
-                $this->data['Instructor']['Instructor'];
-            // delete instructors from the course if they are not in the new list
-            $instructors = $this->UserCourse->findAllByCourseId($courseId);
-            foreach ($instructors as $instructor) {
-                if (!in_array($instructor['UserCourse']['user_id'], $newInstructors)) {
-                    $this->UserCourse->delete($instructor['UserCourse']['id']);
-                }
-            }
-            $success = $this->Course->save($this->data);
+            $save = $this->_postedCourse($this->viewVars['instructors']);
+            $save['Course']['id'] = $course['Course']['id'];
+            // Keep the departments that this user's form does not list.
+            $save['Department']['Department'] = array_merge(
+                $save['Department']['Department'],
+                array_diff(Set::extract('/Department/id', $course), array_keys($this->viewVars['departments']))
+            );
+            $success = $this->Course->save($save);
             if ($success) {
                 $this->Session->setFlash(__('The course was updated successfully.', true), 'good');
                 $this->redirect('index');

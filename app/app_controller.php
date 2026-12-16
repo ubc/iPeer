@@ -160,6 +160,13 @@ class AppController extends Controller
         );
         $this->set('teamMakerEnabled', $this->teamMakerEnabled);
 
+        // When this is on, only super admins see their own username.
+        $hideUsername = in_array(
+            $this->SysParameter->get('display.hide_own_username', 'false'),
+            array('1', 'true', 'yes')
+        );
+        $this->set('hideOwnUsername', $hideUsername && !User::hasPermission('functions/superadmin'));
+
         // for setting up google analytics
         $trackingId = $this->SysParameter->findByParameterCode('google_analytics.tracking_id');
         $domain = $this->SysParameter->findByParameterCode('google_analytics.domain');

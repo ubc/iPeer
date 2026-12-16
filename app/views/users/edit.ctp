@@ -3,7 +3,8 @@
 echo $this->Form->create('User', array('id' => 'UserForm', 'url' => '/'.$this->params['url']['url']));
 echo '<input type="hidden" name="required" id="required" value="username" />';
 echo $this->Form->input('id');
-if (User::hasPermission('functions/viewusername'))
+$isOwnUsername = (int) $this->data['User']['id'] === (int) User::get('id');
+if (User::hasPermission('functions/viewusername') && !(($hideOwnUsername ?? false) && $isOwnUsername))
 {
     echo $this->Form->input('username');
 }

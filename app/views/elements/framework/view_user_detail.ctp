@@ -1,7 +1,8 @@
 <table class="standardtable">
     <tr>
         <th><?php __('Username')?></th>
-        <td><?php echo User::hasPermission('functions/viewusername') ? $user['User']['username'] : 'N/A'; ?></td>
+        <?php $hidden = ($hideOwnUsername ?? false) && (int) $user['User']['id'] === (int) User::get('id'); ?>
+        <td><?php echo User::hasPermission('functions/viewusername') && !$hidden ? $user['User']['username'] : 'N/A'; ?></td>
         <th> <?php __('Role')?></th>
         <td>
         <?php
@@ -51,8 +52,8 @@
             </a>
         <?php endif; ?>
         </td>
-        <td></td>
-        <td></td>
+        <th><?php __('Last Signed In')?></th>
+        <td><?php echo $user['User']['last_login'] ?? __('Unknown', true); ?></td>
     </tr>
     <tr>
         <th><?php __('Creator')?></th>

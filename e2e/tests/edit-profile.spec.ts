@@ -4,7 +4,7 @@ import { expect, test } from '../support/test';
 import type { TestDatabase } from '../support/db';
 import { flashMessage, goodMessage, login } from '../support/helpers';
 import { PASSWORD, USERS } from '../support/seed';
-import { PROFILE } from '../support/messages';
+import { PROFILE, USER } from '../support/messages';
 
 // Seed user 5 is the student redshirt0001 (Ed Student), with one role.
 const STUDENT_ID = 5;
@@ -99,4 +99,63 @@ test('a wrong old password keeps the password', async ({ page }) => {
 
   await expect(flashMessage(page)).toHaveText(PROFILE.oldPasswordIncorrect);
   await login(page, USERS.instructor1);
+});
+
+test('a setting hides their own username from everyone except super admins', async ({
+  page,
+  testDatabase,
+}) => {
+  const username = page.getByLabel('Username', { exact: true });
+  const header = page.locator('#navigationOuter');
+
+  // The setting is off when it has no row. Without a name, the header shows
+  // the username.
+  await testDatabase.connection.query(
+    "UPDATE users SET first_name = '', last_name = '' WHERE id = ?",
+    [STUDENT_ID]
+  );
+  await login(page, USERS.student);
+  await page.goto('/users/editProfile');
+  await expect(username).toHaveValue(USERS.student);
+  await expect(header).toContainText(USERS.student);
+
+  await testDatabase.connection.query(
+    `INSERT INTO sys_parameters (parameter_code, parameter_value, parameter_type, description,
+        record_status, creator_id, created, updater_id, modified)
+      VALUES ('display.hide_own_username', 'true', 'B', '', 'A', 0, NOW(), 0, NOW())`
+  );
+  await login(page, USERS.student);
+  await page.goto('/users/editProfile');
+  await expect(page.getByLabel('First Name')).toBeVisible();
+  await expect(username).toHaveCount(0);
+  await expect(header.getByRole('link', { name: 'Edit Profile' })).toBeVisible();
+  expect(await page.content()).not.toContain(USERS.student);
+
+  await page.getByLabel('First Name').fill('Edna');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(goodMessage(page)).toHaveText(PROFILE.updated);
+  await expect(header.getByRole('link', { name: 'Edna' })).toBeVisible();
+
+  // A faculty admin can also open their own user pages, and still sees the
+  // usernames of others. Seed user 38 is admin2.
+  await login(page, USERS.admin);
+  for (const path of ['/users/editProfile', '/users/view/38', '/users/edit/38']) {
+    await page.goto(path);
+    await expect(page.locator('body')).toContainText('First Name');
+    expect(await page.content()).not.toContain(USERS.admin);
+  }
+  await page.goto(`/users/edit/${STUDENT_ID}`);
+  await expect(username).toHaveValue(USERS.student);
+  await page.goto(`/users/view/${STUDENT_ID}`);
+  await expect(page.locator('table.standardtable').first()).toContainText(USERS.student);
+
+  // Saving the form without the field keeps the username.
+  await page.goto('/users/edit/38');
+  await page.getByLabel('First Name').fill('Ada');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(goodMessage(page)).toHaveText(USER.updated);
+
+  await login(page, USERS.superAdmin);
+  await page.goto('/users/editProfile');
+  await expect(username).toHaveValue(USERS.superAdmin);
 });
