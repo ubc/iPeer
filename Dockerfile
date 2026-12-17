@@ -1,4 +1,4 @@
-FROM php:8.5.14-fpm
+FROM ghcr.io/ubc/php:8.5.14-fpm
 
 # Xdebug is for local development only; docker-compose turns it on
 ARG INSTALL_XDEBUG=false
