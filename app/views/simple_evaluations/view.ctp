@@ -7,7 +7,7 @@
     <tr><th colspan="2" align="center"><?php __('View Simple Evaluation')?></th></tr>
     <tr>
         <td width="254" id="newtitle_label"><?php __('Evaluation Name')?>:</td>
-        <td align="left"><?php echo $data['SimpleEvaluation']['name']?></td>
+        <td align="left"><?php echo h((string) $data['SimpleEvaluation']['name'])?></td>
     </tr>
     <tr>
         <td id="description_label"><?php __('Description')?>:</td>

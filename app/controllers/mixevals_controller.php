@@ -599,7 +599,7 @@ class MixevalsController extends AppController
             if (!empty($subs)) {
                 $this->Session->setFlash(sprintf(
                     __('%s cannot be edited now that submissions have been made. Please make a copy.', true),
-                    $this->Mixeval->field('name', array('id' => $id))
+                    h((string) $this->Mixeval->field('name', array('id' => $id)))
                 ));
                 $this->redirect('index');
                 return;

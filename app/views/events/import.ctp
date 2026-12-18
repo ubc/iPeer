@@ -23,7 +23,7 @@
         <?php 
             echo $this->Html->tableHeaders(array('Group ID', 'Name')); 
             foreach($groups as $groupId => $groupName) {
-                echo "<tr><td>$groupId</td><td>$groupName</td></tr>";
+                echo "<tr><td>$groupId</td><td>" . h((string) $groupName) . "</td></tr>";
             }
         ?>
     </table>

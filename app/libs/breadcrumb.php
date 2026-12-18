@@ -113,7 +113,7 @@ class Breadcrumb
         foreach ($this->breadcrumb as $data) {
             // primitive variables, display directly
             if (!is_array($data) && !array_key_exists($data, $this->urlMapping)) {
-                $result[] = $data;
+                $result[] = h((string) $data);
             } else {
                 if (!is_array($data)) {
                     $data = array($data => null);

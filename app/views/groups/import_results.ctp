@@ -10,7 +10,7 @@ if (!empty($invalid)) {
     echo '<ul><li>'.__('There are more or less than 2 columns.', true).'</li></ul>';
     echo '<table class="standardtable" aria-labelledby="import-invalid"><tr><th>'.__('Entry', true).'</th></tr>';
     foreach ($invalid as $entry) {
-        echo '<tr><td>'.implode(', ', $entry).' ('.count($entry).' columns)</td></tr>';
+        echo '<tr><td>'.h(implode(', ', $entry)).' ('.count($entry).' columns)</td></tr>';
     }
     echo '</table>';
 }
@@ -18,7 +18,7 @@ if (!empty($groupSuccess)) {
     echo '<h2 id="import-groups-created">'.__('Groups Created', true).'</h2>';
     echo '<table class="standardtable" aria-labelledby="import-groups-created"><tr><th>'.__('Name', true).'</th></tr>';
     foreach ($groupSuccess as $group) {
-        echo '<tr><td>'.$group.'</td></tr>';
+        echo '<tr><td>'.h((string) $group).'</td></tr>';
     }
     echo '</table>';
 }
@@ -26,7 +26,7 @@ if (!empty($groupFailure)) {
     echo '<h2 id="import-groups-failed">'.__('Groups that could not be created.', true).'</h2>';
     echo '<table class="standardtable" aria-labelledby="import-groups-failed"><tr><th>'.__('Name', true).'</th></tr>';
     foreach ($groupFailure as $group) {
-        echo '<tr><td>'.$group.'</td></tr>';
+        echo '<tr><td>'.h((string) $group).'</td></tr>';
     }
     echo '</table>';
 }
@@ -36,8 +36,8 @@ if (!empty($memSuccess)) {
     echo '<th>'.__('Group', true).'</th></tr>';
     foreach ($memSuccess as $groupName => $group) {
         foreach ($group as $member) {
-            echo '<tr><td>'.$member.'</td>';
-            echo '<td>'.$groupName.'</td></tr>';
+            echo '<tr><td>'.h((string) $member).'</td>';
+            echo '<td>'.h((string) $groupName).'</td></tr>';
         }
     }
     echo '</table>';
@@ -54,8 +54,8 @@ if (!empty($memFailure)) {
     echo '<th>'.__('Group', true).'</th></tr>';
     foreach ($memFailure as $groupName => $group) {
         foreach ($group as $member) {
-            echo '<tr><td>'.$member.'</td>';
-            echo '<td>'.$groupName.'</td></tr>';
+            echo '<tr><td>'.h((string) $member).'</td>';
+            echo '<td>'.h((string) $groupName).'</td></tr>';
         }
     }
     echo '</table>';

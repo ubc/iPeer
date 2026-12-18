@@ -111,8 +111,8 @@ foreach($emailTemplates as $data) {
     $row[] = $emailTemplate['availability'] == "1" ?
         $html->image('icons/green_check.gif', array('alt'=>'green_check')) :
         $html->image('icons/red_x.gif', array('alt'=>'red_x'));
-    $row[] = $emailTemplate['subject'];
-    $row[] = $emailTemplate['description'];
+    $row[] = h((string) $emailTemplate['subject']);
+    $row[] = h((string) $emailTemplate['description']);
     $templatecells[] = $row;
 }
 

@@ -1,6 +1,6 @@
 <?php if (!isset($this->params['form']['submit'])) { ?>
     <div id='exportEvalCanvas'>
-    <h2><?php echo 'Push Grades for ' . $eventName . ' to Canvas'; ?></h2>
+    <h2><?php echo 'Push Grades for ' . h((string) $eventName) . ' to Canvas'; ?></h2>
     <ul class="bulleted-indent-list">
         <li><?php echo __("Press the \"Export\" button below to push the results for this evaluation to Canvas.", true)?></li>
         <span class="pre-wrap">

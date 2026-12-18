@@ -1,7 +1,7 @@
-<h2><?php echo $department; ?></h2>
+<h2><?php echo h((string) $department); ?></h2>
 
 <p>
-Faculty: <?php echo $faculty;?>
+Faculty: <?php echo h((string) $faculty);?>
 </p>
 
 <h3>Courses</h3>

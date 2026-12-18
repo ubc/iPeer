@@ -358,7 +358,7 @@ class RubricsController extends AppController
 
         foreach ($eval['Event'] as $event) {
             if (!empty($event['EvaluationSubmission'])) {
-                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), $eval['Rubric']['name']));
+                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), h($eval['Rubric']['name'])));
                 $this->redirect('index');
                 return;
             }

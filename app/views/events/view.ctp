@@ -5,12 +5,12 @@
     <tr><th colspan="2">Evaluation Event</th></tr>
     <tr>
         <th scope="row"><?php __('Course')?></th>
-        <td><?php echo $event['Course']['full_name']; ?>
+        <td><?php echo h((string) $event['Course']['full_name']); ?>
         </td>
     </tr>
     <tr>
         <th scope="row"><?php __('Event Title')?></th>
-        <td><?php echo $event['Event']['title']; ?></td>
+        <td><?php echo h((string) $event['Event']['title']); ?></td>
     </tr>
     <tr>
         <th scope="row"><?php __('Description')?></th>

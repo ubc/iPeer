@@ -4,7 +4,7 @@ if (!empty($event['Event']['description'])) { ?>
 <h2><?php echo __('Description', true) ?></h2>
 <div id='description'><?php echo $event['Event']['description'] ?></div>
 <?php }
-echo '<h2>' . $event['Event']['title'] . '</h2>';
+echo '<h2>' . h((string) $event['Event']['title']) . '</h2>';
 echo $form->create('SurveyInput', array('url' => "makeEvaluation/$eventId"));
 
 foreach ($questions as $i => $q) {

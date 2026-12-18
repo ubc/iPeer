@@ -1,5 +1,5 @@
 <div class='MixevalForm'>
-<center><h2><?php echo $event['Event']['title'].' - '.$event['Group']['group_name']?></h2></center>
+<center><h2><?php echo h((string) $event['Event']['title']).' - '.h((string) $event['Group']['group_name'])?></h2></center>
 <?php if (!empty($event['Event']['description'])) { ?>
 <h2><?php echo __('Description', true) ?></h2>
 <div id='description'><?php echo $event['Event']['description'] ?></div>

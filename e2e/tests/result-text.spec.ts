@@ -68,3 +68,51 @@ for (const [name, username, path] of [
     await expect(page.locator('.typed-name')).toHaveCount(0);
   });
 }
+
+test('pages show titles and names of a course, event and group as they were typed', async ({
+  page,
+  testDatabase: { connection },
+}) => {
+  const title = '<i class="typed-title">A</i> & "B"';
+  await connection.query('UPDATE courses SET title = ? WHERE id = 1', [title]);
+  await connection.query('UPDATE events SET title = ?', [title]);
+  await connection.query('UPDATE mixevals SET name = ?', [title]);
+  await connection.query('UPDATE simple_evaluations SET name = ?', [title]);
+  await connection.query('UPDATE surveys SET name = ?', [title]);
+
+  const check = async (path: string) => {
+    await page.goto(path);
+    await expect(page.locator('body'), path).toContainText(title);
+    await expect(page.locator('.typed-title'), path).toHaveCount(0);
+  };
+  await login(page, USERS.superAdmin);
+  // This page also lists the groups, so check it before they have the title.
+  await check('/evaluations/view/1');
+  await connection.query('UPDATE `groups` SET group_name = ?', [title]);
+  for (const path of [
+    '/home',
+    '/courses/home/1',
+    '/courses/view/1',
+    '/events/view/1',
+    '/groups/view/1',
+    '/evaluations/viewEvaluationResults/1/1',
+    '/evaluations/viewEvaluationResults/2/1/Detail',
+    '/evaluations/viewGroupSubmissionDetails/1/1',
+    '/mixevals/view/1',
+    '/simpleevaluations/view/1',
+    '/surveys/view/1',
+  ]) {
+    await check(path);
+  }
+
+  await login(page, STUDENTS.ed.username);
+  for (const path of [
+    '/home',
+    '/evaluations/makeEvaluation/1/1',
+    '/evaluations/makeEvaluation/2/1',
+    '/evaluations/makeEvaluation/3/1',
+    '/evaluations/makeEvaluation/4',
+  ]) {
+    await check(path);
+  }
+});

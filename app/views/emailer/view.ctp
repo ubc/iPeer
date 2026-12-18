@@ -17,7 +17,7 @@
   </tr>
   <tr>
     <td><?php __('Subject')?></td>
-    <td><?php echo $data['EmailSchedule']['subject'];?>
+    <td><?php echo h((string) $data['EmailSchedule']['subject']);?>
     </td>
   </tr>
   <tr>

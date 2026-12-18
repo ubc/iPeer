@@ -94,7 +94,7 @@
                     echo $form->input('Email.template', array(
                             'type' => 'select',
                             'id' => 'template',
-                            'options' => $templatesList,
+                            'options' => array_map(h(...), $templatesList),
                             'empty' => __('-- No Template --', true),
                             'label' => false,
                             'div'   => false,

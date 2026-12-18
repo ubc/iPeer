@@ -114,7 +114,7 @@ elseif (empty($disableSync)):
                                     <th class="expanded-after <?php if(isset($row['Group']['justAdded']) && $row['Group']['justAdded']){ echo ' highlight-green'; } ?>">
                                         <?php echo $this->Form->checkbox('iPeerGroup.' . $row['Group']['group_name'], array('hiddenField' => false)); ?>
                                         <?php echo $this->Form->hidden('iPeerGroupAll.' . $row['Group']['group_name'], array('value' => 1)); ?>
-                                        <?php echo $row['Group']['group_name']; ?>
+                                        <?php echo h((string) $row['Group']['group_name']); ?>
                                     </th>
                                 </tr>
                             </thead>
@@ -177,7 +177,7 @@ elseif (empty($disableSync)):
                                     <th class="expanded-after <?php if(isset($row['CanvasGroup']['justAdded']) && $row['CanvasGroup']['justAdded']){ echo ' highlight-green'; } ?>">
                                         <?php echo $this->Form->checkbox('canvasGroup.' . $row['CanvasGroup']['group_name'], array('hiddenField' => false)); ?>
                                         <?php echo $this->Form->hidden('canvasGroupAll.' . $row['CanvasGroup']['group_name'], array('value' => 1)); ?>
-                                        <?php echo $row['CanvasGroup']['group_name']; ?>
+                                        <?php echo h((string) $row['CanvasGroup']['group_name']); ?>
                                     </th>
                                 </tr>
                             </thead>

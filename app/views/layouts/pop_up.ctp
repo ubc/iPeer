@@ -3,7 +3,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
 <head>
-    <title>iPeer - <?php echo $title_for_layout; ?></title>
+    <title>iPeer - <?php echo h((string) $title_for_layout); ?></title>
     <meta http-equiv="Content-type" content="text/html;charset=UTF-8" />
     <meta http-equiv="Content-Language" content="en" />
     <link rel="shortcut icon" href="<?php echo $this->webroot ?>img/favicon.png" type="image/png" />
@@ -47,7 +47,7 @@
         </div>
 
         <!-- TITLE BAR -->
-        <h1 class='title'><?php echo $title_for_layout;?></h1>
+        <h1 class='title'><?php echo h((string) $title_for_layout); ?></h1>
 
         <!-- ERRORS -->
         <?php echo $this->Session->flash(); ?>
