@@ -565,7 +565,7 @@ class GroupsController extends AppController
             if (!empty($canvasDuplicateGroupNames)) {
                 $errorMessages = '<p>' . __('We cannot perform a sync because there is a problem with the way your Canvas groups are structured in the selected Group set. In order to continue, please go to this Groupset in Canvas and rename / remove some of your groups so that all your groups have <u>unique names</u>. For your reference:.', true) . '</p><ul>';
                 foreach ($canvasDuplicateGroupNames as $duplicateGroupName => $count) {
-                    $errorMessages .= '<li>You have ' . $count . ' groups in Canvas with the name "' . $duplicateGroupName . '".</li>';
+                    $errorMessages .= '<li>You have ' . $count . ' groups in Canvas with the name "' . h((string) $duplicateGroupName) . '".</li>';
                 }
                 $errorMessages .= '</ul>';
                 $this->Session->setFlash($errorMessages);
@@ -1495,7 +1495,7 @@ class GroupsController extends AppController
                 if (!empty($errorMessageGroup)) {
                     foreach ($errorMessageGroup as $errorMessageType) {
                         foreach ($errorMessageType as $errorMessage) {
-                            $errorOutput .= '<li>' . $errorMessage . '</li>';
+                            $errorOutput .= '<li>' . h($errorMessage) . '</li>';
                         }
                         $errorCount++;
                     }

@@ -2,12 +2,6 @@
 App::import('Core', ['Controller', 'View', 'Helper']);
 App::import('Lib', ['Toolkit', 'Breadcrumb']);
 
-/**
- * Renders templates with a name that has HTML in it, and checks that each
- * place shows the name as it was typed.
- *
- * @package app.tests.cases.libs
- */
 class NamesInTemplatesTestCase extends CakeTestCase
 {
     // Toolkit::formatDate() reads the date format from it
@@ -24,7 +18,7 @@ class NamesInTemplatesTestCase extends CakeTestCase
     {
         ClassRegistry::removeObject('view');
         $controller = new Controller();
-        $controller->helpers = ['Html', 'Form', 'Session'];
+        $controller->helpers = ['Html', 'Form', 'Session', 'Javascript'];
         $controller->params = ['url' => ['url' => ''], 'form' => []];
         return new View($controller);
     }
@@ -105,6 +99,36 @@ class NamesInTemplatesTestCase extends CakeTestCase
             'Group' => ['group_name' => 'x'],
         ]]);
         $this->assertTrue(str_contains($html, '<b>formatted</b>'));
+    }
+
+    function testCanvasSyncPage()
+    {
+        $html = $this->_render('groups/sync_canvas', [
+            'courseId' => 1, 'canvasCourseId' => 2, 'canvasGroupCategoryId' => 3, 'formUrl' => '/groups/syncCanvas',
+            'canvasCourseName' => self::NAME, 'canvasGroupCategoryName' => self::NAME, 'canvasUserKey' => 'login',
+            'enableSimplifiedSync' => true, 'numMembersToShow' => 5, 'importSuccess' => false, 'exportSuccess' => false,
+            'groupsAndUsers' => [[
+                'Group' => ['group_name' => 'x'],
+                'Member' => [
+                    ['username' => self::NAME, 'full_name' => 'x', 'isInCanvasCourse' => true],
+                    ['username' => self::NAME, 'full_name' => 'x', 'isInCanvasCourse' => false],
+                ],
+                'CanvasGroup' => ['group_name' => 'x'],
+                'CanvasMember' => [
+                    ['login' => self::NAME, 'full_name' => 'x', 'isIniPeer' => true],
+                    ['login' => self::NAME, 'full_name' => 'x', 'isIniPeer' => false],
+                ],
+            ]],
+        ]);
+        // the course, the group set, and the username of each member
+        $this->_assertNameAsText($html, 6, 'groups/sync_canvas');
+    }
+
+    // A spreadsheet can save a CSV file as Windows-1252.
+    function testImportResultsShowARowThatIsNotUtf8()
+    {
+        $html = $this->_render('groups/import_results', ['courseId' => 1, 'invalid' => [["\xC9quipe A", 'b', 'c']]]);
+        $this->assertTrue(str_contains($html, "\u{FFFD}quipe A, b, c (3 columns)"));
     }
 
     function testPageTitleOfThePopUpLayout()

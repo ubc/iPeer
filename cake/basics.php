@@ -235,9 +235,9 @@ if (!function_exists('array_combine')) {
 			}
 		}
 		if ($charset) {
-			return htmlspecialchars($text, ENT_QUOTES, $charset);
+			return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, $charset);
 		} else {
-			return htmlspecialchars($text, ENT_QUOTES, $defaultCharset);
+			return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, $defaultCharset);
 		}
 	}
 
