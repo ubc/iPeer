@@ -178,6 +178,27 @@ test('an import that fails removes no students from the course', async ({
   expect(rows).toEqual([{ student_no: STUDENTS.ed.number }]);
 });
 
+test('an import with a bad row changes nothing, and blank lines are not bad rows', async ({
+  page,
+}) => {
+  await login(page, USERS.superAdmin);
+  const good = 'importrow,Import,Row,700003';
+  await importUsers(
+    page,
+    COURSES.mech328.id,
+    usersCsv(good, '', ',Ed,Student', `${STUDENTS.ed.username},Ed,Student,1,,,,extra`),
+    true
+  );
+  await expect(flashMessage(page)).toHaveText(
+    'Error: Nothing was imported. These rows have no username or too many columns: 3, 4.'
+  );
+  await expectClassSize(page, COURSES.mech328.id, COURSES.mech328.studentCount);
+
+  await importUsers(page, COURSES.mech328.id, usersCsv(good, '', ',,,', ''));
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+  await expectClassSize(page, COURSES.mech328.id, COURSES.mech328.studentCount + 1);
+});
+
 test('an import from the user list can have a course or none', async ({ page }) => {
   await login(page, USERS.superAdmin);
   const open = async () => {

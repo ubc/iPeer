@@ -1625,13 +1625,25 @@ class UsersController extends AppController
                     return;
                 }
 
-                $data = Toolkit::parseCSV($uploadFile);
+                // without the blank lines
+                $data = array_filter(Toolkit::parseCSV($uploadFile), fn($row) => implode('', $row) !== '');
 
                 // stop on an unreadable or empty file: with update_class set,
                 // an empty list would remove every student from the course
                 if (empty($data)) {
                     $this->FileUpload->removeFile($uploadFile);
                     $this->Session->setFlash(__('Error: The file got uploaded, but could not be processed as a csv.', true));
+                    return;
+                }
+
+                // Stop on a bad row too: its student would count as not in the file.
+                $badRows = array_filter($data, fn($row) =>
+                    $row[User::IMPORT_USERNAME] === '' || count($row) > User::IMPORT_PASSWORD + 2);
+                if (!empty($badRows)) {
+                    $this->FileUpload->removeFile($uploadFile);
+                    $this->Session->setFlash(sprintf(
+                        __('Error: Nothing was imported. These rows have no username or too many columns: %s.', true),
+                        implode(', ', array_map(fn($row) => $row + 1, array_keys($badRows)))));
                     return;
                 }
 
