@@ -1,17 +1,10 @@
 services:
   db:
-    image: mariadb:12.3
-    # Keep two defaults of older MariaDB versions:
-    # - the collation of the existing tables, also for new tables and connections
-    # - innodb-snapshot-isolation=OFF: a transaction can update a row that changed
-    #   since its first read. With ON, that rolls it back with error 1020. Not
-    #   worth enabling now: the app has few transactions to protect, and it does
-    #   not retry, so a long one (merging users) could fail on a busy site.
-    #   Before enabling, make the merge users and the mixed evaluation save handle that error.
-    command: &mariadb-options
-      - --character-set-collations=utf8mb3=utf8mb3_general_ci,utf8mb4=utf8mb4_general_ci
-      - --collation-server=utf8mb4_general_ci
-      - --innodb-snapshot-isolation=OFF
+    # For future 12.x upgrades, add these options to keep the collations and transaction behaviour:
+    #   --character-set-collations=utf8mb3=utf8mb3_general_ci,utf8mb4=utf8mb4_general_ci
+    #   --collation-server=utf8mb4_general_ci
+    #   --innodb-snapshot-isolation=OFF
+    image: mariadb:11.4
     environment:
       - MYSQL_ROOT_PASSWORD=randompassword
       - MYSQL_DATABASE=ipeer
@@ -35,6 +28,7 @@ services:
       - IPEER_DB_HOST=db
       - IPEER_DB_USER=ipeer
       - IPEER_DB_PASSWORD=ipeer
+      - IPEER_DB_ENCODING=utf8
       - IPEER_DEBUG=2
       - IPEER_DEBUG_FOR_ALL_USERS=true
       - IPEER_LOG_FORMAT=PrettyLog
@@ -67,8 +61,7 @@ services:
       - app
 
   db-test:
-    image: mariadb:12.3
-    command: *mariadb-options
+    image: mariadb:11.4
     environment:
       - MYSQL_ROOT_PASSWORD=randompassword
       - MYSQL_DATABASE=ipeer_test
@@ -92,6 +85,7 @@ services:
       - IPEER_DB_HOST=db-test
       - IPEER_DB_USER=ipeer
       - IPEER_DB_PASSWORD=ipeer
+      - IPEER_DB_ENCODING=utf8
       - IPEER_DB_NAME=ipeer_test
       - IPEER_DEBUG=2
       - IPEER_LOG_FORMAT=PrettyLog
