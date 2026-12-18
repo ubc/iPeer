@@ -78,6 +78,10 @@ class SimpleevaluationsController extends AppController
                 // is it in use?
                 $inUse = (0 != $entry['SimpleEvaluation']['event_count']);
 
+                // The form saves each new line as a <br/>; the list shows text.
+                $data[$key]['SimpleEvaluation']['description'] =
+                    preg_replace('#\s*<br\s*/?>\s*#i', ' ', (string) $entry['SimpleEvaluation']['description']);
+
                 // Put in the custom column
                 $data[$key]['!Custom']['inUse'] = $inUse ? "Yes" : "No";
             }

@@ -151,11 +151,10 @@ jQuery().ready(function() {
 
 // generate the options for the select fields
 function populate(selections, update, empty) {
-    var options = '<option value>-- Pick a ' + empty + ' --</option>';
+    var select = jQuery(update).html('<option value>-- Pick a ' + empty + ' --</option>');
     jQuery.each(selections, function(index, value) {
-        options += '<option value="' + index + '">' + value + '</option>';
+        select.append(jQuery('<option>').val(index).text(value));
     });
-    jQuery(update).html(options);
 }
 
 function toggleDestSurveys() {

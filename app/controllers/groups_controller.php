@@ -35,8 +35,7 @@ class GroupsController extends AppController
         if ($data) {
             foreach ($data as $key => $entry) {
                 $plural = ($entry['Group']['member_count']> 1) ? "s" : "";
-                $data[$key]['Group']['group_name'] .= " <span style='color:#404080'>".
-                    '('.$entry['Group']['member_count'].' member'.$plural.')</span>';
+                $data[$key]['Group']['group_name'] .= ' ('.$entry['Group']['member_count'].' member'.$plural.')';
             }
         }
         // Return the processed data back

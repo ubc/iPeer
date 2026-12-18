@@ -47,9 +47,8 @@ echo $html->div('help-text', __('Course term, e.g. 2019 W1', true));
 // instructors field
 function makeInstructor($i, $userId, $fullName, $html, $form) {
     // make instructor text box
-    $name = "'$fullName'";
     $input = $form->label(' ') . $form->text("Instructor.$i.full_name", array('value' => $fullName, 'disabled' => true)) .
-        $html->link('X', '#', array('onclick' => "rmInstructor($i, $name, $userId); return false;"));
+        $html->link('X', '#', array('onclick' => "rmInstructor($i, $userId); return false;"));
     $input .= $form->hidden("Instructor.Instructor.$i", array('value' => $userId));
     $ret = $html->div('input text', $input, array('id' => "instructorsList$i"));
     return $ret;
@@ -57,7 +56,7 @@ function makeInstructor($i, $userId, $fullName, $html, $form) {
 
 $numInstructors = 0;
 $selected = array();
-$instructorTemplate = makeInstructor(-1, -2, -3, $html, $form);
+$instructorTemplate = makeInstructor(-1, -2, '', $html, $form);
 $prof = $form->input('instructors', array(
     'after' => $html->link(__('Add Instructor', true),'#', array('onclick' => 'addInstructor(); return false;')),
     'empty' => '-- Select an instructor --'));
@@ -79,9 +78,8 @@ echo $html->div('input text', $prof, array('id' => 'instructors'));
 // tutors field
 function makeTutor($i, $userId, $fullName, $html, $form) {
     // make tutor text box
-    $name = "'$fullName'";
     $input = $form->label(' ') . $form->text("Tutor.$i.full_name", array('default' => $fullName, 'disabled' => true)) .
-        $html->link('X', '#', array('onclick' => "rmTutor($i, $name, $userId); return false;"));
+        $html->link('X', '#', array('onclick' => "rmTutor($i, $userId); return false;"));
     $input .= $form->hidden("Tutor.Tutor.$i", array('value' => $userId));
     $ret = $html->div('input text', $input, array('id' => "tutorsList$i"));
     return $ret;
@@ -89,7 +87,7 @@ function makeTutor($i, $userId, $fullName, $html, $form) {
 
 $numTutors = 0;
 $tutorSelected = array();
-$tutorTemplate = makeTutor(-1, -2, -3, $html, $form);
+$tutorTemplate = makeTutor(-1, -2, '', $html, $form);
 $tutor = $form->input('tutors', array(
     'after' => $html->link(__('Add Tutor', true), '#', array('onclick' => 'addTutor(); return false;')),
     'empty' => '-- Select a tutor --'));
@@ -170,16 +168,17 @@ function addInstructor() {
         var template = '<?php echo $instructorTemplate; ?>';
         template = template.replace(/-1/g, numInstructors);
         template = template.replace(/-2/g, userId);
-        template = template.replace(/-3/g, full_name);
-        jQuery(template).appendTo('#instructors');
+        jQuery(template).appendTo('#instructors').find('input[type=text]').val(full_name);
         // remove instructor from drop down
         jQuery('#CourseInstructors option[value='+userId+']').remove();
         numInstructors++;
     }
 }
 
-function rmInstructor(num, fullName, userId) {
-    jQuery("#instructorsList" + num).remove();
+function rmInstructor(num, userId) {
+    var row = jQuery("#instructorsList" + num);
+    var fullName = row.find('input[type=text]').val();
+    row.remove();
     // add instructor back to drop down
     jQuery('#CourseInstructors').append(jQuery('<option>', {
         value: userId,
@@ -197,16 +196,17 @@ function addTutor() {
         var template = '<?php echo $tutorTemplate; ?>';
         template = template.replace(/-1/g, numTutors);
         template = template.replace(/-2/g, userId);
-        template = template.replace(/-3/g, full_name);
-        jQuery(template).appendTo('#tutors');
+        jQuery(template).appendTo('#tutors').find('input[type=text]').val(full_name);
         // remove tutor from drop down
         jQuery('#CourseTutors option[value='+userId+']').remove();
         numTutors++;
     }
 }
 
-function rmTutor(num, fullName, userId) {
-    jQuery("#tutorsList" + num).remove();
+function rmTutor(num, userId) {
+    var row = jQuery("#tutorsList" + num);
+    var fullName = row.find('input[type=text]').val();
+    row.remove();
     // add tutor back to drop down
     jQuery('#CourseTutors').append(jQuery('<option>', {
         value: userId,

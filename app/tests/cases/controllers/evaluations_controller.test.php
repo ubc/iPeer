@@ -183,6 +183,22 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $this->assertFalse(empty($questions[0]['MixevalQuestionDesc']));
     }
 
+    // User 7 answered the survey of event 4, and user 5 did not.
+    function testStudentSurveyResultsAreThoseOfTheSignedInStudent()
+    {
+        $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
+        $this->testAction('/evaluations/studentViewEvaluationResult/4/0/7');
+        $this->assertEqual(count($this->controller->viewVars['questions']), 2);
+        $this->assertIdentical($this->controller->viewVars['answers'], []);
+    }
+
+    function testStudentSurveyResultsShowTheStudentsOwnAnswers()
+    {
+        $this->login = ['User' => ['username' => 'redshirt0003', 'password' => md5('ipeeripeer')]];
+        $this->testAction('/evaluations/studentViewEvaluationResult/4');
+        $this->assertEqual(array_keys($this->controller->viewVars['answers']), [1, 2]);
+    }
+
     function testMakeEvaluationSurveyForStudent()
     {
         $this->login = array(

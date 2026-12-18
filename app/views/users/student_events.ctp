@@ -40,14 +40,14 @@ function getNonUpcomingTableArray($html, $events, $studentId) {
         ) { // we're in the result release period, so link to the results
             $tmp[] = $html->link($event['Event']['title'],
                 '/evaluations/studentViewEvaluationResult/' .
-                $event['Event']['id'] . '/' . $event['Group']['id'].'/'.$studentId);
+                $event['Event']['id'] . '/' . $event['Group']['id']);
             $tmp[] = $event['Event']['result_release_date_end'];
         }
         else if ($event['Event']['event_template_type_id'] == EventTemplateType::SURVEY) {
             // this is a survey, no release period, so link to the results
             $tmp[] = $html->link($event['Event']['title'],
                 '/evaluations/studentViewEvaluationResult/' .
-                $event['Event']['id'].'/0/'.$studentId);
+                $event['Event']['id']);
         }
         else {
             // we're not in the result release period, notify user when they can
