@@ -26,6 +26,8 @@ test('the lists show titles and names as they were typed', async ({
   await login(page, USERS.superAdmin);
   // The heading of this page has the event title, so check it before that changes.
   await check('/evaluations/view/1');
+  // The debug panel prints queries and data, which the checks above must not find.
+  await expect(page.locator('#debugsection')).toHaveCount(0);
   await connection.query('UPDATE events SET title = ?', [title]);
   for (const path of [
     '/events/index/1',

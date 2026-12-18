@@ -1,10 +1,11 @@
 <!-- Debugging output -->
 <?php
 // only show this section if we have debug on, we're in a controller, and the user is a superadmin
-// (or IPEER_DEBUG_FOR_ALL_USERS is set)
+// (or IPEER_DEBUG_FOR_ALL_USERS is set). IPEER_DEBUG_PANEL=false hides it.
 $hasUserModel = class_exists('User');
 $debugForAllUsers = !empty(getenv('IPEER_DEBUG_FOR_ALL_USERS'));
 if(!Configure::read('debug') == 0 &&
+  getenv('IPEER_DEBUG_PANEL') !== 'false' &&
   isset($this->params['controller']) &&
   ($debugForAllUsers || ($hasUserModel && User::isLoggedIn() && User::hasRole('superadmin'))))
 {
