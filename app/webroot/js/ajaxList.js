@@ -166,6 +166,17 @@ AjaxListLibrary.prototype.buildActionUrl = function (action, entry, controller) 
     return url;
 };
 
+// The server builds the "!Custom" columns, and they can have HTML. All other
+// columns are text from the database.
+function fillCell(element, column, contents) {
+    if (column[ID_COL].indexOf("!Custom.") === 0) {
+        element.update(contents);
+    } else {
+        element.textContent = contents ?? "";
+    }
+    return element;
+}
+
 // Instantiate the library.
 var ajaxListLibrary = new AjaxListLibrary();
 
@@ -363,7 +374,8 @@ AjaxList.prototype.renderSelectionMaps = function (div) {
                 }
                 // Create the new option
                 option = new Element("option",
-                                     {"value" : entry}).update(column[MAP_COL][entry]);
+                                     {"value" : entry});
+                option.textContent = column[MAP_COL][entry];
 
                 if (this.state.mapFilterSelections[column[ID_COL]] == entry) {
                     option.selected = "selected";
@@ -471,7 +483,8 @@ AjaxList.prototype.renderJoinFilters = function (div) {
 
             var description = filter.list[entry];
             // Create the new option
-            option = new Element("option", {"value" : entry}).update(description);
+            option = new Element("option", {"value" : entry});
+            option.textContent = description;
 
             if (this.state.joinFilterSelections[filter.id] == entry) {
                 option.selected = "selected";
@@ -874,13 +887,13 @@ AjaxList.prototype.renderTableBody = function(tbody) {
                         contents = "(unknown) " + contents;
                     }
                     // Normal Text create and add
-                    div.update(contents);
+                    fillCell(div, column, contents);
                 } else if (column[TYPE_COL] == "action") {
                     // If this is an "action" type entry, we need to create a link for it
                     if (contents && contents.length > 161) {
                         contents = contents.substring(0, 159).concat(' ...');
                     }
-                    var link = new Element("a").update(contents);
+                    var link = fillCell(new Element("a"), column, contents);
                     link.href = this.getActionUrl(column[ACTION_COL], entry);
                     div.appendChild(link);
                 } else if (column[TYPE_COL] == "link") {
@@ -901,7 +914,7 @@ AjaxList.prototype.renderTableBody = function(tbody) {
                     }
                 } else if (column[TYPE_COL] == "date") {
                     div.style.textAlign = "center";
-                    div.update(contents);
+                    fillCell(div, column, contents);
                 } else {
                     // Normal Text create and add
                     // if the string is too long, it is very inconvenient for
@@ -909,7 +922,7 @@ AjaxList.prototype.renderTableBody = function(tbody) {
                     if (contents && contents.length >161) {
                         contents = contents.substring(0, 159).concat(' ...');
                     }
-                    div.update(contents);
+                    fillCell(div, column, contents);
                 }
             } else {
                 // Normal Text create and add

@@ -1861,16 +1861,15 @@ class EvaluationsController extends AppController
     }
 
     /**
-     * studentViewEvaluationResult
+     * studentViewEvaluationResult the results of the signed-in student
      *
      * @param int $eventId
      * @param int $groupId
-     * @param mixed $studentId
      *
      * @access public
      * @return void
      */
-    function studentViewEvaluationResult($eventId, $groupId = null, $studentId = null)
+    function studentViewEvaluationResult($eventId, $groupId = null)
     {
         $this->autoRender = false;
 
@@ -1963,7 +1962,7 @@ class EvaluationsController extends AppController
             break;
         case EventTemplateType::SURVEY:
             $answers = array();
-            $formattedResult = $this->Evaluation->formatSurveyEvaluationResult($event, empty($studentId) ? User::get('id') : $studentId);
+            $formattedResult = $this->Evaluation->formatSurveyEvaluationResult($event, $userId);
 
             foreach ($formattedResult['answers'] as $answer) {
                 $answers[$answer['SurveyInput']['question_id']][] = $answer;

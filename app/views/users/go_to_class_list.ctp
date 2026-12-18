@@ -19,14 +19,15 @@
         <tr>
 <?php
 $columns = array('id', 'username', 'full_name', 'email', 'student_no');
+if (!User::hasPermission('functions/viewemailaddresses')) {
+    $columns = array_diff($columns, ['email']);
+}
+if (!User::hasPermission('functions/viewusername')) {
+    $columns = array_diff($columns, ['username']);
+}
+$columns = array_values($columns);
 if (!empty($classList)) {
     foreach ($columns as $val) {
-        if ($val == 'email' && !User::hasPermission('functions/viewemailaddresses')) {
-            continue;
-        }
-        if ($val == 'username' && !User::hasPermission('functions/viewusername')) {
-            continue;
-        }
         echo "<th>".Inflector::humanize($val)."</th>";
     }
 }
@@ -39,13 +40,7 @@ if (!empty($classList)) {
 foreach ($classList as $person) {
     echo "<tr>";
     foreach ($columns as $val) {
-        if ($val == 'email' && !User::hasPermission('functions/viewemailaddresses')) {
-            continue;
-        }
-        if ($val == 'username' && !User::hasPermission('functions/viewusername')) {
-            continue;
-        }
-        echo "<td>".$person[$val]."</td>";
+        echo "<td>".h((string) $person[$val])."</td>";
     }
     echo "</tr>";
 }
@@ -59,6 +54,10 @@ foreach ($classList as $person) {
 function fnFormatDetails ( oTable, nTr )
 {
     var aData = oTable.fnGetData( nTr );
+
+    // The cell is HTML: take its text, then quote it for the onclick attribute.
+    var name = JSON.stringify(jQuery('<div>').html(aData[<?php echo array_search('full_name', $columns); ?>]).text());
+    name = jQuery('<div>').text(name).html().replace(/"/g, '&quot;');
 
     var sOut = '<a href="<?php echo $this->base; ?>/users/view/'+aData[0]+'">';
     sOut += '<div style="cursor: default; padding: 4px; font-weight: bold; color: black;">View';
@@ -86,7 +85,7 @@ function fnFormatDetails ( oTable, nTr )
     <?php } ?>
     <?php endif; ?>
 
-    sOut += '<a href="<?php echo $this->base; ?>/users/delete/'+aData[0]+'/<?php echo $courseId?>" onclick="return dropConfirmed(&quot;'+aData[2]+'&quot;)">';
+    sOut += '<a href="<?php echo $this->base; ?>/users/delete/'+aData[0]+'/<?php echo $courseId?>" onclick="return dropConfirmed('+name+')">';
     sOut += '<div style="cursor: default; padding: 4px; font-weight: bold; color: black;">Drop';
     sOut += '</div></a>';
     

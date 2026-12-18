@@ -77,6 +77,8 @@ A recorded run is more useful than a window, because you can go back to a step a
 
 Normally, a snapshot keeps the scroll position of the page at that step, and checks such as `expect()` do not scroll to the relevant DOM element. To change it so the DOM element is in view, `npm ci` patches the trace viewer to scroll to it via `scripts/trace-viewer-scroll.mjs`.
 
+The test site hides the debug panel that iPeer shows below the page. To see it, with its SQL log, remove `IPEER_DEBUG_PANEL` from `app-test` in docker-compose.yml and run `docker compose up -d app-test`.
+
 To work on one test, add part of its name:
 
 ```
