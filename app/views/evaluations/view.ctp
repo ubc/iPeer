@@ -3,7 +3,7 @@ $eventId = $data['Event']['id'];?>
 
 <div class="content-container">
   <div style="text-align: center;">
-        <h3><?php echo $data['Event']['title']?></h3>
+        <h3><?php echo h((string) $data['Event']['title'])?></h3>
         <?php echo $html->image('icons/caution.gif', array('alt'=>'Due Date'));?>
         &nbsp;<b>Event Due:</b>&nbsp;
         <?php echo Toolkit::formatDate($data['Event']['due_date']) ?>

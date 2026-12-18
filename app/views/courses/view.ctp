@@ -4,7 +4,7 @@ $maillToAll = join(';', Set::extract($data['Instructor'], '/email'));
 <table class="standardtable">
     <tr>
         <th><?php __('Course')?></th>
-        <td><?php echo $data['Course']['course']; ?></td>
+        <td><?php echo h((string) $data['Course']['course']); ?></td>
         <th><?php __('Instructor(s)')?></th>
         <td rowspan="3">
             <?php foreach($data['Instructor'] as $i): ?>
@@ -19,25 +19,25 @@ $maillToAll = join(';', Set::extract($data['Instructor'], '/email'));
     </tr>
     <tr>
         <th><?php __('Title')?></th>
-        <td colspan="2"><?php echo $data['Course']['title']; ?></td>
+        <td colspan="2"><?php echo h((string) $data['Course']['title']); ?></td>
     </tr>
     <tr>
         <th><?php __('Term')?></th>
-        <td colspan="2"><?php echo $data['Course']['term']; ?></td>
+        <td colspan="2"><?php echo h((string) $data['Course']['term']); ?></td>
     </tr>
     <tr>
         <th><?php __('Status')?></th>
         <td><?php echo $data['Course']['record_status'] == "A" ? __("Active", true) : __("Inactive", true) ?></td>
         <th><?php __('Homepage')?></th>
         <td>
-            <a href="<?php echo !empty($data['Course']['homepage'])? $data['Course']['homepage']:'#'; ?>" target="_blank"><?php echo $data['Course']['homepage']; ?></a>
+            <a href="<?php echo !empty($data['Course']['homepage'])? h($data['Course']['homepage']) : '#'; ?>" target="_blank"><?php echo h((string) $data['Course']['homepage']); ?></a>
         </td>
     </tr>
     <tr>
       <th><?php __('Created By')?>:</th>
-      <td><?php echo $data['Course']['creator']?></td>
+      <td><?php echo h((string) $data['Course']['creator'])?></td>
       <th><?php __('Updated By')?>:</th>
-      <td><?php echo $data['Course']['updater']?></td>
+      <td><?php echo h((string) $data['Course']['updater'])?></td>
     </tr>
     <tr>
       <th><?php __('Created At')?>:</th>

@@ -2,7 +2,7 @@
 <div class='MixevalView'>
 <dl>
     <dt><?php __('Name'); ?></dt>
-    <dd><?php echo $mixeval['name']; ?></dd>
+    <dd><?php echo h((string) $mixeval['name']); ?></dd>
     <dt><?php __('Availability'); ?></dt>
     <dd><?php echo ucfirst($mixeval['availability']); ?></dd>
     <dd>
@@ -27,7 +27,7 @@
         </span>
     </dd>
     <dt>Creator</dt>
-    <dd><?php echo $mixeval['creator']; ?></dd>
+    <dd><?php echo h((string) $mixeval['creator']); ?></dd>
     <dt>Created</dt>
     <dd><?php echo $mixeval['created']; ?></dd>
     <dt>Modified</dt>

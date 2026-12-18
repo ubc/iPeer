@@ -6,7 +6,7 @@
     </tr>
     <tr>
         <td><?php echo $group['Group']['group_num']?></td>
-        <td><?php echo $group['Group']['group_name']?></td>
+        <td><?php echo h((string) $group['Group']['group_name'])?></td>
     </tr>
 </table>
 

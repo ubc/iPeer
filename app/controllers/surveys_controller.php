@@ -310,7 +310,7 @@ class SurveysController extends AppController
         // check to see if submissions had been made - if yes - survey can't be edited
         foreach ($survey['Event'] as $event) {
             if (!empty($event['EvaluationSubmission'])) {
-                $this->Session->setFlash(sprintf(__('Submissions have been made. %s cannot be edited. Please make a copy.', true), $survey['Survey']['name']));
+                $this->Session->setFlash(sprintf(__('Submissions have been made. %s cannot be edited. Please make a copy.', true), h($survey['Survey']['name'])));
                 $this->redirect('index');
                 return;
             }
@@ -394,7 +394,7 @@ class SurveysController extends AppController
         // check to see if submissions had been made - if yes - survey can't be edited
         foreach ($survey['Event'] as $event) {
             if (!empty($event['EvaluationSubmission'])) {
-                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), $survey['Survey']['name']));
+                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), h($survey['Survey']['name'])));
                 $this->redirect('index');
             }
         }
@@ -438,7 +438,7 @@ class SurveysController extends AppController
         // check to see if submissions had been made - if yes - survey can't be edited
         foreach ($survey['Event'] as $event) {
             if (!empty($event['EvaluationSubmission'])) {
-                $this->Session->setFlash(sprintf(__('Submissions have been made. %s cannot be edited. Please make a copy.', true), $survey['Survey']['name']));
+                $this->Session->setFlash(sprintf(__('Submissions have been made. %s cannot be edited. Please make a copy.', true), h($survey['Survey']['name'])));
                 $this->redirect('index');
                 return;
             }

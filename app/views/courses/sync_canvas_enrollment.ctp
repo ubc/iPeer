@@ -3,7 +3,7 @@
 if (!empty($selectedCanvasCourse)) {
     echo __('Comparing with Canvas course:', true);
     echo "&nbsp;";
-    echo $selectedCanvasCourse->name;
+    echo h((string) $selectedCanvasCourse->name);
 } else {
     echo __('No accessible Canvas course to compare', true);
 }
@@ -65,7 +65,7 @@ foreach ($classList as $person) {
             if ($val == 'enrolled_in_canvas') {
                 echo "<td>".(empty($canvasCourseId) ? '' : ($person[$val] ? 'Yes' : 'No'))."</td>";
             } else {
-                echo "<td>".$person[$val]."</td>";
+                echo "<td>".h((string) $person[$val])."</td>";
             }
         }
     }
@@ -137,7 +137,7 @@ foreach ($iPeerUserByCanvasEnrollment as $person) {
                 if ($val == 'username' && !User::hasPermission('functions/viewusername')) {
                     continue;
                 }
-                echo "<td>".$person[$val]."</td>";
+                echo "<td>".h((string) $person[$val])."</td>";
             }
         }
         echo "</tr>";
@@ -202,9 +202,9 @@ foreach ($canvasStudentWithoutiPeer as $person) {
                 }
                 if ($val == 'key') {
                     $key = $person->canvas_user_key;
-                    echo "<td>".$person->$key."</td>";
+                    echo "<td>".h((string) $person->$key)."</td>";
                 } else {
-                    echo "<td>".$person->$val."</td>";
+                    echo "<td>".h((string) $person->$val)."</td>";
                 }
             }
         }

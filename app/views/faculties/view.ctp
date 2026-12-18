@@ -1,4 +1,4 @@
-<h2><?php echo $faculty; ?></h2>
+<h2><?php echo h((string) $faculty); ?></h2>
 
 <h3><?php $this->Vocabulary->translate('Department');?></h3>
 

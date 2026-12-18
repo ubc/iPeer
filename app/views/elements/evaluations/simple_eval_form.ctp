@@ -131,13 +131,13 @@
     </tr>
     <tr>
         <td width="10%"><?php __('Evaluator')?>:</td>
-        <td width="25%"><?php echo ($hideOwnUsername ?? false) && $fullName === User::get('username') ? __('You', true) : $fullName ?></td>
+        <td width="25%"><?php echo ($hideOwnUsername ?? false) && $fullName === User::get('username') ? __('You', true) : h((string) $fullName) ?></td>
         <td width="10%"><?php __('Evaluating')?>:</td>
-        <td width="25%"><?php echo $event['Group']['group_name'] ?></td>
+        <td width="25%"><?php echo h((string) $event['Group']['group_name']) ?></td>
     </tr>
     <tr>
         <td><?php __('Event Name')?>:</td>
-        <td><?php echo $event['Event']['title'] ?></td>
+        <td><?php echo h((string) $event['Event']['title']) ?></td>
         <td><?php __('Due Date')?>:</td>
         <td><?php echo Toolkit::formatDate($event['Event']['due_date']) ?></td>
     </tr>

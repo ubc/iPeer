@@ -21,10 +21,10 @@ else {
     $sticky = (isset($sticky_event_id) && ($sticky_event_id == $value['Event']['id'])) ? 'selected':'';
 
     if ($eventId == null) {
-      echo '<option value="'.$value['Event']['id'].'" '.$sticky.'>'.$value['Event']['title'].'</option>';
+      echo '<option value="'.$value['Event']['id'].'" '.$sticky.'>'.h((string) $value['Event']['title']).'</option>';
     } else {
       if ($eventId == $index){
-        echo '<option value="'.$value['Event']['id'].'" '.$sticky.'>'.$value['Event']['title'].'</option>';
+        echo '<option value="'.$value['Event']['id'].'" '.$sticky.'>'.h((string) $value['Event']['title']).'</option>';
       }
     }
   }

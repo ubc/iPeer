@@ -9,7 +9,7 @@
     <?php if (isset($group['id'])): ?>
   	    <tr>
             <td><?php echo $this->Html->link($group['group_num'], '/groups/edit/'.$group['id'], array('class' => 'edit-button'));?></td>
-            <td><?php echo $group['group_name']; ?></td>
+            <td><?php echo h((string) $group['group_name']); ?></td>
             <td>
                 <?php if (isset($group['Member'])): ?>
                     <ul>

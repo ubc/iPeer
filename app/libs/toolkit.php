@@ -387,13 +387,13 @@ class Toolkit
                 $tmp[] = $html->link($event['Event']['title'],
                     '/evaluations/makeEvaluation/'.$event['Event']['id'].'/'.
                     $event['Group']['id']);
-                $tmp[] = $event['Group']['group_name'];
+                $tmp[] = h((string) $event['Group']['group_name']);
             }
             else {
                 $tmp[] = $html->link($event['Event']['title'],
                     '/evaluations/makeEvaluation/'.$event['Event']['id']);
             }
-            $tmp[] = $event['Course']['course_w_term'];
+            $tmp[] = h((string) $event['Course']['course_w_term']);
             $tmp[] = Toolkit::formatDate($event['Event']['due_date']);
 
             $due = $event['Event']['due_in'];
@@ -445,16 +445,16 @@ class Toolkit
                     }
                 }
                 else {
-                    $tmp[] = $event['Event']['title'];
+                    $tmp[] = h((string) $event['Event']['title']);
                 }
                 $tmp[] = "<span class='orangered'>" .
                     $event['Event']['result_release_date_begin'] . "</span>";
             }
             if (isset($event['Group']['group_name'])) {
                 // NOTE: surveys don't have group names
-                $tmp[] = $event['Group']['group_name'];
+                $tmp[] = h((string) $event['Group']['group_name']);
             }
-            $tmp[] = $event['Course']['course_w_term'];
+            $tmp[] = h((string) $event['Course']['course_w_term']);
             $tmp[] = Toolkit::formatDate($event['Event']['due_date']);
             if (!empty($event['EvaluationSubmission'])) {
                 // expired events have no submissions

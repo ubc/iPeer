@@ -5,7 +5,7 @@
     </tr>
   <tr class="tablecell2">
     <td width="10%"><?php __('Evaluated By')?>:</td>
-    <td width="25%"><?php echo $event['group_name'] ?></td>
+    <td width="25%"><?php echo h((string) $event['group_name']) ?></td>
     <td width="10%"><?php __('Self-Evaluation')?>:</td>
     <td width="25%"><?php
       if ($event['Event']['self_eval']) {
@@ -17,7 +17,7 @@
   </tr>
   <tr class="tablecell2">
     <td><?php __('Event Name')?>:</td>
-    <td><?php echo $event['Event']['title'] ?></td>
+    <td><?php echo h((string) $event['Event']['title']) ?></td>
     <td><?php __('Due Date')?>:</td>
     <td><?php echo Toolkit::formatDate(date("Y-m-d H:i:s", strtotime($event['Event']['due_date']))) ?></td>
   </tr>

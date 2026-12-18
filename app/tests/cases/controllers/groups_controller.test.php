@@ -72,6 +72,19 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
         return $this->controller;
     }
 
+    function testCanvasSyncErrorsShowNamesAsText() {
+        $name = '<i class="typed">A</i> & "B"';
+        $this->controller->constructClasses();
+        $add = new ReflectionMethod('GroupsController', 'addErrorMsg');
+        $add->invoke($this->controller, 'titles', 'general', '<p>Title</p>');
+        $add->invoke($this->controller, 'groupExport', 'userAdd', "$name was not added");
+        $html = (new ReflectionMethod('GroupsController', 'getFullErrorMessage'))->invoke($this->controller);
+
+        $this->assertTrue(str_contains($html, '<li>' . h($name) . ' was not added</li>'));
+        $this->assertTrue(str_contains($html, '<p>Title</p>'));
+        $this->assertFalse(str_contains($html, '<i class="typed">'));
+    }
+
     function testIndex() {
         $result = $this->testAction('/groups/index/1', array('return' => 'vars'));
 

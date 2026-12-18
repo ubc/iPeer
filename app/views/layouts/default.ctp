@@ -2,7 +2,7 @@
    "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <title>iPeer - <?php echo $title_for_layout; ?></title>
+  <title>iPeer - <?php echo h((string) $title_for_layout); ?></title>
   <!-- Needed to force IE back to standards mode when it ignores the doctype -->
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <meta http-equiv="Content-type" content="text/html;charset=UTF-8" />
@@ -71,7 +71,7 @@
     <?php if (isset($breadcrumb)): ?>
         <?php echo $breadcrumb->render($html); ?>
     <?php else: ?>
-        <?php echo $title_for_layout;?>
+        <?php echo h((string) $title_for_layout); ?>
     <?php endif; ?>
   </h1>
   <?php if ($topActionButtons ?? null): ?>

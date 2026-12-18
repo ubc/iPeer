@@ -503,7 +503,7 @@ class EvaluationsController extends AppController
                             $grades[$canvasUserId] = $score[$key]['score'];
                         }
                         else {
-                            $exportReport[] = 'User with username "' . $username . '" does not have an associated account in Canvas, so their grade was not exported.';
+                            $exportReport[] = 'User with username "' . h($username) . '" does not have an associated account in Canvas, so their grade was not exported.';
                             $errorCount++;
                         }
                     } else {
@@ -544,10 +544,10 @@ class EvaluationsController extends AppController
                         $this->Event->save(array('Event' => $event));
 
                         if ($event['canvas_assignment_id']) {
-                            $exportReport[] = 'The previously associated assignment for the event "' . $event['title'] . '" could not be found in Canvas, so a new one was created.';
+                            $exportReport[] = 'The previously associated assignment for the event "' . h($event['title']) . '" could not be found in Canvas, so a new one was created.';
                         }
                         else {
-                            $exportReport[] = 'A new assignment was created in Canvas for the event "' . $event['title'] . '".';
+                            $exportReport[] = 'A new assignment was created in Canvas for the event "' . h($event['title']) . '".';
                         }
 
                         // update the newly created Canvas assignment with manual posting policy
@@ -1653,7 +1653,7 @@ class EvaluationsController extends AppController
                 $failures = $this->User->getFullNames($failures);
                 $failures = join(' and ', array_filter(array_merge(array(join(
                     ', ', array_slice($failures, 0, -1))), array_slice($failures, -1))));
-                $this->Session->setFlash(__('Error: It was unsuccessful to save evaluation(s) for ', true).$failures);
+                $this->Session->setFlash(__('Error: It was unsuccessful to save evaluation(s) for ', true).h($failures));
             }
             $this->redirect($this->_formUrl($event, $groupId));
         }

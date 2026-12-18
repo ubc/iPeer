@@ -4,7 +4,7 @@
 <?php if(!isset($with_link) || $with_link):?>
   <?php echo $this->Html->link($data[$displayField], '/users/view/'.$data['id'])?>
 <?php else:?> 
-  <?php echo $data[$displayField];?>
+  <?php echo h((string) $data[$displayField]);?>
 <?php endif;?> 
 
 <?php endif;?>

@@ -78,8 +78,8 @@ elseif (empty($disableSync)):
                 </th>
                 <th>&nbsp;</th>
                 <th id="canvasHeading">
-                    <h3>Canvas Course: <?php echo $canvasCourseName; ?></h3>
-                    <h4>Group set: <?php echo $canvasGroupCategoryName; ?></h4>
+                    <h3>Canvas Course: <?php echo h((string) $canvasCourseName); ?></h3>
+                    <h4>Group set: <?php echo h((string) $canvasGroupCategoryName); ?></h4>
                     <br>
                     <a class="selectAll" href="#">select all</a>
                     <a class="selectNone" href="#">select none</a>
@@ -114,7 +114,7 @@ elseif (empty($disableSync)):
                                     <th class="expanded-after <?php if(isset($row['Group']['justAdded']) && $row['Group']['justAdded']){ echo ' highlight-green'; } ?>">
                                         <?php echo $this->Form->checkbox('iPeerGroup.' . $row['Group']['group_name'], array('hiddenField' => false)); ?>
                                         <?php echo $this->Form->hidden('iPeerGroupAll.' . $row['Group']['group_name'], array('value' => 1)); ?>
-                                        <?php echo $row['Group']['group_name']; ?>
+                                        <?php echo h((string) $row['Group']['group_name']); ?>
                                     </th>
                                 </tr>
                             </thead>
@@ -124,11 +124,11 @@ elseif (empty($disableSync)):
                                     <tr>
                                         <td <?php if(isset($user['justAdded']) && $user['justAdded']){ echo ' class="highlight-green"'; } ?>>
                                             <?php if ($user['isInCanvasCourse']) : ?>
-                                                <span title="<?php echo $user['username']; ?>">
+                                                <span title="<?php echo h((string) $user['username']); ?>">
                                                     <?php echo h((string) $user['full_name']); ?>
                                                 </span>
                                             <?php else: ?>
-                                                <span class="disabled" title="<?php echo $user['username']; ?>">
+                                                <span class="disabled" title="<?php echo h((string) $user['username']); ?>">
                                                     <?php echo h((string) $user['full_name']) . ' *'; ?>
                                                 </span>
                                             <?php endif; ?>
@@ -177,7 +177,7 @@ elseif (empty($disableSync)):
                                     <th class="expanded-after <?php if(isset($row['CanvasGroup']['justAdded']) && $row['CanvasGroup']['justAdded']){ echo ' highlight-green'; } ?>">
                                         <?php echo $this->Form->checkbox('canvasGroup.' . $row['CanvasGroup']['group_name'], array('hiddenField' => false)); ?>
                                         <?php echo $this->Form->hidden('canvasGroupAll.' . $row['CanvasGroup']['group_name'], array('value' => 1)); ?>
-                                        <?php echo $row['CanvasGroup']['group_name']; ?>
+                                        <?php echo h((string) $row['CanvasGroup']['group_name']); ?>
                                     </th>
                                 </tr>
                             </thead>
@@ -187,11 +187,11 @@ elseif (empty($disableSync)):
                                     <tr>
                                         <td <?php if(isset($user['justAdded']) && $user['justAdded']){ echo ' class="highlight-green"'; } ?>>
                                             <?php if ($user['isIniPeer']) : ?>
-                                                <span title="<?php echo $user[$canvasUserKey]; ?>">
+                                                <span title="<?php echo h((string) $user[$canvasUserKey]); ?>">
                                                     <?php echo h((string) $user['full_name']); ?>
                                                 </span>
                                             <?php else: ?>
-                                                <span class="disabled" title="<?php echo $user[$canvasUserKey]; ?>">
+                                                <span class="disabled" title="<?php echo h((string) $user[$canvasUserKey]); ?>">
                                                     <?php echo h((string) $user['full_name']) . ' *'; ?>
                                                 </span>
                                             <?php endif; ?>

@@ -27,7 +27,7 @@ foreach ($departments as $department) {
     $id = $department['id'];
     echo "<tr>";
     foreach ($department as $val) {
-        echo "<td>$val</td>";
+        echo "<td>" . h((string) $val) . "</td>";
     }
     // add actions
     echo "<td>";

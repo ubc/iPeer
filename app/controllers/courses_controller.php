@@ -694,9 +694,9 @@ class CoursesController extends AppController
             }
             $action = ($move) ? 'moved' : 'copied';
             $this->User->id = $data['submitters'];
-            $student = $this->User->field('full_name');
+            $student = h((string) $this->User->field('full_name'));
             $this->Course->id = $data['destCourses'];
-            $to = $this->Course->field('full_name');
+            $to = h((string) $this->Course->field('full_name'));
 
             $msg = '';
             if ($this->EvaluationSubmission->save($sub) && $this->SurveyInput->saveAll($sInputs)) {
@@ -719,7 +719,7 @@ class CoursesController extends AppController
             // enrolment, the one in the destination course.
             if ($move && $this->Course->getAccessibleCourseById($data['sourceCourses'], $data['submitters'], Course::FILTER_PERMISSION_ENROLLED)) {
                 $this->Course->id = $data['sourceCourses'];
-                $from = $this->Course->field('full_name');
+                $from = h((string) $this->Course->field('full_name'));
                 if (!$this->User->removeStudent($data['submitters'], $data['sourceCourses'])) {
                     $msg .= sprintf(__(' %s was unsuccessfully unenrolled from %s.', true), $student, $from);
                 }

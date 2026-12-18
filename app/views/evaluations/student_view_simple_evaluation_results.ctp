@@ -8,8 +8,8 @@
     <th><?php __('Self-Evaluation')?></th>
 </tr>
 <tr>
-    <td><?php echo $event['Event']['title'] ?></td>
-    <td><?php echo $event['Group']['group_name'] ?></td>
+    <td><?php echo h((string) $event['Event']['title']) ?></td>
+    <td><?php echo h((string) $event['Group']['group_name']) ?></td>
     <td><?php echo Toolkit::formatDate($event['Event']['due_date']) ?></td>
     <td><?php echo ($event['Event']['self_eval']) ? 'Yes' : 'No' ?></td>
 </tr>

@@ -10,7 +10,7 @@
                 event.target.up(1).fade();
                 var recipient_id = event.target.readAttribute("recipient_id");
                 var recipient_name = event.target.readAttribute("recipient_name");
-                $("recipients").insert({bottom: "<option value=\""+recipient_id+"\">"+recipient_name+"</option>"});
+                $("recipients").insert({bottom: "<option value=\""+recipient_id+"\">"+recipient_name.escapeHTML()+"</option>"});
             }',
             'error' => 'alert("'.__("Removal error!", true).'")',
             'buffer' => false

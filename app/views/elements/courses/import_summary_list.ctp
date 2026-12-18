@@ -13,8 +13,8 @@
     <!-- Summary for import record creation -->
     <?php
     foreach ($data as $id => $note) {
-        echo "<tr><td width=25%>".$id."</td>";
-        echo "<td width=75%>".$note."</td></tr>";
+        echo "<tr><td width=25%>".h((string) $id)."</td>";
+        echo "<td width=75%>".h((string) $note)."</td></tr>";
     }
     ?>
 </table>

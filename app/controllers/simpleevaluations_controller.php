@@ -359,7 +359,7 @@ class SimpleevaluationsController extends AppController
         // check to see if submissions had been made - if yes - simple evaluation can't be edited
         foreach ($eval['Event'] as $event) {
             if (!empty($event['EvaluationSubmission'])) {
-                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), $eval['SimpleEvaluation']['name']));
+                $this->Session->setFlash(sprintf(__('Submissions had been made. %s cannot be edited. Please make a copy.', true), h($eval['SimpleEvaluation']['name'])));
                 $this->redirect('index');
             }
         }

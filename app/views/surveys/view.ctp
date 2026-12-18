@@ -3,7 +3,7 @@
 <table class="standardtable">
     <tr>
       <th><?php __('Survey Title')?>:</th>
-      <td><?php echo $survey['Survey']['name']; ?></td>
+      <td><?php echo h((string) $survey['Survey']['name']); ?></td>
     </tr>
     <tr>
       <th><?php __('Creator')?>:</th>
