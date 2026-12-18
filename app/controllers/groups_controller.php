@@ -391,7 +391,9 @@ class GroupsController extends AppController
 
         // validate course
         if (!empty($courseId)) {
-            $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
+            $course = is_numeric($courseId)
+                ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
+                : null;
             if (empty($course)) {
                 $this->Session->setFlash(__('Error: Invalid course. Please select a valid course.', true));
                 $courseId = null;
@@ -773,11 +775,21 @@ class GroupsController extends AppController
             return;
         }
 
+        // The course is the one in the URL, or else the one chosen in the form.
+        if (!empty($this->data)) {
+            $courseId ??= $this->data['Group']['Course'] ?? '';
+        }
         if (!is_null($courseId)) {
-            $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
+            $course = is_numeric($courseId)
+                ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
+                : null;
             if (empty($course)) {
+                if ($this->FileUpload->success) {
+                    $this->FileUpload->removeFile($this->FileUpload->uploadDir.DS.$this->FileUpload->finalFile);
+                }
                 $this->Session->setFlash(__('Error: That course does not exist.', true));
                 $this->redirect('/courses');
+                return;
             }
             $this->breadcrumb->push(array('course' => $course['Course']));
         }
@@ -785,21 +797,15 @@ class GroupsController extends AppController
         $courses = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'list');
         $this->set('courses', $courses);
 
-        // make sure we know the course we're importing groups for
-        if ($courseId == null && !empty($this->data)) {
-            $courseId = $this->data['Group']['Course'];
-        }
         $this->set('courseId', $courseId);
         $this->set('formUrl', Router::url(null, true));
 
         $this->set('breadcrumb', $this->breadcrumb->push(__('Import Groups From CSV File (.csv or .txt)', true)));
 
         if (!empty($this->params['form'])) {
-            $courseId = $this->params['data']['Group']['Course'];
-            $this->params['data']['Group']['course_id'] = $courseId;
             $filename = $this->params['form']['file']['name'];
             $update = ($this->params['data']['Group']['update_groups']) ? true : false;
-            $identifier = $this->params['data']['Group']['identifiers'];
+            $identifier = ($this->params['data']['Group']['identifiers'] ?? '') === 'student_no' ? 'student_no' : 'username';
 
             //check that a file is attached
             if (trim($filename) == "") {
@@ -814,6 +820,10 @@ class GroupsController extends AppController
                 $lines = Toolkit::parseCSV($uploadFile);
                 //Mass create groups
                 $this->_addGroupByImport($lines, $courseId, $update, $identifier);
+                if (!empty($lines)) {
+                    CakeLog::write('info', sprintf('User %d imported groups into course %d from a file',
+                        User::get('id'), $courseId));
+                }
                 // Delete the uploaded file
                 $this->FileUpload->removeFile($uploadFile);
             } else {
@@ -1009,7 +1019,16 @@ class GroupsController extends AppController
             }
             $this->autoRender = false;
             $fileContent = array();
-            $groups = $this->data['Member']['Member'];
+            // Only groups of this course.
+            $groups = $this->Group->find('list', ['conditions' => [
+                'Group.course_id' => $courseId,
+                'Group.id' => $this->data['Member']['Member'],
+            ], 'fields' => ['Group.id'], 'order' => ['Group.group_num', 'Group.id']]);
+            if (empty($groups)) {
+                $this->Session->setFlash("Please select at least one group to export.");
+                $this->redirect('');
+                return;
+            }
             $GroupColumns = array(
                 'Group.group_num' => array('form' => 'include_group_numbers', 'title' => __('Group Number', true)),
                 'Group.group_name' => array('form' => 'include_group_names', 'title' => __('Group Name', true)),
@@ -1021,6 +1040,9 @@ class GroupsController extends AppController
                 'Member.first_name' => array('form' => 'include_student_name', 'title' => __('First Name', true)),
                 'Member.last_name' => array('form' => 'include_student_name', 'title' => __('Last Name', true)),
             );
+            if (!User::hasPermission('functions/viewusername')) {
+                unset($UserColumns['Member.username']);
+            }
             $titles = array();
             $gFields = array();
             $uFields = array();
@@ -1040,10 +1062,7 @@ class GroupsController extends AppController
             }
             $fileContent[] = implode(',', $titles);
             // check that at least one export field has been selected
-            $fields = $this->params['form'];
-            unset($fields['file_name']);
-            $fields = array_filter($fields);
-            if (empty($fields)) {
+            if (empty($titles)) {
                 $this->Session->setFlash("Please select at least one field to export.");
                 $this->redirect('');
                 return;
@@ -1054,6 +1073,8 @@ class GroupsController extends AppController
                 $fileContent = array_merge($fileContent, $group);
             }
             $fileContent = implode("\n", $fileContent);
+            CakeLog::write('info', sprintf('User %d exported %d groups of course %d',
+                User::get('id'), count($groups), $courseId));
             header('Content-Type: application/csv');
             header('Content-Disposition: attachment; filename=' .$this->params['form']['file_name']. '.csv');
             echo $fileContent;
@@ -1140,7 +1161,7 @@ class GroupsController extends AppController
                     $insertedIds[] = $new;
                 }
 
-                foreach ($result['updated_users'] as $updated_user) {
+                foreach ($result['updated_users'] ?? [] as $updated_user) {
                     $insertedIds[] = $updated_user['User']['id'];
                 }
 
@@ -1156,6 +1177,12 @@ class GroupsController extends AppController
                         }
                     }
                 }
+
+                if ($result === false && !empty($users)) {
+                    $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
+                }
+                CakeLog::write('info', sprintf('User %d imported %d users into course %d from Canvas, with its groups',
+                    User::get('id'), count($insertedIds), $courseId));
 
                 // enrol the users in this course
                 $res = $this->Course->enrolStudents($insertedIds, $courseId);
@@ -1273,6 +1300,9 @@ class GroupsController extends AppController
         }
 
         $someSuccess = (!empty($importResults['groupSuccess']) || !empty($importResults['memSuccess']));
+        if ($someSuccess) {
+            CakeLog::write('info', sprintf('User %d imported groups into course %d from Canvas', User::get('id'), $courseId));
+        }
         return array($groupsAndUsers, $someSuccess);
     }
 
@@ -1455,6 +1485,9 @@ class GroupsController extends AppController
             }
         }
 
+        if ($someSuccess) {
+            CakeLog::write('info', sprintf('User %d exported groups to Canvas course %d', User::get('id'), $canvasCourseId));
+        }
         return array($groupsAndUsers, $canvasGroupCategory, $someSuccess);
     }
 

@@ -570,8 +570,73 @@ class UserTestCase extends CakeTestCase {
         $this->assertEqual($this->User->field('password', ['username' => 'redshirt0002']), $second['User']['password']);
     }
 
+    private function importRow(string $username): array {
+        return [
+            User::IMPORT_USERNAME => $username,
+            User::IMPORT_FIRSTNAME => 'Imported',
+            User::IMPORT_LASTNAME => 'Name',
+            User::IMPORT_STUDENT_NO => '999',
+            User::IMPORT_EMAIL => 'imported@example.com',
+            User::IMPORT_PASSWORD => 'importedpassword',
+        ];
+    }
+
+    function testAddUserByArrayKeepsThePasswordOfAnExistingStudent() {
+        $this->User->updateAll(['User.record_status' => "'I'"], ['User.username' => 'redshirt0001']);
+        $password = $this->User->field('password', ['username' => 'redshirt0001']);
+
+        $this->User->addUserByArray([$this->importRow('redshirt0001')], true);
+
+        $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => ['Role']]);
+        $this->assertEqual($after['User']['password'], $password);
+        $this->assertEqual($after['User']['first_name'], 'Imported');
+        $this->assertEqual($after['User']['record_status'], 'A');
+        $this->assertEqual(Set::extract('/Role/id', $after), [5]);
+    }
+
+    // The account is still in the result, so it can be added to the course.
+    function testAddUserByArrayLeavesStaffAccountsAsTheyAre() {
+        foreach (['root', 'instructor1'] as $username) {
+            $this->User->updateAll(['User.record_status' => "'I'"], ['User.username' => $username]);
+            $before = $this->User->find('first', ['conditions' => ['username' => $username], 'contain' => ['Role']]);
+
+            $result = $this->User->addUserByArray([$this->importRow($username)], true);
+
+            $after = $this->User->find('first', ['conditions' => ['username' => $username], 'contain' => ['Role']]);
+            $this->assertEqual($after, $before);
+            $this->assertEqual($result['created_users'], []);
+            $this->assertEqual(Set::extract('/User/id', $result['updated_users']), [$before['User']['id']]);
+        }
+    }
+
+    function testAddUserByArrayMatchesUsernamesInAnyCase() {
+        $result = $this->User->addUserByArray([$this->importRow(' REDSHIRT0001')], true);
+        $this->assertEqual($result['created_users'], []);
+        $this->assertEqual($this->User->field('first_name', ['username' => 'redshirt0001']), 'Imported');
+    }
+
+    function testAddUserByArrayKeepsStoredValuesThatTheImportLeavesOut() {
+        $before = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => false]);
+        $row = [
+            User::IMPORT_USERNAME => 'redshirt0001',
+            User::IMPORT_FIRSTNAME => 'Imported',
+            User::IMPORT_LASTNAME => 'Name',
+            User::GENERATED_PASSWORD => 'generated',
+        ];
+        $this->User->updateAll(['User.email' => "'stored@example.com'"], ['User.username' => 'redshirt0001']);
+        $before['User']['email'] = 'stored@example.com';
+        $result = $this->User->addUserByArray([$row], true);
+        $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => false]);
+        // the result goes to the summary page, so without the stored email
+        $this->assertEqual(Set::extract('/User/email', $result['updated_users']), ['']);
+        $this->assertEqual($after['User']['first_name'], 'Imported');
+        $this->assertEqual($after['User']['student_no'], $before['User']['student_no']);
+        $this->assertEqual($after['User']['email'], $before['User']['email']);
+    }
+
     function testremoveOldStudents() {
-        // TODO
+        $this->User->removeOldStudents(['REDSHIRT0001 '], 1);
+        $this->assertEqual(Set::extract('/User/username', $this->User->getEnrolledStudents(1)), ['redshirt0001']);
     }
 
     function testGetEnrolledCourses() {

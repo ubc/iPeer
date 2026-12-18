@@ -6,6 +6,7 @@
             <li><?php __('If email column is missing, students can update their profiles by clicking on their name (near the Logout link).')?></li>
             <li><?php __('If password column is missing, system will generate random password for each student.')?></li>
             <li><?php __('If the user already exists, their password will NOT be changed.')?></li>
+            <li><?php __('Existing instructor and admin accounts will NOT be changed.')?></li>
             <li><?php __('If an external authentication module is enabled (e.g. CWL or Shibboleth), password column can be ignored. Students will use external authentication module to login.')?></li>
             <li><?php __('Please make sure to remove the header from the CSV file.')?></li>
         </ul>
@@ -46,8 +47,13 @@ else {
         echo $this->Form->hidden('canvasCourse', array('value' => $defaultCanvasId));
     }
 }
-echo $this->Form->input('Course', array('label'=>'Into iPeer Course', 'multiple' => false, 'default' => $courseId, 'disabled' => 'disabled'));
-echo $this->Form->hidden('Course', array('value' => $courseId));
+if (empty($courseId)) {
+    echo $this->Form->input('Course', ['label' => 'Into iPeer Course', 'multiple' => false,
+        'empty' => $isFileImport ? __('None (only add the accounts)', true) : false]);
+} else {
+    echo $this->Form->input('Course', array('label'=>'Into iPeer Course', 'multiple' => false, 'default' => $courseId, 'disabled' => 'disabled'));
+    echo $this->Form->hidden('Course', array('value' => $courseId));
+}
 if ($isFileImport) {
     echo $this->Form->input('update_class', array('label'=>'Remove old students', 'type'=>'checkbox'));
 }

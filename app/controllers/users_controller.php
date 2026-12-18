@@ -1470,13 +1470,24 @@ class UsersController extends AppController
      */
     public function import($courseId = null, $importFrom = 'file')
     {
+        // The course is the one in the URL, or else the one chosen in the form.
+        // A file import without a course only adds the accounts.
+        if (!empty($this->data)) {
+            $courseId ??= ($this->data['Course']['Course'] ?? null) ?: null;
+        }
         $iPeerCourse = null;
-        if (!is_null($courseId)) {
-            $course = $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission());
+        if (!is_null($courseId) || ($importFrom == 'canvas' && !empty($this->data))) {
+            $course = is_numeric($courseId)
+                ? $this->Course->getAccessibleCourseById($courseId, User::get('id'), User::getCourseFilterPermission())
+                : null;
             $iPeerCourse = $course;
             if (empty($course)) {
+                if ($this->FileUpload->success) {
+                    $this->FileUpload->removeFile($this->FileUpload->uploadDir.DS.$this->FileUpload->finalFile);
+                }
                 $this->Session->setFlash(__('Error: That course does not exist.', true));
                 $this->redirect('/courses');
+                return;
             }
             $this->breadcrumb->push(array('course' => $course['Course']));
         }
@@ -1484,10 +1495,6 @@ class UsersController extends AppController
         $courses = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'list');
         $this->set('courses', $courses);
 
-        // make sure we know the course we're importing users into
-        if ($courseId == null && !empty($this->data)) {
-            $courseId = $this->data['Course']['Course'];
-        }
         $this->set('courseId', $courseId);
         $this->set('formUrl', Router::url(null, true));
 
@@ -1618,13 +1625,25 @@ class UsersController extends AppController
                     return;
                 }
 
-                $data = Toolkit::parseCSV($uploadFile);
+                // without the blank lines
+                $data = array_filter(Toolkit::parseCSV($uploadFile), fn($row) => implode('', $row) !== '');
 
                 // stop on an unreadable or empty file: with update_class set,
                 // an empty list would remove every student from the course
                 if (empty($data)) {
                     $this->FileUpload->removeFile($uploadFile);
                     $this->Session->setFlash(__('Error: The file got uploaded, but could not be processed as a csv.', true));
+                    return;
+                }
+
+                // Stop on a bad row too: its student would count as not in the file.
+                $badRows = array_filter($data, fn($row) =>
+                    $row[User::IMPORT_USERNAME] === '' || count($row) > User::IMPORT_PASSWORD + 2);
+                if (!empty($badRows)) {
+                    $this->FileUpload->removeFile($uploadFile);
+                    $this->Session->setFlash(sprintf(
+                        __('Error: Nothing was imported. These rows have no username or too many columns: %s.', true),
+                        implode(', ', array_map(fn($row) => $row + 1, array_keys($badRows)))));
                     return;
                 }
 
@@ -1646,12 +1665,14 @@ class UsersController extends AppController
 
         if (!empty($this->data)) {
 
-            if ($this->data['User']['update_class']) {
-                $this->User->removeOldStudents($usernames, $courseId);
-            }
+            // A Canvas course can have staff and no students yet. An empty list can
+            // also mean that the request failed, so then no students are removed.
+            $noCanvasStudents = $importFrom === 'canvas' && empty($users);
 
             // add the users to the database and save new user IDs
-            $result = $this->User->addUserByArray($users, true);
+            $result = $noCanvasStudents
+                ? ['updated_users' => []]
+                : $this->User->addUserByArray($users, true);
             $insertedIds = $this->User->insertedIds;
             $this->User->insertedIds = array();  // reset the list of inserted records
 
@@ -1663,6 +1684,11 @@ class UsersController extends AppController
             $insertedInstructorIds = $this->User->insertedIds;
 
             $errors = array();
+            if ($result === false || $resultInstructors === false) {
+                $errors[] = $importFrom === 'canvas'
+                    ? __('Some users could not be saved.', true)
+                    : __('Some users could not be saved. Check the file, then import it again.', true);
+            }
             if (isset($result['errors'])) {
                 $errors[] = $result['errors'];
             }
@@ -1689,16 +1715,24 @@ class UsersController extends AppController
                                          "iPeer user import feature'>contact support</a>.</p>");
                 return;
             }
+            elseif ($noCanvasStudents) {
+                $this->Session->setFlash(__('Canvas listed no students for this course, so no students were added or removed.', true));
+            }
             else {
                 $this->Session->setFlash("Import successful! See below for import details.", 'good');
             }
 
+            // Only after the import worked, so an error removes nobody.
+            if ($courseId && !empty($this->data['User']['update_class']) && !$noCanvasStudents) {
+                $this->User->removeOldStudents($usernames, $courseId);
+            }
+
             // enrol the users in the selected course
-            if ($result) {
+            if ($courseId) {
                 $insertedIds = array_merge(
                     $insertedIds,
                     Set::extract('/User/id', $result['updated_users']));
-                $this->Course->enrolStudents($insertedIds, $this->data['Course']['Course']);
+                $this->Course->enrolStudents($insertedIds, $courseId);
             }
 
             if (!isset($resultInstructors['failed_users'])) {
@@ -1712,7 +1746,7 @@ class UsersController extends AppController
                 foreach ($combinedInstructorIds as $user_id_instructor) {
                     if ($this->User->getRoleName($user_id_instructor) === 'instructor') {
                         // only add as instructor if system role is instructor
-                        $this->Course->addInstructor($this->data['Course']['Course'], $user_id_instructor);
+                        $this->Course->addInstructor($courseId, $user_id_instructor);
                     } else {
                         // newly created instructors should be fine. so here we are dealing with updated users only
                         $resultInstructors['failed_users'] = array_merge(
@@ -1722,7 +1756,12 @@ class UsersController extends AppController
                 }
             }
 
-            $this->set('data', $result);
+            CakeLog::write('info', sprintf('User %d imported users into course %s from %s: %d new, %d existing',
+                User::get('id'), $courseId ?? 'none', $importFrom === 'canvas' ? 'Canvas' : 'a file',
+                count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
+                count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
+
+            $this->set('data', $noCanvasStudents ? [] : $result);
             $this->set('dataInstructors', $resultInstructors);
             $this->render('userSummary');
         }

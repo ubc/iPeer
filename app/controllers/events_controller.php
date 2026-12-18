@@ -980,7 +980,9 @@ class EventsController extends AppController
             if(!$this->ExportCsv->exportCSV($this->Event->csvExportEventsByCourseId($courseId),$fileName)) {
                 $this->autoRender = true;
                 $this->Session->setFlash(__('Error: could not generate csv', true));
-            };
+            } else {
+                CakeLog::write('info', sprintf('User %d exported the events of course %d', User::get('id'), $courseId));
+            }
             
         }
         
@@ -1045,6 +1047,8 @@ class EventsController extends AppController
             
             if(is_numeric($importResult)) {
                 // success
+                CakeLog::write('info', sprintf('User %d imported %d events into course %d from a file',
+                    User::get('id'), $importResult, $courseId));
                 $this->Session->setFlash("$importResult event(s) were imported successfully.", 'good');
                 $this->redirect('index/'.$courseId);
             } else {

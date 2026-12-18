@@ -55,7 +55,7 @@ if (isset($data['id'])) {
 
         echo "<tr>";
         foreach($columns as $k => $v) {
-            echo "<td>".$user['User'][$k]."</td>";
+            echo "<td>".h((string) $user['User'][$k])."</td>";
         }
         echo "</tr>";
     }
