@@ -1178,7 +1178,7 @@ class GroupsController extends AppController
                     }
                 }
 
-                if ($result === false) {
+                if ($result === false && !empty($users)) {
                     $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
                 }
                 CakeLog::write('info', sprintf('User %d imported %d users into course %d from Canvas, with its groups',

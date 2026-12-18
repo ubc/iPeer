@@ -683,6 +683,9 @@ class User extends AppModel
                     $account[$field] = $new[$field] !== '' ? $new[$field] : $e['User'][$field];
                 }
                 $updates[] = ['User' => $account];
+                // The result is shown to the user, who may not be allowed to see
+                // the stored email, so it has only the one from the import.
+                $account['email'] = $new['email'];
             }
             $existings[$key] = ['User' => $account];
 

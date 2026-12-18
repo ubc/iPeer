@@ -623,8 +623,12 @@ class UserTestCase extends CakeTestCase {
             User::IMPORT_LASTNAME => 'Name',
             User::GENERATED_PASSWORD => 'generated',
         ];
-        $this->User->addUserByArray([$row], true);
+        $this->User->updateAll(['User.email' => "'stored@example.com'"], ['User.username' => 'redshirt0001']);
+        $before['User']['email'] = 'stored@example.com';
+        $result = $this->User->addUserByArray([$row], true);
         $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => false]);
+        // the result goes to the summary page, so without the stored email
+        $this->assertEqual(Set::extract('/User/email', $result['updated_users']), ['']);
         $this->assertEqual($after['User']['first_name'], 'Imported');
         $this->assertEqual($after['User']['student_no'], $before['User']['student_no']);
         $this->assertEqual($after['User']['email'], $before['User']['email']);

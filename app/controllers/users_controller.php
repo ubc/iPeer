@@ -1665,8 +1665,14 @@ class UsersController extends AppController
 
         if (!empty($this->data)) {
 
+            // A Canvas course can have staff and no students yet. An empty list can
+            // also mean that the request failed, so then no students are removed.
+            $noCanvasStudents = $importFrom === 'canvas' && empty($users);
+
             // add the users to the database and save new user IDs
-            $result = $this->User->addUserByArray($users, true);
+            $result = $noCanvasStudents
+                ? ['updated_users' => []]
+                : $this->User->addUserByArray($users, true);
             $insertedIds = $this->User->insertedIds;
             $this->User->insertedIds = array();  // reset the list of inserted records
 
@@ -1679,7 +1685,9 @@ class UsersController extends AppController
 
             $errors = array();
             if ($result === false || $resultInstructors === false) {
-                $errors[] = __('Some users could not be saved. Check the file, then import it again.', true);
+                $errors[] = $importFrom === 'canvas'
+                    ? __('Some users could not be saved.', true)
+                    : __('Some users could not be saved. Check the file, then import it again.', true);
             }
             if (isset($result['errors'])) {
                 $errors[] = $result['errors'];
@@ -1707,12 +1715,15 @@ class UsersController extends AppController
                                          "iPeer user import feature'>contact support</a>.</p>");
                 return;
             }
+            elseif ($noCanvasStudents) {
+                $this->Session->setFlash(__('Canvas listed no students for this course, so no students were added or removed.', true));
+            }
             else {
                 $this->Session->setFlash("Import successful! See below for import details.", 'good');
             }
 
             // Only after the import worked, so an error removes nobody.
-            if ($courseId && !empty($this->data['User']['update_class'])) {
+            if ($courseId && !empty($this->data['User']['update_class']) && !$noCanvasStudents) {
                 $this->User->removeOldStudents($usernames, $courseId);
             }
 
@@ -1750,7 +1761,7 @@ class UsersController extends AppController
                 count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
                 count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
 
-            $this->set('data', $result);
+            $this->set('data', $noCanvasStudents ? [] : $result);
             $this->set('dataInstructors', $resultInstructors);
             $this->render('userSummary');
         }

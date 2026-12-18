@@ -833,4 +833,86 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
             $this->assertFalse(ClassRegistry::init('User')->getByUsername('newuser'));
         }
     }
+
+    /**
+     * Runs the import of Canvas course 777 into course 1, against a small web
+     * server that answers like Canvas. The lists hold usernames.
+     */
+    private function importFromCanvas(array $students, array $teachers): void
+    {
+        $people = fn(array $usernames) => array_map(fn($username) => [
+            'id' => 1, 'integration_id' => $username, 'sortable_name' => 'Name, Canvas',
+            'sis_user_id' => '', 'enrollments' => [],
+        ], $usernames);
+        $answers = [
+            'courses' => [['id' => 777, 'name' => 'Canvas course', 'term' => null]],
+            'student' => $people($students),
+            'teacher' => $people($teachers),
+        ];
+        $script = tempnam(sys_get_temp_dir(), 'canvas');
+        file_put_contents($script, '<?php
+            $answers = json_decode(' . var_export(json_encode($answers), true) . ', true);
+            $isUsers = str_contains($_SERVER["REQUEST_URI"], "/users");
+            $isStudents = str_contains(urldecode($_SERVER["QUERY_STRING"]), "enrollment_type[]=student");
+            header("Content-Type: application/json");
+            echo json_encode($answers[$isUsers ? ($isStudents ? "student" : "teacher") : "courses"]);');
+        $address = '127.0.0.1:8777';
+        $log = ['file', '/dev/null', 'w'];
+        $server = proc_open([PHP_BINARY, '-S', $address, $script], [1 => $log, 2 => $log], $pipes);
+        try {
+            $socket = false;
+            for ($i = 0; $i < 100 && !($socket = @fsockopen("tcp://$address")); $i++) {
+                usleep(50000);
+            }
+            $this->assertTrue($socket);
+
+            $sysParameter = ClassRegistry::init('SysParameter');
+            $sysParameter->setValue('system.canvas_enabled', 'true');
+            $sysParameter->setValue('system.canvas_baseurl', "http://$address");
+            $sysParameter->setValue('system.canvas_user_key', 'integration_id');
+            $sysParameter->reload();
+            ClassRegistry::init('UserOauth')->saveTokens(1, 'canvas', [
+                'access_token' => 'token', 'refresh_token' => 'token', 'expires' => 3600,
+            ]);
+
+            $this->testAction('/users/import/1/canvas', [
+                'fixturize' => true, 'method' => 'post', 'data' => ['User' => ['canvasCourse' => '777']],
+            ]);
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+            unlink($script);
+            ClassRegistry::init('SysParameter')->reload();
+        }
+    }
+
+    private function classList(): array
+    {
+        $usernames = Set::extract('/User/username', ClassRegistry::init('User')->getEnrolledStudents(1));
+        sort($usernames);
+        return $usernames;
+    }
+
+    public function testCanvasImportMakesTheClassMatchCanvas()
+    {
+        $this->importFromCanvas(['redshirt0001', 'canvasstudent'], ['instructor2']);
+
+        $this->assertEqual($this->flashText(), 'Import successful! See below for import details.');
+        $this->assertEqual($this->classList(), ['canvasstudent', 'redshirt0001']);
+        $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
+    }
+
+    public function testCanvasImportWithNoStudentsAddsTheStaffAndRemovesNobody()
+    {
+        $before = $this->classList();
+        $this->assertTrue(count($before) > 0);
+        $this->assertFalse($this->isInCourse('UserCourse', 3, 1));
+
+        $this->importFromCanvas([], ['instructor2']);
+
+        $this->assertEqual($this->flashText(),
+            'Canvas listed no students for this course, so no students were added or removed.');
+        $this->assertEqual($this->classList(), $before);
+        $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
+    }
 }
