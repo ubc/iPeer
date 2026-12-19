@@ -542,6 +542,9 @@ class EventsController extends AppController
                 } else {
                     $this->Evaluation->setGroupEventsReleaseStatus($groupEvents, 'None');
                 }
+                // releases or unreleases all grades and comments of the event
+                AuditLog::write('event.auto_release.change', 'event ' . $event['Event']['id'],
+                    $event['Event']['auto_release'] ? 'on' : 'off', $this->data['Event']['auto_release'] ? 'on' : 'off');
             }
 
             $penaltyData = $this->Penalty->find('all', array('conditions' => array('event_id' => $eventId), 'contain' => false));

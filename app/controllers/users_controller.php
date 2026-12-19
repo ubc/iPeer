@@ -688,7 +688,7 @@ class UsersController extends AppController
             $courseIds = array_filter((array) ($this->data['Courses']['id'] ?? []));
             $error = $this->_checkRoleAndCourses($roleId, $courseIds);
             if ($error !== null) {
-                CakeLog::write('warning', sprintf('User add refused for user %d: %s', User::get('id'), $error));
+                AuditLog::failure('user.role.change', 'new user', $error);
                 $this->Session->setFlash($error);
                 $this->redirect('add' . (is_null($courseId) ? '' : '/' . $courseId));
                 return;
@@ -714,8 +714,7 @@ class UsersController extends AppController
 
             $this->User->create(false);
             if ($ret = $this->User->save($save)) {
-                CakeLog::write('info', sprintf('User %d created user %d with role %d',
-                    User::get('id'), $this->User->id, $roleId));
+                AuditLog::write('user.role.change', 'user ' . $this->User->id, 'none', "role $roleId");
                 // if the user added is a super admin
                 if ($ret['Role']['RolesUser']['role_id'] == '1') {
                     $userId = $this->User->getLastInsertID();
@@ -814,6 +813,7 @@ class UsersController extends AppController
         }
 
         if (!empty($save)) {
+            AuditLog::write('course.role.change', "user {$user['User']['id']} in course $courseId", 'none', "role $userRole");
             $this->Session->setFlash(__('User is successfully enrolled.', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Unable to enrol the user.', true));
@@ -1049,8 +1049,7 @@ class UsersController extends AppController
             // Now we actually attempt to save the data
             if ($valid && $this->User->save($save)) {
                 if ($roleId !== $currentRole) {
-                    CakeLog::write('info', sprintf('User %d changed the role of user %d from %d to %d',
-                        User::get('id'), $userId, $currentRole, $roleId));
+                    AuditLog::write('user.role.change', "user $userId", "role $currentRole", "role $roleId");
                 }
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
@@ -1086,8 +1085,7 @@ class UsersController extends AppController
      */
     private function _refuseEdit($userId, $courseId, string $error): void
     {
-        CakeLog::write('warning', sprintf('Edit of user %d refused for user %d: %s',
-            $userId, User::get('id'), $error));
+        AuditLog::failure('user.role.change', "user $userId", $error);
         $this->Session->setFlash($error);
         $this->redirect('edit/' . $userId . (is_null($courseId) ? '' : '/' . $courseId));
     }
@@ -1743,6 +1741,9 @@ class UsersController extends AppController
                 $combinedInstructorIds = array_merge(
                     $insertedInstructorIds,
                     Set::extract('/User/id', $resultInstructors['updated_users']));
+                foreach ($insertedInstructorIds as $id) {
+                    AuditLog::write('user.role.change', "user $id", 'none', 'role ' . $this->User->USER_TYPE_INSTRUCTOR);
+                }
                 foreach ($combinedInstructorIds as $user_id_instructor) {
                     if ($this->User->getRoleName($user_id_instructor) === 'instructor') {
                         // only add as instructor if system role is instructor

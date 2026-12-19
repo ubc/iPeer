@@ -62,6 +62,7 @@ CakeLog::config('default', array(
 ));
 
 require_once APP . 'libs/request_context.php';
+require_once APP . 'libs/audit_log.php';
 RequestContext::reset();
 
 set_exception_handler(function ($e) {

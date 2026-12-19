@@ -9,6 +9,7 @@
  */
 App::import('Lib', 'ExtendedAuthTestCase');
 App::import('Controller', 'Evaluations');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 Mock::generatePartial(
     'EvaluationsController',
@@ -256,6 +257,19 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         ]);
 
         $this->assertEqual($this->rubricRelease('comment_release'), [1, 1]);
+    }
+
+    function testReleasesAreLogged()
+    {
+        AuditRecorder::start();
+        $this->testAction('/evaluations/markGradeRelease/3/1', ['fixturize' => true]);
+        $this->testAction('/evaluations/changeAllGradeRelease/2;0', ['fixturize' => true]);
+        $this->testAction('/evaluations/changeAllCommentRelease/2;1', ['fixturize' => true]);
+        $this->assertEqual(AuditRecorder::stop(), [
+            'grade.release.change success, group event 3: None -> All',
+            'grade.release.change success, all groups of event 2: None',
+            'comment.release.change success, all groups of event 2: All',
+        ]);
     }
 
     // A group event that does not exist shows an error, not a PHP error.

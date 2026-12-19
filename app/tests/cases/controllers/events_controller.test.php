@@ -10,6 +10,7 @@
 
 App::import('Controller', 'Events');
 App::import('Lib', 'ExtendedAuthTestCase');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 // mock instead of needing to create a new controller for every test
 Mock::generatePartial('EventsController',
@@ -518,6 +519,18 @@ class EventsControllerTest extends ExtendedAuthTestCase {
         // make sure the GroupEvent id is not shifted
         $submissions = Set::sort($event['EvaluationSubmission'], '{n}.id', 'asc');
         $this->assertEqual($submissions[0]['id'], 11);
+    }
+
+    function testAutoReleaseChangeIsLogged()
+    {
+        $was = ClassRegistry::init('Event')->field('auto_release', ['Event.id' => 8]);
+        $data = $this->editEvent8WithNoGroups('simple evaluation 4a');
+        $data['Event']['auto_release'] = $was ? '0' : '1';
+        AuditRecorder::start();
+        $this->testAction('/events/edit/8', ['fixturize' => true, 'data' => $data, 'method' => 'post']);
+        $this->assertEqual(AuditRecorder::stop(), [
+            'event.auto_release.change success, event 8: ' . ($was ? 'on -> off' : 'off -> on'),
+        ]);
     }
 
     // The form data names another event, course and penalty; the edit still

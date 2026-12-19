@@ -25,7 +25,7 @@ class PrettyLog extends BaseLog
         'debug' => ANSI_GRAY,
     );
 
-    function format($type, $message)
+    function format($type, $message, $fields = [])
     {
         $color = $this->_colors[$type] ?? '';
         $level = strtoupper($type);

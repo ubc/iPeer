@@ -18,6 +18,7 @@ class LibsGroupTest extends TestSuite
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'i18n_cache_key');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'course_purge');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'request_context');
+        TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'audit_log');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'xml_load');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'names_in_templates');
     }

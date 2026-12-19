@@ -1,6 +1,7 @@
 <?php
 App::import('Controller', 'Users');
 App::import('Lib', 'ExtendedAuthTestCase');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 Mock::generatePartial('UsersController',
     'MockUsersController',
@@ -614,6 +615,21 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual(ClassRegistry::init('UserFaculty')->find('count', [
             'conditions' => ['UserFaculty.user_id' => 5],
         ]), 1);
+    }
+
+    public function testRoleChangesAreLogged()
+    {
+        foreach ([
+            ['5', '4', 'user.role.change success, user 5: role 5 -> role 4'],
+            ['6', '99', 'user.role.change failure, user 6 (Error: You do not have permission to give this role.)'],
+        ] as [$id, $role, $line]) {
+            AuditRecorder::start();
+            $this->postUserForm("/users/edit/$id", 'root', [
+                'User' => ['id' => $id],
+                'Role' => ['RolesUser' => ['role_id' => $role]],
+            ]);
+            $this->assertEqual(AuditRecorder::stop(), [$line]);
+        }
     }
 
     private function facultiesOf($id): array

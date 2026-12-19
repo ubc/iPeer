@@ -130,6 +130,7 @@ class AppController extends Controller
             // check if the user has permission to access the controller/action
             $permission = array_filter(array('controllers', ucwords($this->params['plugin']), ucwords($this->params['controller']), $this->params['action']));
             if (!User::hasPermission(join('/', $permission))) {
+                AuditLog::failure('access.refused', join('/', $permission), 'no permission');
                 $supportEmail = getenv('IPEER_SUPPORT_EMAIL');
                 if (empty($supportEmail)) {
                     $supportEmail = $this->SysParameter->get('display.contact_info');
@@ -310,8 +311,12 @@ class AppController extends Controller
         if ($this->Auth->isAuthorized()) {
             $this->_renewSession();
             User::getInstance($this->Auth->user());
+            RequestContext::setUserId($this->Auth->user('id'));
+            RequestContext::setUsername($this->Auth->user('username'));
+            $target = 'user ' . $this->Auth->user('id');
             // deny access for inactive users
             if (User::get('record_status') == 'I') {
+                AuditLog::failure('login', $target, 'inactive account');
                 $this->Auth->logout();
                 $this->redirect('/login?notice=inactive');
                 return;
@@ -331,6 +336,7 @@ class AppController extends Controller
                 $tutorCourses = $this->User->getTutorCourses(User::get('id'));
                 
                 if (empty($enrolledCourses) && empty($tutorCourses)) {
+                    AuditLog::failure('login', $target, 'not enrolled in a course');
                     $this->Auth->logout();
                     $this->redirect('/login?notice=no_enrollment');
                     return;
@@ -345,7 +351,7 @@ class AppController extends Controller
 
             $this->AccessControl->loadPermissions();
             $this->SysParameter->reload();
-            //TODO logging!
+            AuditLog::write('login', $target);
 
             CaliperHooks::app_controller_after_login($this);
         }

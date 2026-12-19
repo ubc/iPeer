@@ -2147,9 +2147,12 @@ class EvaluationsController extends AppController
             'conditions' => array($model.'.grp_event_id' => $grpEventId),
             'fields' => $model.'.grade_release'
         ));
+        $oldStatus = $grpEvent['GroupEvent']['grade_release_status'];
         $grpEvent['GroupEvent']['grade_release_status'] = $this->Evaluation->releaseStatus($evals);
 
         $this->GroupEvent->save($grpEvent);
+        AuditLog::write('grade.release.change', 'group event ' . $grpEvent['GroupEvent']['id'],
+            $oldStatus, $grpEvent['GroupEvent']['grade_release_status']);
 
         $this->redirect('viewEvaluationResults/'.$eventId.'/'.$grpEvent['GroupEvent']['group_id'].$url);
 
@@ -2360,6 +2363,8 @@ class EvaluationsController extends AppController
         default:
             break;
         }
+        AuditLog::write('comment.release.change', 'all groups of event ' . $event['Event']['id'],
+            new: $releaseStatus ? 'All' : 'None');
 
         $this->redirect('/evaluations/view/'.$eventId);
     }
@@ -2424,6 +2429,8 @@ class EvaluationsController extends AppController
 
             $this->GroupEvent->save($grpEvent);
         }
+        AuditLog::write('grade.release.change', 'all groups of event ' . $event['Event']['id'],
+            new: $releaseStatus ? 'All' : 'None');
 
         $this->redirect('/evaluations/view/'.$eventId);
     }

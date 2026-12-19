@@ -12,7 +12,7 @@ require_once dirname(__FILE__) . '/../request_context.php';
 class EcsLog extends BaseLog
 {
 
-    function format($type, $message)
+    function format($type, $message, $fields = [])
     {
         $utc = (new DateTimeImmutable())->setTimezone(new DateTimeZone('UTC'));
         $timestamp = $utc->format('Y-m-d\TH:i:s.u\Z');
@@ -31,6 +31,8 @@ class EcsLog extends BaseLog
             $entry['service.version'] = $commitHash;
         }
 
+        $entry += $fields;
+
         $userId = RequestContext::userId();
         if ($userId !== null) {
             $entry['user.id'] = $userId;
@@ -46,6 +48,7 @@ class EcsLog extends BaseLog
             $entry['client.ip'] = $clientIp;
         }
 
-        return json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n";
+        // a bad byte, such as one from a URL, must not lose the line
+        return json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
     }
 }

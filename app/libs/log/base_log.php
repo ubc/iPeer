@@ -45,14 +45,20 @@ abstract class BaseLog
             return true;  // No log to write, so consider it a "success"
         }
 
-        if (!is_string($message)) {
+        // AuditLog sends its message with a level and fields. These lines are
+        // kept at every log level.
+        $audit = $type === 'audit' && is_array($message) ? $message : null;
+        if ($audit) {
+            $type = $audit['level'];
+            $message = $audit['message'];
+        } elseif (!is_string($message)) {
             $message = print_r($message, true);
         }
 
         $type = isset($this->_levelSeverity[$type]) ? $type : 'info';
         $levelNumber = $this->_levelSeverity[$type];
 
-        if ($levelNumber > $this->_minSeverity) {
+        if (!$audit && $levelNumber > $this->_minSeverity) {
             return true; // No log to write, so consider it a "success"
         }
 
@@ -64,7 +70,7 @@ abstract class BaseLog
         }
 
         try {
-            $output = $this->format($type, $message);
+            $output = $this->format($type, $message, $audit['fields'] ?? []);
             if (!str_ends_with($output, "\n")) {
                 $output .= "\n";
             }
@@ -78,5 +84,10 @@ abstract class BaseLog
         return false;
     }
 
-    abstract function format($type, $message);
+    /**
+     * @param string $type    log level
+     * @param string $message message
+     * @param array  $fields  extra fields, for an audit line
+     */
+    abstract function format($type, $message, $fields = []);
 }
