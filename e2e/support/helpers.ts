@@ -39,7 +39,11 @@ export async function login(page: Page, username: string, password = PASSWORD): 
 
 // Posts the login form like login() and checks that the login is refused:
 // the login page is shown again, with its error message.
-export async function expectLoginRefused(page: Page, username: string, password: string): Promise<void> {
+export async function expectLoginRefused(
+  page: Page,
+  username: string,
+  password: string
+): Promise<void> {
   await test.step(
     `Login of ${username} is refused`,
     async () => {
