@@ -29,7 +29,7 @@ env:
   MAIN_DAYS: "365"
   BRANCH_DAYS: "90"
   KEEP_RECENT_MAIN: "20"
-  MAX_IMAGES: "20"
+  MAX_IMAGES: "50"
 
 jobs:
   dry-run:
