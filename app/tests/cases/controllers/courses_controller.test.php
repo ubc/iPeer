@@ -700,15 +700,23 @@ class CoursesControllerTest extends ExtendedAuthTestCase
     // permission check, so a refused request can name any action.
     function testRefusedPermissionNamesOnlyActionsThatExist()
     {
-        $target = function (string $action): string {
-            $this->controller->params = ['plugin' => null, 'controller' => 'courses', 'action' => $action];
-            return Closure::bind(function () {
-                return $this->_refusedPermissionTarget();
-            }, $this->controller, 'AppController')();
-        };
-        $this->assertEqual($target('index'), 'controllers/Courses/index');
-        $this->assertEqual($target('nosuchaction'), 'controllers/Courses/(unknown)');
-        $this->assertEqual($target('index<b>'), 'controllers/Courses/(unknown)');
+        $lines = [];
+        foreach (['index', 'nosuchaction', 'index<b>'] as $action) {
+            $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
+            AuditRecorder::start();
+            try {
+                $this->testAction("/courses/$action", ['fixturize' => false, 'method' => 'get']);
+            } catch (Error $e) {
+                // the test runner, unlike the dispatcher, calls the missing action
+            }
+            // the action itself still runs in a test, so keep the permission lines only
+            $lines = array_merge($lines, preg_grep('#^access\.refused failure, controllers/#', AuditRecorder::stop()));
+        }
+        $this->assertEqual($lines, [
+            'access.refused failure, controllers/Courses/index (no permission)',
+            'access.refused failure, controllers/Courses/(unknown) (no permission)',
+            'access.refused failure, controllers/Courses/(unknown) (no permission)',
+        ]);
     }
 
     function testAddAlwaysCreatesACourse()

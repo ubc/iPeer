@@ -1052,7 +1052,13 @@ class UsersController extends AppController
                 if ($roleId !== $currentRole) {
                     AuditLog::write('user.role.change', "user $userId", "role $currentRole", "role $roleId");
                 }
-                $this->_logCourseRoleChanges((int) $userId, $enrolBefore, $courseEnrol);
+                foreach ($courseEnrol as $course => $newRole) {
+                    $oldRole = (int) ($enrolBefore[$course] ?? 0);
+                    if (is_numeric($course) && $oldRole !== (int) $newRole) {
+                        AuditLog::write('course.role.change', 'user ' . (int) $userId . ' in course ' . (int) $course,
+                            $oldRole ? "role $oldRole" : 'none', (int) $newRole ? 'role ' . (int) $newRole : 'none');
+                    }
+                }
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
                 // course id given - assume an instructor
@@ -1074,26 +1080,6 @@ class UsersController extends AppController
 
         // not saving, need to load data for forms to fill in
         $this->data = $this->User->read(null, $userId);
-    }
-
-    /**
-     * Log each course whose role of the user changed.
-     *
-     * @param int   $userId the user
-     * @param array $before course id => role id, before the edit
-     * @param array $after  course id => role id (0 for none), after the edit
-     */
-    private function _logCourseRoleChanges(int $userId, array $before, array $after): void
-    {
-        foreach ($after as $course => $newRole) {
-            $oldRole = (int) ($before[$course] ?? 0);
-            $newRole = (int) $newRole;
-            if (!is_numeric($course) || $oldRole === $newRole) {
-                continue;
-            }
-            AuditLog::write('course.role.change', "user $userId in course " . (int) $course,
-                $oldRole ? "role $oldRole" : 'none', $newRole ? "role $newRole" : 'none');
-        }
     }
 
     /**
