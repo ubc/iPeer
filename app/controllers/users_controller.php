@@ -715,8 +715,10 @@ class UsersController extends AppController
             $this->User->create(false);
             if ($ret = $this->User->save($save)) {
                 AuditLog::write('user.role.change', 'user ' . $this->User->id, 'none', 'role ' . (int) $roleId);
+                // Everyone but students and tutors is saved as an instructor of the course.
+                $courseRole = in_array((int) $roleId, [4, 5], true) ? (int) $roleId : 3;
                 foreach ($courseIds as $course) {
-                    AuditLog::write('course.role.change', 'user ' . $this->User->id . ' in course ' . (int) $course, 'none', 'role ' . (int) $roleId);
+                    AuditLog::write('course.role.change', 'user ' . $this->User->id . ' in course ' . (int) $course, 'none', "role $courseRole");
                 }
                 // if the user added is a super admin
                 if ($ret['Role']['RolesUser']['role_id'] == '1') {

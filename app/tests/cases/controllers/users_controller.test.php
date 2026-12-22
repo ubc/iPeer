@@ -919,6 +919,21 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         ]);
     }
 
+    // An admin is an instructor in the course, so the course line says role 3.
+    public function testAddLogsTheCourseRoleThatIsSaved()
+    {
+        AuditRecorder::start();
+        $this->postUserForm('/users/add', 'root', $this->newUser([], '2', ['1']) + ['Faculty' => ['Faculty' => ['1']]]);
+        $lines = AuditRecorder::stop();
+
+        $id = ClassRegistry::init('User')->field('id', ['User.username' => 'newuser']);
+        $this->assertTrue($this->isInCourse('UserCourse', $id, 1));
+        $this->assertEqual($lines, [
+            "user.role.change success, user $id: none -> role 2",
+            "course.role.change success, user $id in course 1: none -> role 3",
+        ]);
+    }
+
     public function testAddRefusesRolesAndCoursesTheEditorCannotGive()
     {
         $attempts = [
