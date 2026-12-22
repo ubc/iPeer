@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Deletes old versions of this repository's container image on ghcr.io.
+# Deletes old images of this repository's container package on ghcr.io.
 #
-# - An image built from a commit on the main branch is deleted after MAIN_DAYS.
+# An image is a tagged package version (an index) plus the untagged versions
+# it lists (the platform image and its attestation); they are deleted together.
+#
+# - An image built from a commit on the main branch is deleted after MAIN_DAYS,
+#   except the images of its newest KEEP_RECENT_MAIN commits (deployed ones).
 # - Any other tagged image (pull requests, branches) after BRANCH_DAYS.
-# - Never deleted: versions tagged master, latest or a version number, and
-#   untagged versions (they can be parts of a tagged image).
-# - At most MAX_DELETIONS per run, oldest first.
+# - Never deleted: images tagged master, latest or a version number. Untagged
+#   versions are deleted only as part of an image that is deleted.
+# - At most MAX_IMAGES images per run, oldest first.
 #
-# Needs: gh (logged in, or GH_TOKEN), jq, and a git checkout with the history
-# of origin/$MAIN_BRANCH. DRY_RUN=true (the default) only lists what it would do.
+# Needs: gh (logged in, or GH_TOKEN), jq, curl, and a git checkout with the
+# full history of origin/$MAIN_BRANCH. Deletes only with DRY_RUN=false.
 set -euo pipefail
 
 : "${OWNER:?set OWNER, such as ubc}"
@@ -17,62 +21,126 @@ DRY_RUN=${DRY_RUN:-true}
 MAIN_BRANCH=${MAIN_BRANCH:-master}
 MAIN_DAYS=${MAIN_DAYS:-365}
 BRANCH_DAYS=${BRANCH_DAYS:-90}
-MAX_DELETIONS=${MAX_DELETIONS:-20}
+KEEP_RECENT_MAIN=${KEEP_RECENT_MAIN:-20}
+MAX_IMAGES=${MAX_IMAGES:-20}
+API="/orgs/$OWNER/packages/container/$PACKAGE/versions"
 
 echo "Package: ghcr.io/$OWNER/$PACKAGE"
-echo "Rules: $MAIN_BRANCH images after $MAIN_DAYS days, other images after $BRANCH_DAYS days, at most $MAX_DELETIONS deletions"
-echo "Dry run: $DRY_RUN"
+echo "Rules: $MAIN_BRANCH images after $MAIN_DAYS days (the newest $KEEP_RECENT_MAIN $MAIN_BRANCH commits always kept), other images after $BRANCH_DAYS days, at most $MAX_IMAGES images per run"
+echo "Dry run: $([ "$DRY_RUN" = "false" ] && echo no || echo yes)"
+
+# Without the history of the main branch every image would look like a branch image.
+if ! git rev-parse --verify --quiet "origin/$MAIN_BRANCH^{commit}" >/dev/null \
+    || [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+    echo "::error::Needs the full history of origin/$MAIN_BRANCH (checkout with fetch-depth: 0)." >&2
+    exit 1
+fi
+recent=$(git rev-list --max-count="$KEEP_RECENT_MAIN" "origin/$MAIN_BRANCH")
+
+# The commit an image was built from, if a tag names one (sha-<hex> or <hex>).
+commit_of() {
+    local tag candidate full
+    for tag in ${1//,/ }; do
+        candidate=${tag#sha-}
+        [[ $candidate =~ ^[0-9a-f]{7,40}$ ]] || continue
+        if full=$(git rev-parse --verify --quiet "$candidate^{commit}" 2>/dev/null); then
+            echo "$full"
+            return
+        fi
+    done
+}
+
+# The digests an index lists, from the registry.
+registry_token=""
+children_of() {
+    if [ -z "$registry_token" ]; then
+        registry_token=$(curl -fsS -u "x:${GH_TOKEN:-$(gh auth token)}" \
+            "https://ghcr.io/token?scope=repository:$OWNER/$PACKAGE:pull" | jq -r '.token')
+    fi
+    curl -fsS -H "Authorization: Bearer $registry_token" \
+        -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+        "https://ghcr.io/v2/$OWNER/$PACKAGE/manifests/$1" | jq -r '.manifests[]?.digest'
+}
 
 now=$(date -u +%s)
-# id, age in days, tags; oldest first
-versions=$(gh api --paginate "/orgs/$OWNER/packages/container/$PACKAGE/versions?per_page=100" \
-    --jq '.[] | [.id, .created_at, (.metadata.container.tags | join(","))] | @tsv' \
-    | sort -t $'\t' -k 2,2)
-total=$(printf '%s\n' "$versions" | grep -c . || true)
-echo "Versions found: $total"
+# id, created (epoch), digest, tags; oldest first
+versions=$(gh api --paginate "$API?per_page=100" \
+    --jq '.[] | [.id, (.created_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601), .name, (.metadata.container.tags | join(","))] | @tsv' \
+    | sort -t $'\t' -k 2,2n)
+found=$(printf '%s\n' "$versions" | grep -c . || true)
+tagged=$(printf '%s\n' "$versions" | awk -F '\t' 'NF >= 4 && $4 != ""' | grep -c . || true)
+echo "Found: $found versions, $tagged of them tagged images"
 
-deleted=0
-kept=0
-untagged=0
-protected=0
-while IFS=$'\t' read -r id created tags; do
-    [ -n "$id" ] || continue
-    if [ -z "$tags" ]; then
-        untagged=$((untagged + 1))
+images=0 children=0 failed=0 analyzed=0 not_analyzed=0
+too_new=0 recent_main=0 protected=0 missing_children=0
+while IFS=$'\t' read -r id created digest tags; do
+    [ -n "$id" ] && [ -n "$tags" ] || continue
+    if [ "$images" -ge "$MAX_IMAGES" ]; then
+        not_analyzed=$((not_analyzed + 1))
         continue
     fi
-    if printf ',%s,' "$tags" | grep -qE ',(master|latest|v?[0-9]+(\.[0-9]+){0,2}),'; then
+    analyzed=$((analyzed + 1))
+
+    if printf ',%s,' "$tags" | grep -qE ",($MAIN_BRANCH|latest|v?[0-9]+(\.[0-9]+){0,2}),"; then
         protected=$((protected + 1))
         continue
     fi
 
-    sha=$(printf ',%s,' "$tags" | grep -oE ',sha-[0-9a-f]{40},' | head -n 1 | tr -d ',' || true)
-    sha=${sha#sha-}
-    if [ -n "$sha" ] && git merge-base --is-ancestor "$sha" "origin/$MAIN_BRANCH" 2>/dev/null; then
-        kind=$MAIN_BRANCH
-        limit=$MAIN_DAYS
+    commit=$(commit_of "$tags")
+    if [ -n "$commit" ] && git merge-base --is-ancestor "$commit" "origin/$MAIN_BRANCH"; then
+        if grep -qx "$commit" <<< "$recent"; then
+            recent_main=$((recent_main + 1))
+            continue
+        fi
+        kind=$MAIN_BRANCH limit=$MAIN_DAYS
     else
-        kind=branch
-        limit=$BRANCH_DAYS
+        kind=branch limit=$BRANCH_DAYS
     fi
-
-    created_s=$(jq -rn --arg t "$created" '$t | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601')
-    age=$(( (now - created_s) / 86400 ))
+    age=$(( (now - created) / 86400 ))
     if [ "$age" -lt "$limit" ]; then
-        kept=$((kept + 1))
+        too_new=$((too_new + 1))
         continue
     fi
 
-    if [ "$deleted" -ge "$MAX_DELETIONS" ]; then
-        echo "Reached $MAX_DELETIONS deletions; the rest waits for the next run."
-        break
+    if ! digests=$(children_of "$digest"); then
+        echo "::warning::Skipped version $id (tags $tags): could not read its manifest"
+        failed=$((failed + 1))
+        continue
     fi
-    echo "Delete version $id: $kind image, $age days old, tags $tags"
-    if [ "$DRY_RUN" != "true" ]; then
-        gh api -X DELETE "/orgs/$OWNER/packages/container/$PACKAGE/versions/$id" --silent
+    child_ids=()
+    for d in $digests; do
+        child=$(printf '%s\n' "$versions" | awk -F '\t' -v d="$d" '$3 == d { print $1 }')
+        if [ -n "$child" ]; then
+            child_ids+=("$child")
+        else
+            missing_children=$((missing_children + 1))
+        fi
+    done
+
+    echo "Delete image $id: $kind image, $age days old, tags $tags, ${#child_ids[@]} untagged parts"
+    if [ "$DRY_RUN" = "false" ]; then
+        if ! gh api -X DELETE "$API/$id" --silent; then
+            echo "::warning::Could not delete version $id; its parts are kept too"
+            failed=$((failed + 1))
+            continue
+        fi
+        for child in ${child_ids[@]+"${child_ids[@]}"}; do
+            gh api -X DELETE "$API/$child" --silent \
+                || { echo "::warning::Could not delete part $child of version $id"; failed=$((failed + 1)); }
+        done
     fi
-    deleted=$((deleted + 1))
+    images=$((images + 1))
+    children=$((children + ${#child_ids[@]}))
 done <<< "$versions"
 
-verb=$([ "$DRY_RUN" = "true" ] && echo "Would delete" || echo "Deleted")
-echo "$verb: $deleted. Kept (too new): $kept. Kept (protected tags): $protected. Untagged, left alone: $untagged."
+verb=$([ "$DRY_RUN" = "false" ] && echo "Deleted" || echo "Would delete")
+echo "---"
+echo "Found: $found versions, $tagged tagged images."
+echo "Analyzed: $analyzed images. Not analyzed (cap of $MAX_IMAGES reached, next run): $not_analyzed."
+echo "$verb: $images images with $children untagged parts."
+echo "Kept: $protected protected tags, $recent_main of the newest $KEEP_RECENT_MAIN $MAIN_BRANCH commits, $too_new too new."
+[ "$missing_children" -eq 0 ] || echo "Parts listed by a deleted image but not in the package: $missing_children."
+if [ "$failed" -gt 0 ]; then
+    echo "::error::$failed deletions failed or were skipped; see the warnings above."
+    exit 1
+fi
