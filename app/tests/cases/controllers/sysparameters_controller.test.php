@@ -12,6 +12,8 @@ App::import('Controller', 'Sysparameters');
 App::import('Lib', 'ExtendedAuthTestCase');
 
 // mock instead of needing to create a new controller for every test
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
+
 Mock::generatePartial('SysParametersController',
     'MockSysParametersController',
     array('isAuthorized', 'render', 'redirect', '_stop', 'header'));
@@ -102,6 +104,26 @@ class SysparametersControllerTest extends ExtendedAuthTestCase {
     }
 
     //TODO test redirect
+    // A parameter of its own, so no other test sees the changes.
+    function testChangesAreLogged() {
+        $parameter = [
+            'parameter_code' => 'test.audit', 'parameter_value' => 'one',
+            'parameter_type' => 'S', 'record_status' => 'A',
+        ];
+        AuditRecorder::start();
+        $this->testAction('/sysparameters/add', ['fixturize' => true, 'method' => 'post', 'data' => ['SysParameter' => $parameter]]);
+        $id = (int) ClassRegistry::init('SysParameter')->field('id', ['parameter_code' => 'test.audit']);
+        $this->assertTrue($id > 0);
+        $this->testAction("/sysparameters/edit/$id", ['fixturize' => true, 'method' => 'post',
+            'data' => ['SysParameter' => ['id' => $id, 'parameter_value' => 'two'] + $parameter]]);
+        $this->testAction("/sysparameters/delete/$id", ['fixturize' => true]);
+        $this->assertEqual(AuditRecorder::stop(), [
+            "sysparameter.change success, sysparameter $id: added",
+            "sysparameter.change success, sysparameter $id: edited",
+            "sysparameter.change success, sysparameter $id: deleted",
+        ]);
+    }
+
     function testDelete() {
         $result = $this->testAction('/sysparameters/delete/1', array('return' => 'vars'));
 

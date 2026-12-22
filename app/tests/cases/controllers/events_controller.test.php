@@ -741,6 +741,7 @@ class EventsControllerTest extends ExtendedAuthTestCase {
     }
 
     function testDelete() {
+        AuditRecorder::start();
         $this->testAction(
             '/events/delete/1',
             array('fixturize' => true, 'method' => 'post', 'data' => array('Event' => array('confirm' => '1')))
@@ -753,6 +754,7 @@ class EventsControllerTest extends ExtendedAuthTestCase {
 
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'The event has been deleted successfully.');
+        $this->assertEqual(AuditRecorder::stop(), ['event.delete success, event 1']);
     }
 
     function testDeletOthers() {

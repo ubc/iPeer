@@ -91,6 +91,7 @@ class FacultiesController extends AppController {
             $this->data['Faculty']['name'] = trim($this->data['Faculty']['name']);
             if ($this->Faculty->save($this->data)) {
                 $facultyId = $this->Faculty->getLastInsertID();
+                AuditLog::write('faculty.change', 'faculty ' . (int) $facultyId, new: 'added');
                 foreach ($superadmins as $sa) {
                     $userfac[] = array('user_id' => $sa['RolesUser']['user_id'], 'faculty_id' => $facultyId);
                 }
@@ -117,6 +118,7 @@ class FacultiesController extends AppController {
         if (!empty($this->data)) {
             $this->data['Faculty']['name'] = trim($this->data['Faculty']['name']);
             if ($this->Faculty->save($this->data)) {
+                AuditLog::write('faculty.change', 'faculty ' . (int) $this->Faculty->id, new: 'edited');
                 $this->Session->setFlash(__('Faculty saved.', true), 'good');
                 $this->redirect(array('action' => 'index'));
             } else {
@@ -139,6 +141,7 @@ class FacultiesController extends AppController {
             $this->redirect(array('action'=>'index'));
         }
         if ($this->Faculty->delete($id)) {
+            AuditLog::write('faculty.change', 'faculty ' . (int) $id, new: 'deleted');
             $this->Session->setFlash(__('Faculty deleted', true), 'good');
             $this->redirect(array('action'=>'index'));
         }

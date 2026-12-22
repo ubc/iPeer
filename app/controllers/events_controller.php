@@ -912,6 +912,7 @@ class EventsController extends AppController
         }
 
         if ($this->Event->delete($eventId)) {
+            AuditLog::write('event.delete', 'event ' . (int) $eventId);
             $this->Session->setFlash(__('The event has been deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Failed to delete the event', true));

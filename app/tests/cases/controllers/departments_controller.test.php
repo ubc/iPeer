@@ -4,6 +4,8 @@ App::import('Controller', 'Departments');
 App::import('Lib', 'ExtendedAuthTestCase');
 
 // mock instead of needing to create a new controller for every test
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
+
 Mock::generatePartial('DepartmentsController',
     'MockDepartmentsController',
     array('isAuthorized', 'render', 'redirect', '_stop', 'header'));
@@ -144,6 +146,23 @@ class DepartmentsControllerTestCase extends ExtendedAuthTestCase {
         $this->assertEqual($result['faculties'][2], 'Science');
         $this->assertEqual($result['title_for_layout'], 'Edit Department');
 	}
+
+    // A department of its own, so no other test sees the changes.
+    function testChangesAreLogged() {
+        $department = ['name' => 'Audit Department', 'faculty_id' => 1];
+        AuditRecorder::start();
+        $this->testAction('/departments/add', ['fixturize' => true, 'method' => 'post', 'data' => ['Department' => $department]]);
+        $id = (int) ClassRegistry::init('Department')->field('id', ['name' => 'Audit Department']);
+        $this->assertTrue($id > 0);
+        $this->testAction("/departments/edit/$id", ['fixturize' => true, 'method' => 'post',
+            'data' => ['Department' => ['id' => $id, 'name' => 'Audit Department 2'] + $department]]);
+        $this->testAction("/departments/delete/$id", ['fixturize' => true]);
+        $this->assertEqual(AuditRecorder::stop(), [
+            "department.change success, department $id: added",
+            "department.change success, department $id: edited",
+            "department.change success, department $id: deleted",
+        ]);
+    }
 
 	function testDelete() {
         $this->testAction('/departments/delete/1');

@@ -129,6 +129,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
     {
         $userModel = ClassRegistry::init('User');
 
+        AuditRecorder::start();
         $this->testAction('/users/merge', array(
             'fixturize' => true,
             'method' => 'post',
@@ -145,6 +146,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
 
         $secondary = $userModel->find('first', array('conditions' => array('User.id' => 13)));
         $this->assertFalse($secondary, 'Secondary account should have been deleted after merge.');
+        $this->assertEqual(AuditRecorder::stop(), ['user.merge success, user 13 into user 9']);
     }
 
     /**
@@ -364,6 +366,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->loginAs('instructor1');
         // The form posts every field. The stored email fails validation,
         // but it is unchanged, so it does not block the password change.
+        AuditRecorder::start();
         $this->postProfile([
             'first_name' => 'Instructor', 'last_name' => '1', 'title' => 'Instructor',
             'email' => 'instructor1@email', 'old_password' => 'oldsecret',
@@ -371,6 +374,33 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         ]);
 
         $this->assertEqual($this->storedUser(2)['password'], $this->hashPassword('newsecret'));
+        $this->assertEqual(AuditRecorder::stop(), ['password.change success, user 2']);
+    }
+
+    // A user of its own, added to course 1, so no other test sees the changes.
+    public function testUserLifecycleIsLogged()
+    {
+        $this->postUserForm('/users/add/1', 'instructor1', $this->newUser(['username' => 'lifecycleuser'], '5', ['1']));
+        $id = (int) ClassRegistry::init('User')->field('id', ['User.username' => 'lifecycleuser']);
+        $this->assertTrue($id > 0);
+
+        AuditRecorder::start();
+        $this->postUserForm("/users/resetPassword/$id", 'root', []);
+        $this->postUserForm("/users/resetPasswordWithoutEmail/$id", 'root', []);
+        $this->postUserForm("/users/delete/$id/1", 'root', []);
+        $this->assertFalse($this->isInCourse('UserEnrol', $id, 1));
+        $this->postUserForm("/users/delete/$id", 'root', ['User' => ['confirm' => '1']]);
+        $this->assertEqual($this->storedUser($id)['record_status'], 'I');
+        $this->postUserForm('/users/readd/lifecycleuser', 'root', []);
+        $this->assertEqual($this->storedUser($id)['record_status'], 'A');
+
+        $this->assertEqual(AuditRecorder::stop(), [
+            "password.reset success, user $id",
+            "password.reset success, user $id",
+            "course.role.change success, user $id in course 1: role 5 -> none",
+            "user.delete success, user $id",
+            "user.reactivate success, user $id",
+        ]);
     }
 
     public function testEditProfileRefusesBadPasswordChanges()
@@ -884,6 +914,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($this->roleOf($id), 5);
         $this->assertEqual($lines, [
             "user.role.change success, user $id: none -> role 5",
+            "course.role.change success, user $id in course 1: none -> role 5",
             'user.role.change failure, new user (Error: You do not have permission to give this role.)',
         ]);
     }
