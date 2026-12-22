@@ -516,36 +516,9 @@ class EventsController extends AppController
                     $this->data['Event']['Mixeval'];
             }
 
-            // update submitted evaluations release status if auto-release status has been changed
-            $groupEvents = $this->GroupEvent->find('list',
-                array('conditions' => array('event_id'=>$eventId)));
-            if ($this->data['Event']['auto_release'] != $event['Event']['auto_release']) {
-                $model = null;
-                switch ($event['Event']['event_template_type_id']) {
-                case EventTemplateType::SIMPLE:
-                    //$model = 'EvaluationSimple';
-                    $this->EvaluationSimple->setAllEventCommentRelease($eventId, $this->Auth->user('id'), $this->data['Event']['auto_release']);
-                    $this->EvaluationSimple->setAllEventGradeRelease($eventId, $this->data['Event']['auto_release']);
-                    break;
-                case EventTemplateType::RUBRIC:
-                    $this->Evaluation->changeRubricEvalCommentRelease($this->data['Event']['auto_release'], $groupEvents);
-                    $this->EvaluationRubric->setAllEventGradeRelease($eventId, $this->data['Event']['auto_release']);
-                    break;
-                case EventTemplateType::MIXEVAL:
-                    $this->Evaluation->changeMixedEvalCommentRelease($this->data['Event']['auto_release'], $groupEvents);
-                    $this->EvaluationMixeval->setAllEventGradeRelease($eventId, $this->data['Event']['auto_release']);
-                    break;
-                }
-
-                if ($this->data['Event']['auto_release']) {
-                    $this->Evaluation->setGroupEventsReleaseStatus($groupEvents, 'Auto');
-                } else {
-                    $this->Evaluation->setGroupEventsReleaseStatus($groupEvents, 'None');
-                }
-                // releases or unreleases all grades and comments of the event
-                AuditLog::write('event.auto_release.change', 'event ' . $event['Event']['id'],
-                    $event['Event']['auto_release'] ? 'on' : 'off', $this->data['Event']['auto_release'] ? 'on' : 'off');
-            }
+            // The release flags change only after the event saved. Read the
+            // new value before the save maps the data.
+            $newAutoRelease = $this->data['Event']['auto_release'];
 
             $penaltyData = $this->Penalty->find('all', array('conditions' => array('event_id' => $eventId), 'contain' => false));
             $penalties = array();
@@ -563,6 +536,37 @@ class EventsController extends AppController
             }
             $this->data = $this->_multiMap($this->data);
             if ($this->Event->saveAll($this->data)) {
+                // update submitted evaluations release status if auto-release status has been changed
+                // (after the save, so groups added in this edit are included)
+                $groupEvents = $this->GroupEvent->find('list',
+                    array('conditions' => array('event_id'=>$eventId)));
+                if ($newAutoRelease != $event['Event']['auto_release']) {
+                    $model = null;
+                    switch ($event['Event']['event_template_type_id']) {
+                    case EventTemplateType::SIMPLE:
+                        //$model = 'EvaluationSimple';
+                        $this->EvaluationSimple->setAllEventCommentRelease($eventId, $this->Auth->user('id'), $newAutoRelease);
+                        $this->EvaluationSimple->setAllEventGradeRelease($eventId, $newAutoRelease);
+                        break;
+                    case EventTemplateType::RUBRIC:
+                        $this->Evaluation->changeRubricEvalCommentRelease($newAutoRelease, $groupEvents);
+                        $this->EvaluationRubric->setAllEventGradeRelease($eventId, $newAutoRelease);
+                        break;
+                    case EventTemplateType::MIXEVAL:
+                        $this->Evaluation->changeMixedEvalCommentRelease($newAutoRelease, $groupEvents);
+                        $this->EvaluationMixeval->setAllEventGradeRelease($eventId, $newAutoRelease);
+                        break;
+                    }
+
+                    if ($newAutoRelease) {
+                        $this->Evaluation->setGroupEventsReleaseStatus($groupEvents, 'Auto');
+                    } else {
+                        $this->Evaluation->setGroupEventsReleaseStatus($groupEvents, 'None');
+                    }
+                    // releases or unreleases all grades and comments of the event
+                    AuditLog::write('event.auto_release.change', 'event ' . $event['Event']['id'],
+                        $event['Event']['auto_release'] ? 'on' : 'off', $newAutoRelease ? 'on' : 'off');
+                }
                 $this->Session->setFlash("Edit event successful!", 'good');
                 if ($this->checkIfChanged($event, $this->data, $orig_email_frequency, $emailTemp)) {
                     // only delete emails that haven't been sent

@@ -17,6 +17,8 @@ class User extends AppModel
     public $name = 'User';
     public $displayField = 'full_name';
     public $insertedIds = array();
+    // the logged-in user of this request; see getInstance()
+    private static $_instance = array();
     protected $unhashed_password = '';
 
     /* User Type - Admin, Instructor, TA, Student */
@@ -1122,17 +1124,26 @@ class User extends AppModel
      * */
     static function getInstance($user = null)
     {
-        static $instance = array();
-
         if ($user) {
-            $instance[0] =& $user;
+            self::$_instance[0] =& $user;
         }
 
-        if (!$instance) {
+        if (!self::$_instance) {
             return null;
         }
 
-        return $instance[0];
+        return self::$_instance[0];
+    }
+
+    /**
+     * Forget the stored user, so the next request or test starts without one.
+     * For tests: a request ends with its process.
+     *
+     * @return void
+     */
+    static function forgetInstance(): void
+    {
+        self::$_instance = array();
     }
 
 

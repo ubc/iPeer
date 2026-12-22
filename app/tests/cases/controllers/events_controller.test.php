@@ -533,6 +533,61 @@ class EventsControllerTest extends ExtendedAuthTestCase {
         ]);
     }
 
+    // Turning auto release on releases the evaluations of event 8 (simple
+    // evaluations 8 and 9 in group event 10), and also marks the group
+    // event of a group added in the same edit (group 2).
+    function testAutoReleaseTurnedOnReleasesTheEvaluations()
+    {
+        ClassRegistry::init('Event')->updateAll(['Event.auto_release' => 0], ['Event.id' => 8]);
+        $data = $this->editEvent8WithNoGroups('simple evaluation 4');
+        $data['Event']['auto_release'] = '1';
+        $data['Group']['Group'] = ['1', '2'];
+        $this->testAction('/events/edit/8', ['fixturize' => true, 'data' => $data, 'method' => 'post']);
+
+        $evaluations = ClassRegistry::init('EvaluationSimple')->find('all', [
+            'conditions' => ['EvaluationSimple.id' => [8, 9]],
+            'fields' => ['EvaluationSimple.release_status', 'EvaluationSimple.grade_release'],
+            'recursive' => -1,
+        ]);
+        $this->assertEqual(count($evaluations), 2);
+        foreach ($evaluations as $evaluation) {
+            $this->assertEqual($evaluation['EvaluationSimple']['release_status'], 1);
+            $this->assertEqual($evaluation['EvaluationSimple']['grade_release'], 1);
+        }
+        $statuses = ClassRegistry::init('GroupEvent')->find('list', [
+            'conditions' => ['GroupEvent.event_id' => 8],
+            'fields' => ['GroupEvent.group_id', 'GroupEvent.grade_release_status'],
+        ]);
+        $this->assertEqual($statuses, [1 => 'Auto', 2 => 'Auto']);
+    }
+
+    // An edit that does not save leaves the release flags of the
+    // evaluations (simple evaluations 8 and 9 in group event 10) as they are.
+    function testAutoReleaseChangeOfAnEditThatFailsChangesNothing()
+    {
+        $releases = fn() => [
+            ClassRegistry::init('Event')->field('auto_release', ['Event.id' => 8]),
+            ClassRegistry::init('GroupEvent')->field('grade_release_status', ['GroupEvent.id' => 10]),
+            array_values(ClassRegistry::init('EvaluationSimple')->find('list', [
+                'conditions' => ['EvaluationSimple.id' => [8, 9]],
+                'fields' => ['EvaluationSimple.id', 'EvaluationSimple.release_status'],
+            ])),
+            array_values(ClassRegistry::init('EvaluationSimple')->find('list', [
+                'conditions' => ['EvaluationSimple.id' => [8, 9]],
+                'fields' => ['EvaluationSimple.id', 'EvaluationSimple.grade_release'],
+            ])),
+        ];
+        $before = $releases();
+        $data = $this->editEvent8WithNoGroups('');
+        $data['Event']['auto_release'] = $before[0] ? '0' : '1';
+        AuditRecorder::start();
+        $this->testAction('/events/edit/8', ['fixturize' => true, 'data' => $data, 'method' => 'post']);
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Edit event failed.');
+        $this->assertEqual($releases(), $before);
+    }
+
     // The form data names another event, course and penalty; the edit still
     // changes only the event of the URL, which stays in its course.
     /**

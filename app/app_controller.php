@@ -130,7 +130,13 @@ class AppController extends Controller
             // check if the user has permission to access the controller/action
             $permission = array_filter(array('controllers', ucwords($this->params['plugin']), ucwords($this->params['controller']), $this->params['action']));
             if (!User::hasPermission(join('/', $permission))) {
-                AuditLog::failure('access.refused', join('/', $permission), 'no permission');
+                // no text from the URL: an action that is not a method is (unknown)
+                $loggingAction = (string) ($this->params['action'] ?? '');
+                if (!preg_match('/^\w+$/', $loggingAction) || !method_exists($this, $loggingAction)) {
+                    $loggingAction = '(unknown)';
+                }
+                AuditLog::failure('access.refused', join('/', array_filter(array('controllers',
+                    ucwords($this->params['plugin']), ucwords($this->params['controller']), $loggingAction))), 'no permission');
                 $supportEmail = getenv('IPEER_SUPPORT_EMAIL');
                 if (empty($supportEmail)) {
                     $supportEmail = $this->SysParameter->get('display.contact_info');

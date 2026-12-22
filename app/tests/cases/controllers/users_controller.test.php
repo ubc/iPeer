@@ -642,6 +642,36 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         }
     }
 
+    // User 5 is a student in course 1 and not in courses 2 and 3. A course
+    // posted with its current role logs nothing, and a failed save logs
+    // nothing.
+    public function testCourseRoleChangesAreLogged()
+    {
+        $edit = fn(array $user, array $courses) => $this->postUserForm('/users/edit/5', 'root', [
+            'User' => ['id' => '5'] + $user,
+            'Role' => ['RolesUser' => ['role_id' => '5']],
+            'CourseEnroll' => $courses,
+        ]);
+
+        AuditRecorder::start();
+        $edit(['email' => 'bad'], ['1' => '4', '2' => '5']);
+        $this->assertEqual($this->flashText(), 'Error: Unable to update user.');
+        $this->assertEqual(AuditRecorder::stop(), []);
+
+        AuditRecorder::start();
+        $edit([], ['1' => '4', '2' => '5', '3' => '0']);
+        $this->assertEqual($this->flashText(), 'User successfully updated!');
+        $this->assertTrue($this->isInCourse('UserTutor', 5, 1));
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 2));
+        $edit([], ['1' => '4', '2' => '0']);
+        $this->assertFalse($this->isInCourse('UserEnrol', 5, 2));
+        $this->assertEqual(AuditRecorder::stop(), [
+            'course.role.change success, user 5 in course 1: role 5 -> role 4',
+            'course.role.change success, user 5 in course 2: none -> role 5',
+            'course.role.change success, user 5 in course 2: role 5 -> none',
+        ]);
+    }
+
     private function facultiesOf($id): array
     {
         $ids = array_map('intval', array_values(ClassRegistry::init('UserFaculty')->find('list', [

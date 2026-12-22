@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../support/test';
 import { expectClassSize } from '../support/courses';
 import {
+  expectLoginRefused,
   fixture,
   flashMessage,
   goodMessage,
@@ -8,7 +9,7 @@ import {
   login,
   notCsvFile,
 } from '../support/helpers';
-import { COURSES, STUDENTS, USERS } from '../support/seed';
+import { COURSES, PASSWORD, STUDENTS, USERS } from '../support/seed';
 import {
   classListUserId,
   expectInClassList,
@@ -161,6 +162,26 @@ test('an import leaves staff accounts and existing passwords as they are', async
 function usersCsv(...rows: string[]): ImportFile {
   return { name: 'users.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
 }
+
+// One file creates a user and lists an existing student: the new user gets
+// the password of the file, and the student keeps the old one.
+test('an import sets the password of new users only', async ({ page }) => {
+  const newUsername = 'importpassword1';
+  await login(page, USERS.instructor1);
+  await importUsers(
+    page,
+    COURSES.mech328.id,
+    usersCsv(
+      `${newUsername},Imported,Name,700011,,newpassword`,
+      `${STUDENTS.ed.username},Ed,Student,${STUDENTS.ed.number},,newpassword`
+    )
+  );
+  await expect(goodMessage(page)).toHaveText(USER.imported);
+
+  await login(page, newUsername, 'newpassword');
+  await expectLoginRefused(page, STUDENTS.ed.username, 'newpassword');
+  await login(page, STUDENTS.ed.username, PASSWORD);
+});
 
 test('an import that fails removes no students from the course', async ({
   page,

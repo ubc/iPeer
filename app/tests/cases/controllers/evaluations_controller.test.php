@@ -272,6 +272,94 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         ]);
     }
 
+    private function markCommentRelease(array $form): void
+    {
+        $this->testAction('/evaluations/markCommentRelease', ['fixturize' => true, 'form' => $form]);
+    }
+
+    // Rubric group event 3: evaluation 3 has evaluatee 5, evaluation 4
+    // evaluatee 6. A submit value the page does not know changes nothing and
+    // logs nothing.
+    function testRubricCommentReleasesAreLogged()
+    {
+        AuditRecorder::start();
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Release Comments']);
+        $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Unrelease Comments']);
+        $this->markCommentRelease(['group_event_id' => 3, 'submit' => 'Release All Comments']);
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Something Else']);
+        $this->assertEqual($this->rubricRelease('comment_release'), [1, 1]);
+        $this->markCommentRelease(['group_event_id' => 3, 'submit' => 'Unrelease All Comments']);
+        $this->markCommentRelease([
+            'group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Save Changes', 'releaseGeneralCom' => [7],
+        ]);
+        $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
+        // A button for one student with no student, or a list, changes nothing.
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 'abc', 'submit' => 'Release Comments']);
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => [5, 6], 'submit' => 'Release Comments']);
+        // Save Changes is for one student too.
+        $this->markCommentRelease(['group_event_id' => 3, 'submit' => 'Save Changes', 'releaseGeneralCom' => [7, 8]]);
+        $this->markCommentRelease([
+            'group_event_id' => 3, 'evaluatee' => [5, 6], 'submit' => 'Save Changes', 'releaseGeneralCom' => [7, 8],
+        ]);
+        $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
+        $this->assertEqual(AuditRecorder::stop(), [
+            'comment.release.change success, user 5 in group event 3: released',
+            'comment.release.change success, user 5 in group event 3: not released',
+            'comment.release.change success, group event 3: released',
+            'comment.release.change success, group event 3: not released',
+            'comment.release.change success, user 5 in group event 3: released as checked',
+        ]);
+    }
+
+    // Mixed group event 5: details 1 and 6 are in it. The Self-Evaluation
+    // panel posts evaluatee 0, which names no student.
+    function testMixedCommentReleasesAreLogged()
+    {
+        AuditRecorder::start();
+        $this->markCommentRelease(['group_event_id' => 5, 'evaluatee' => 5, 'submit' => 'Release Comments']);
+        $this->markCommentRelease(['group_event_id' => 5, 'submit' => 'Unrelease All Comments']);
+        $this->markCommentRelease([
+            'group_event_id' => 5, 'evaluatee' => 0, 'submit' => 'Save Changes', 'releaseComments' => [6],
+        ]);
+        // Save Changes can change any student's comments, so it names the group event.
+        $this->markCommentRelease([
+            'group_event_id' => 5, 'evaluatee' => 5, 'submit' => 'Save Changes', 'releaseComments' => [6],
+        ]);
+        $this->markCommentRelease(['group_event_id' => 5, 'submit' => 'Something Else']);
+        $this->assertEqual($this->field('EvaluationMixevalDetail', 'comment_release', 6), 1);
+        $this->assertEqual($this->field('EvaluationMixevalDetail', 'comment_release', 1), 0);
+        $this->assertEqual(AuditRecorder::stop(), [
+            'comment.release.change success, user 5 in group event 5: released',
+            'comment.release.change success, group event 5: not released',
+            'comment.release.change success, group event 5: released as checked',
+            'comment.release.change success, group event 5: released as checked',
+        ]);
+    }
+
+    // Simple group event 1: evaluator 7 rated 5 (evaluation 1) and 6
+    // (evaluation 2).
+    function testSimpleCommentReleasesAreLogged()
+    {
+        AuditRecorder::start();
+        $this->markCommentRelease([
+            'group_event_id' => 1, 'evaluator_ids' => [7, 7], 'release7' => [5], 'submit' => 'Save Changes',
+        ]);
+        $this->assertEqual($this->field('EvaluationSimple', 'release_status', 1), 1);
+        $this->assertEqual($this->field('EvaluationSimple', 'release_status', 2), 0);
+        $this->markCommentRelease(['group_event_id' => 1, 'evaluator_ids' => [7, 7], 'submit' => 'Release All']);
+        $this->assertEqual($this->field('EvaluationSimple', 'release_status', 2), 1);
+        $this->markCommentRelease(['group_event_id' => 1, 'evaluator_ids' => [7, 7], 'submit' => 'Unrelease All']);
+        $this->markCommentRelease(['group_event_id' => 1, 'evaluator_ids' => [7, 7], 'submit' => 'Something Else']);
+        $this->markCommentRelease(['group_event_id' => 1, 'submit' => 'Release All']);
+        $this->assertEqual($this->field('EvaluationSimple', 'release_status', 1), 0);
+        $this->assertEqual(AuditRecorder::stop(), [
+            'comment.release.change success, group event 1: released as checked',
+            'comment.release.change success, group event 1: released',
+            'comment.release.change success, group event 1: not released',
+        ]);
+    }
+
     // Releasing the grade of one student names the student and the new value.
     function testReleaseForOneStudentIsLogged()
     {

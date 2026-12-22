@@ -1,6 +1,7 @@
 <?php
 App::import('Controller', 'Guard.Guard');
 App::import('Lib', 'ExtendedAuthTestCase');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 Mock::generatePartial(
     'GuardController',
@@ -86,5 +87,29 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
             (bool) $this->controller->Auth->user(),
             'Crafted POST to /login should not authenticate when FORCE_SAML_LOGIN is active'
         );
+    }
+
+    private function postLogin(string $username, string $password): array
+    {
+        AuditRecorder::start();
+        $this->testAction('/login', [
+            'method' => 'post',
+            'return' => 'vars',
+            'data' => ['Guard' => ['username' => $username, 'password' => $password]],
+        ]);
+        return AuditRecorder::stop();
+    }
+
+    // redshirt0001 is user 5.
+    function testWrongPasswordIsLogged() {
+        $lines = $this->postLogin('redshirt0001', 'wrongpassword');
+        $this->assertFalse((bool) $this->controller->Auth->user());
+        $this->assertEqual($lines, ['login failure, user 5 (wrong password or unknown username)']);
+    }
+
+    function testUnknownUsernameIsLogged() {
+        $lines = $this->postLogin('nosuchuser', 'wrongpassword');
+        $this->assertFalse((bool) $this->controller->Auth->user());
+        $this->assertEqual($lines, ['login failure, unknown username (wrong password or unknown username)']);
     }
 }

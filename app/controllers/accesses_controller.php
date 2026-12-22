@@ -65,9 +65,11 @@ class AccessesController extends AppController {
         $aco = $this->Acl->Aco->findById($acoId);
         $aro = $this->Acl->Aro->findById($aroId);
         $accesses = array('allow', 'deny');
-        if (!$aco || !$aro || !in_array($access, $accesses)) {
+        $validActions = ['all', 'create', 'read', 'update', 'delete'];
+        if (!$aco || !$aro || !in_array($access, $accesses) || !in_array($action, $validActions, true)) {
             $this->Session->setFlash(__('Error: Updating Permissions failed.', true));
-            $this->redirect('view/'.$aroId);
+            $this->redirect('view/' . (int) $aroId);
+            return;
         }
 
         // check acoId and aroId exists, check $access is valid
@@ -116,7 +118,7 @@ class AccessesController extends AppController {
         $permission = array('Access' => $permission);
 
         if (!empty($permission) && $this->Access->save($permission)) {
-            AuditLog::write('permission.change', "permission $acoId of role node $aroId",
+            AuditLog::write('permission.change', 'permission ' . (int) $acoId . ' of role node ' . (int) $aroId,
                 new: ($access === 1 ? 'allow ' : 'deny ') . $action);
             $this->Session->setFlash(__('Permissions have been updated', true), 'good');
         } else {

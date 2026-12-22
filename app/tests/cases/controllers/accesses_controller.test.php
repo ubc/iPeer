@@ -143,6 +143,20 @@ class AccessesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($student['title_for_layout'], 'Permissions Editor > student');
     }
     
+    // An action that is not all, create, read, update or delete changes
+    // nothing and is not logged.
+    function testEditRefusesAnUnknownAction()
+    {
+        AuditRecorder::start();
+        $this->testAction('/accesses/edit/allow/12/2/foo');
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $this->assertEqual(ClassRegistry::init('Access')->find('count', [
+            'conditions' => ['aro_id' => 2, 'aco_id' => 12],
+        ]), 0);
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Error: Updating Permissions failed.');
+    }
+
     function testEdit()
     {
         $this->Access = ClassRegistry::init('Access');

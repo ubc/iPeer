@@ -813,7 +813,7 @@ class UsersController extends AppController
         }
 
         if (!empty($save)) {
-            AuditLog::write('course.role.change', "user {$user['User']['id']} in course $courseId", 'none', "role $userRole");
+            AuditLog::write('course.role.change', "user {$user['User']['id']} in course " . (int) $courseId, 'none', "role $userRole");
             $this->Session->setFlash(__('User is successfully enrolled.', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Unable to enrol the user.', true));
@@ -962,6 +962,7 @@ class UsersController extends AppController
             // happening at around 1k courses.  To avoid this, this new
             // implementation only modify enrolments that are actually sent in
             // the submit.
+            $enrolBefore = $courseEnrol;
             $removals = [];
             foreach ($postedCourses as $course => $newRole) {
                 if (isset($courseEnrol[$course])) {
@@ -1050,6 +1051,13 @@ class UsersController extends AppController
             if ($valid && $this->User->save($save)) {
                 if ($roleId !== $currentRole) {
                     AuditLog::write('user.role.change', "user $userId", "role $currentRole", "role $roleId");
+                }
+                foreach ($courseEnrol as $course => $newRole) {
+                    $oldRole = (int) ($enrolBefore[$course] ?? 0);
+                    if (is_numeric($course) && $oldRole !== (int) $newRole) {
+                        AuditLog::write('course.role.change', 'user ' . (int) $userId . ' in course ' . (int) $course,
+                            $oldRole ? "role $oldRole" : 'none', (int) $newRole ? 'role ' . (int) $newRole : 'none');
+                    }
                 }
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
