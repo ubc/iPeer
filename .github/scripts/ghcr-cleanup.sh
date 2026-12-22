@@ -10,9 +10,15 @@
 # - An untagged image (an index whose tags moved to a rebuild) after
 #   UNTAGGED_DAYS, if no tagged image was built within PART_WINDOW of it.
 #   Untagged versions that are not an index are left alone.
-# - Never deleted: images tagged master, latest or a version number.
+# - Never deleted: images tagged master, latest or a version number, and
+#   tagged images without a sha-<commit> tag.
 # - At most MAX_IMAGES images per run, oldest first: tagged images, then
 #   untagged ones.
+#
+# On purpose, the rules are conservative: an image is deleted only when its
+# tags follow the build's current convention (sha-<commit>, from main.yml).
+# If the build ever tags images differently, this job keeps them (and counts
+# them as unrecognized) rather than guessing and deleting deployed images.
 #
 # Needs: gh (logged in, or GH_TOKEN), jq, curl, and a git checkout with the
 # full history of origin/$MAIN_BRANCH. Deletes only with DRY_RUN=false.
@@ -43,14 +49,12 @@ if ! git rev-parse --verify --quiet "origin/$MAIN_BRANCH^{commit}" >/dev/null \
 fi
 recent=$(git rev-list --max-count="$KEEP_RECENT_MAIN" "origin/$MAIN_BRANCH")
 
-# The commit an image was built from, if a tag names one (sha-<hex> or <hex>).
-commit_of() {
-    local tag candidate full
+# The commit in an image's sha-<hex> tag, as tagged; empty when it has none.
+sha_tag_of() {
+    local tag
     for tag in ${1//,/ }; do
-        candidate=${tag#sha-}
-        [[ $candidate =~ ^[0-9a-f]{7,40}$ ]] || continue
-        if full=$(git rev-parse --verify --quiet "$candidate^{commit}" 2>/dev/null); then
-            echo "$full"
+        if [[ $tag =~ ^sha-([0-9a-f]{7,40})$ ]]; then
+            echo "${BASH_REMATCH[1]}"
             return
         fi
     done
@@ -115,7 +119,7 @@ delete_image() {
 }
 
 # 1. Tagged images
-analyzed=0 not_analyzed=0 too_new=0 recent_main=0 protected=0
+analyzed=0 not_analyzed=0 too_new=0 recent_main=0 protected=0 unrecognized=0
 while IFS=$'\t' read -r id created digest tags; do
     [ -n "$id" ] && [ -n "$tags" ] || continue
     if [ "$images" -ge "$MAX_IMAGES" ]; then
@@ -129,7 +133,15 @@ while IFS=$'\t' read -r id created digest tags; do
         continue
     fi
 
-    commit=$(commit_of "$tags")
+    # Only images with a sha-<commit> tag are deleted; see the top of the file.
+    sha=$(sha_tag_of "$tags")
+    if [ -z "$sha" ]; then
+        unrecognized=$((unrecognized + 1))
+        continue
+    fi
+    # A commit that is not in the history is not on the main branch, whose
+    # full history is checked out.
+    commit=$(git rev-parse --verify --quiet "$sha^{commit}" 2>/dev/null || true)
     if [ -n "$commit" ] && git merge-base --is-ancestor "$commit" "origin/$MAIN_BRANCH"; then
         if grep -qx "$commit" <<< "$recent"; then
             recent_main=$((recent_main + 1))
@@ -189,7 +201,8 @@ echo "Found: $found versions, $tagged tagged images."
 echo "Tagged images analyzed: $analyzed. Not analyzed (cap of $MAX_IMAGES reached, next run): $not_analyzed."
 echo "Untagged images (older than $UNTAGGED_DAYS days, no tagged build nearby): $untagged_images. Not analyzed (cap reached): $untagged_not_analyzed. Untagged versions skipped because they are not an index (parts, deleted with their index if it goes): $lone_parts."
 echo "$verb: $images images with $parts untagged parts."
-echo "Kept: $protected protected tags, $recent_main of the newest $KEEP_RECENT_MAIN $MAIN_BRANCH commits, $too_new too new."
+echo "Kept: $protected protected tags, $recent_main of the newest $KEEP_RECENT_MAIN $MAIN_BRANCH commits, $too_new too new, $unrecognized with no sha-<commit> tag (unrecognized)."
+[ "$unrecognized" -eq 0 ] || echo "::notice::$unrecognized tagged images have no sha-<commit> tag and were kept; check whether the build's tags changed."
 [ "$missing_parts" -eq 0 ] || echo "Parts listed by a deleted image but not in the package: $missing_parts."
 if [ "$failed" -gt 0 ]; then
     echo "::error::$failed deletions failed or were skipped; see the warnings above."
