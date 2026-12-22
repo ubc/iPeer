@@ -284,7 +284,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
     public function endTest($method)
     {
         // defer logout to end of the test as some of the test need check flash
-        // message. After logging out, message is destoryed. A test that sends
+        // message. After logging out, message is destroyed. A test that sends
         // no request has no components to log out of.
         if (isset($this->controller->Auth)) {
             $this->controller->Auth->logout();
