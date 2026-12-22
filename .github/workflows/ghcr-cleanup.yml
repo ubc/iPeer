@@ -1,0 +1,85 @@
+name: Clean up old container images
+
+# Deletes old images from ghcr.io; see .github/scripts/ghcr-cleanup.sh for the
+# rules. A pull request that changes this job runs it as a dry run, with a
+# token that cannot delete.
+on:
+  schedule:
+    - cron: "0 21 * * 1" # Mondays 21:00 UTC: 1 pm PST, 2 pm PDT
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list what would be deleted"
+        type: boolean
+        default: true
+  pull_request:
+    branches: [ master ]
+    paths:
+      - .github/workflows/ghcr-cleanup.yml
+      - .github/scripts/ghcr-cleanup.sh
+
+permissions: {}
+
+concurrency:
+  group: ghcr-cleanup
+  cancel-in-progress: false
+
+env:
+  MAIN_BRANCH: master
+  MAIN_DAYS: "365"
+  BRANCH_DAYS: "90"
+  UNTAGGED_DAYS: "90"
+  KEEP_RECENT_MAIN: "20"
+  MAX_IMAGES: "50"
+
+jobs:
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to tell images built from master apart.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List the images that would be deleted
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ github.event.repository.name }}
+          DRY_RUN: "true"
+        run: |
+          export PACKAGE="${PACKAGE,,}" # ghcr names are lower case
+          bash .github/scripts/ghcr-cleanup.sh
+
+  clean-up:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to tell images built from master apart.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Delete old images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ github.event.repository.name }}
+          # Deletes on the schedule, or by hand with dry_run unticked.
+          DRY_RUN: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) && 'false' || 'true' }}
+        run: |
+          export PACKAGE="${PACKAGE,,}" # ghcr names are lower case
+          bash .github/scripts/ghcr-cleanup.sh
