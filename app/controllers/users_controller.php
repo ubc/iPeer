@@ -714,7 +714,7 @@ class UsersController extends AppController
 
             $this->User->create(false);
             if ($ret = $this->User->save($save)) {
-                AuditLog::write('user.role.change', 'user ' . $this->User->id, 'none', "role $roleId");
+                AuditLog::write('user.role.change', 'user ' . $this->User->id, 'none', 'role ' . (int) $roleId);
                 // if the user added is a super admin
                 if ($ret['Role']['RolesUser']['role_id'] == '1') {
                     $userId = $this->User->getLastInsertID();

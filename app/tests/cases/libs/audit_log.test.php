@@ -11,6 +11,12 @@ class CakeSessionForAudit extends CakeSession
     function checkNow() { $this->_checkValid(); }
 }
 
+// A log engine that fails, as a full disk would.
+class ThrowingLogForAudit
+{
+    function write($type, $message) { throw new RuntimeException('disk full'); }
+}
+
 /**
  * Tests for the audit lines: their fields, that they are kept at every log
  * level, and the lines for sessions that end.
@@ -54,6 +60,21 @@ class AuditLogTestCase extends CakeTestCase
     private function written(): string
     {
         return implode('', array_map('file_get_contents', glob($this->path . '*')));
+    }
+
+    // A log engine that fails must not stop the request; PHP's error log
+    // says the line was lost.
+    function testAFailingLogDoesNotStopTheRequest()
+    {
+        CakeLog::config('audit_test', ['engine' => 'ThrowingLogForAudit']);
+        $old = ini_set('error_log', $this->path . 'php_errors');
+        try {
+            AuditLog::write('login', 'user 5');
+        } finally {
+            ini_set('error_log', $old);
+        }
+
+        $this->assertPattern('/Audit line not written: disk full/', $this->written());
     }
 
     function testLineHasTheFieldsAndIsKeptAboveInfo()

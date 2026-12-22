@@ -272,6 +272,30 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         ]);
     }
 
+    // Releasing the grade of one student names the student and the new value.
+    function testReleaseForOneStudentIsLogged()
+    {
+        $evaluatee = ClassRegistry::init('EvaluationRubric')->field('evaluatee', ['id' => 3]);
+        AuditRecorder::start();
+        $this->testAction("/evaluations/markGradeRelease/3/1/$evaluatee", ['fixturize' => true]);
+        $this->testAction("/evaluations/markGradeRelease/3/0/$evaluatee", ['fixturize' => true]);
+        $this->assertEqual(AuditRecorder::stop(), [
+            "grade.release.change success, user $evaluatee in group event 3: released",
+            "grade.release.change success, user $evaluatee in group event 3: not released",
+        ]);
+    }
+
+    // A survey (event 4) has no comments to release: an error, and no audit line.
+    function testChangeAllCommentReleaseForASurveyFails()
+    {
+        AuditRecorder::start();
+        $this->testAction('/evaluations/changeAllCommentRelease/4;1', ['fixturize' => true]);
+
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Error: You can release comments only for simple, rubric and mixed evaluations.');
+    }
+
     // A group event that does not exist shows an error, not a PHP error.
     function testMarkGradeReleaseUnknownGroupEventFails()
     {
