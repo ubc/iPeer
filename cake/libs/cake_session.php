@@ -682,6 +682,10 @@ class CakeSession extends CakeObject {
 				}
 				$this->valid = true;
 			} else {
+				// iPeer: log who was logged in, before the session is gone.
+				if (!empty($_SESSION['Auth']['User']['id'])) {
+					AuditLog::failure('session.refused', 'user ' . $_SESSION['Auth']['User']['id'], 'expired, or the browser changed');
+				}
 				$this->destroy();
 				$this->valid = false;
 				$this->__setError(1, 'Session Highjacking Attempted !!!');

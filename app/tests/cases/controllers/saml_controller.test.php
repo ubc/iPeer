@@ -1,6 +1,7 @@
 <?php
 App::import('Controller', 'Saml');
 App::import('Lib', 'ExtendedAuthTestCase');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 require_once ROOT . DS . 'app' . DS . 'libs' . DS . 'IPeerSamlResponse.php';
 require_once ROOT . DS . 'app' . DS . 'tests' . DS . 'cases' . DS . 'libs' . DS . 'saml_test_kit.php';
 
@@ -184,6 +185,38 @@ class SamlControllerTestCase extends ExtendedAuthTestCase {
         $this->assertNotNull($url);
         $this->assertNoPattern('/login/', (string) $url);
         $this->assertEqual($this->controller->sessionRenewals, 1);
+    }
+
+    // Logs in as user 5 (a student) and returns where that led and the audit lines.
+    private function loginOfUser5(): array
+    {
+        $username = ClassRegistry::init('User')->field('username', ['User.id' => 5]);
+        AuditRecorder::start();
+        $url = $this->post($this->samlTestKit->buildResponse(['username' => $username]));
+        return [$url, AuditRecorder::stop()];
+    }
+
+    function testLoginIsLogged()
+    {
+        [, $lines] = $this->loginOfUser5();
+        $this->assertEqual($lines, ['login success, user 5']);
+    }
+
+    function testRefusedLoginOfAnInactiveUserIsLogged()
+    {
+        ClassRegistry::init('User')->updateAll(['User.record_status' => "'I'"], ['User.id' => 5]);
+        [$url, $lines] = $this->loginOfUser5();
+        $this->assertEqual($url, '/login?notice=inactive');
+        $this->assertEqual($lines, ['login failure, user 5 (inactive account)']);
+    }
+
+    function testRefusedLoginOfAStudentWithoutACourseIsLogged()
+    {
+        ClassRegistry::init('UserEnrol')->deleteAll(['UserEnrol.user_id' => 5]);
+        ClassRegistry::init('UserTutor')->deleteAll(['UserTutor.user_id' => 5]);
+        [$url, $lines] = $this->loginOfUser5();
+        $this->assertEqual($url, '/login?notice=no_enrollment');
+        $this->assertEqual($lines, ['login failure, user 5 (not enrolled in a course)']);
     }
 
     function testLocalPathKeepsOnlyPathsOnThisSite()

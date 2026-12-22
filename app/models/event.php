@@ -336,6 +336,7 @@ class Event extends AppModel
         }
         if($created && isset($this->data['Event']['auto_release']) && $this->data['Event']['auto_release']==1) {
             $this->insertedAutoRelease[] = $this->getInsertID();
+            AuditLog::write('event.auto_release.change', 'event ' . $this->getInsertID(), 'none', 'on');
         }
 
         CaliperHooks::event_after_save($this, $created);

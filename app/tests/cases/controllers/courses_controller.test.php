@@ -10,6 +10,7 @@
 
 App::import('Lib', 'ExtendedAuthTestCase');
 App::import('Controller', 'Courses');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 // mock instead of needing to create a new controller for every test
 Mock::generatePartial('CoursesController',
@@ -316,8 +317,10 @@ class CoursesControllerTest extends ExtendedAuthTestCase
                 'password' => md5('ipeeripeer')
             )
         );
+        AuditRecorder::start();
         $this->testAction('/courses/index', array('return' => 'result', 'fixturize' => false));
         $this->controller->expectOnce('redirect', array('/home'));
+        $this->assertTrue(in_array('access.refused failure, controllers/Courses/index (no permission)', AuditRecorder::stop()));
         $message = $this->controller->Session->read('Message.flash');
         $this->assertPattern('/Access to this page is limited to authorized users/', $message['message']);
     }
@@ -672,6 +675,14 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($this->linked('UserCourse', 2), $instructors);
         $this->assertEqual($this->linked('UserEnrol', 1), $students);
         $this->assertEqual(ClassRegistry::init('Course')->field('creator_id', ['Course.id' => 1]), 1);
+    }
+
+    function testRefusedCourseIsLogged()
+    {
+        // instructor1 does not teach course 2
+        AuditRecorder::start();
+        $this->postCourse('/courses/edit/2', 'instructor1', ['Course' => ['title' => 'Changed']]);
+        $this->assertEqual(AuditRecorder::stop(), ['access.refused failure, course 2 (no access, or it does not exist)']);
     }
 
     function testAddAlwaysCreatesACourse()

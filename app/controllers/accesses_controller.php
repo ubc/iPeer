@@ -116,8 +116,8 @@ class AccessesController extends AppController {
         $permission = array('Access' => $permission);
 
         if (!empty($permission) && $this->Access->save($permission)) {
-            CakeLog::write('info', sprintf('User %d set permission %d of role node %d: %s %s',
-                User::get('id'), $acoId, $aroId, $access === 1 ? 'allow' : 'deny', $action));
+            AuditLog::write('permission.change', "permission $acoId of role node $aroId",
+                new: ($access === 1 ? 'allow ' : 'deny ') . $action);
             $this->Session->setFlash(__('Permissions have been updated', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Updating Permissions failed.', true));

@@ -1,6 +1,7 @@
 <?php
 App::import('Controller', 'Users');
 App::import('Lib', 'ExtendedAuthTestCase');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 Mock::generatePartial('UsersController',
     'MockUsersController',
@@ -105,6 +106,16 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($enrolModel->find('count', [
             'conditions' => ['UserEnrol.user_id' => 5, 'UserEnrol.course_id' => 2],
         ]), 0);
+    }
+
+    public function testEnrolIsLogged()
+    {
+        // redshirt0001 (user 5) is not in course 2.
+        AuditRecorder::start();
+        $this->testAction('/users/enrol/redshirt0001/2', ['fixturize' => true]);
+
+        $this->assertEqual(AuditRecorder::stop(), ['course.role.change success, user 5 in course 2: none -> role 5']);
+        $this->assertTrue($this->isInCourse('UserEnrol', 5, 2));
     }
 
     /**
@@ -616,6 +627,21 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         ]), 1);
     }
 
+    public function testRoleChangesAreLogged()
+    {
+        foreach ([
+            ['5', '4', 'user.role.change success, user 5: role 5 -> role 4'],
+            ['6', '99', 'user.role.change failure, user 6 (Error: You do not have permission to give this role.)'],
+        ] as [$id, $role, $line]) {
+            AuditRecorder::start();
+            $this->postUserForm("/users/edit/$id", 'root', [
+                'User' => ['id' => $id],
+                'Role' => ['RolesUser' => ['role_id' => $role]],
+            ]);
+            $this->assertEqual(AuditRecorder::stop(), [$line]);
+        }
+    }
+
     private function facultiesOf($id): array
     {
         $ids = array_map('intval', array_values(ClassRegistry::init('UserFaculty')->find('list', [
@@ -815,6 +841,23 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertTrue($this->isInCourse('UserEnrol', $created['User']['id'], 1));
     }
 
+    // The role is logged as the number that is saved, also when the form
+    // sends it with a sign or spaces.
+    public function testAddIsLogged()
+    {
+        AuditRecorder::start();
+        $this->postUserForm('/users/add/1', 'instructor1', $this->newUser([], '+5', ['1']));
+        $this->postUserForm('/users/add', 'instructor1', $this->newUser(['username' => 'otheruser'], '1', []));
+        $lines = AuditRecorder::stop();
+
+        $id = ClassRegistry::init('User')->field('id', ['User.username' => 'newuser']);
+        $this->assertEqual($this->roleOf($id), 5);
+        $this->assertEqual($lines, [
+            "user.role.change success, user $id: none -> role 5",
+            'user.role.change failure, new user (Error: You do not have permission to give this role.)',
+        ]);
+    }
+
     public function testAddRefusesRolesAndCoursesTheEditorCannotGive()
     {
         $attempts = [
@@ -914,5 +957,17 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
             'Canvas listed no students for this course, so no students were added or removed.');
         $this->assertEqual($this->classList(), $before);
         $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
+    }
+
+    public function testCanvasImportOfANewTeacherIsLogged()
+    {
+        AuditRecorder::start();
+        $this->importFromCanvas(['redshirt0001'], ['canvasteacher']);
+        $lines = AuditRecorder::stop();
+
+        $id = ClassRegistry::init('User')->field('id', ['User.username' => 'canvasteacher']);
+        $this->assertEqual($this->roleOf($id), 3);
+        $this->assertTrue($this->isInCourse('UserCourse', $id, 1));
+        $this->assertEqual($lines, ["user.role.change success, user $id: none -> role 3"]);
     }
 }

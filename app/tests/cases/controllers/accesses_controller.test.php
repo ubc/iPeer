@@ -1,6 +1,7 @@
 <?php
 App::import('Lib', 'ExtendedAuthTestCase');
 App::import('Controller', 'Accesses');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 // mock instead of needing to create a new controller for every test
 Mock::generatePartial('AccessesController',
@@ -181,7 +182,10 @@ class AccessesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($result, array());
         
         // testing allowing access to ONE action that has no entry in the aros_acos table
+        AuditRecorder::start();
         $this->testAction('/accesses/edit/allow/12/2/create');
+        $this->assertEqual(AuditRecorder::stop(),
+            ['permission.change success, permission 12 of role node 2: allow create']);
         $result = $this->Access->find('first', array(
             'conditions' => array('aro_id' => 2, 'aco_id' => 12)
         ));
