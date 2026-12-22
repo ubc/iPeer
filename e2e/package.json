@@ -16,6 +16,6 @@
     "mysql2": "3.26.0",
     "prettier": "3.10.1",
     "typescript": "7.0.2",
-    "unpdf": "2.2.3"
+    "unpdf": "3.0.0"
   }
 }
