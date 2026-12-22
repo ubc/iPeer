@@ -79,7 +79,7 @@ async function fillMoveForm(page: Page, form: MoveForm): Promise<void> {
         response.url().includes('field=importDestCourses')
       );
       await page.getByLabel('Source Course').selectOption({ label: fullName(form.from) });
-      expect((await refill).ok(), 'refill of the destination courses').toBe(true);
+      expect((await refill).status(), 'refill of the destination courses').toBe(200);
       // The page asks the server whether the source course has a survey. The
       // answer decides if the survey field is required, so wait for it before
       // the next change, which checks the required fields.

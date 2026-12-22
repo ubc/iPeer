@@ -294,8 +294,14 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
             'group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Save Changes', 'releaseGeneralCom' => [7],
         ]);
         $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
-        // A button for one student with no student changes nothing.
+        // A button for one student with no student, or a list, changes nothing.
         $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 'abc', 'submit' => 'Release Comments']);
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => [5, 6], 'submit' => 'Release Comments']);
+        // Save Changes is for one student too.
+        $this->markCommentRelease(['group_event_id' => 3, 'submit' => 'Save Changes', 'releaseGeneralCom' => [7, 8]]);
+        $this->markCommentRelease([
+            'group_event_id' => 3, 'evaluatee' => [5, 6], 'submit' => 'Save Changes', 'releaseGeneralCom' => [7, 8],
+        ]);
         $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
         $this->assertEqual(AuditRecorder::stop(), [
             'comment.release.change success, user 5 in group event 3: released',

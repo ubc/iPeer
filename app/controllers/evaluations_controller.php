@@ -2267,14 +2267,17 @@ class EvaluationsController extends AppController
             $groupId = $grpEvent['GroupEvent']['group_id'];
             switch ($this->params['form']['submit']) {
             case "Save Changes":
-                $this->Evaluation->changeIndivRubricEvalCommentRelease($this->params['form']);
-                $evaluateee = (int) ($this->params['form']['evaluatee'] ?? 0);
-                AuditLog::write('comment.release.change', ($evaluateee > 0 ? "user $evaluateee in " : '') . 'group event ' . (int) $grpEvent['GroupEvent']['id'],
-                    new: 'released as checked');
+                // the comments of one student
+                $evaluateee = (int) filter_var($this->params['form']['evaluatee'] ?? 0, FILTER_VALIDATE_INT);
+                if ($evaluateee > 0) {
+                    $this->params['form']['evaluatee'] = $evaluateee;
+                    $this->Evaluation->changeIndivRubricEvalCommentRelease($this->params['form']);
+                    AuditLog::write('comment.release.change', "user $evaluateee in group event " . (int) $grpEvent['GroupEvent']['id'], new: 'released as checked');
+                }
                 break;
             case "Release Comments":
                 // A button for one student needs a student.
-                $evaluateee = (int) ($this->params['form']['evaluatee'] ?? 0);
+                $evaluateee = (int) filter_var($this->params['form']['evaluatee'] ?? 0, FILTER_VALIDATE_INT);
                 if ($evaluateee > 0) {
                     $this->Evaluation->changeRubricEvalCommentRelease(1, $grpEvents, $evaluateee);
                     AuditLog::write('comment.release.change', "user $evaluateee in group event " . (int) $grpEvent['GroupEvent']['id'], new: 'released');
@@ -2282,7 +2285,7 @@ class EvaluationsController extends AppController
                 break;
             case "Unrelease Comments":
                 // A button for one student needs a student.
-                $evaluateee = (int) ($this->params['form']['evaluatee'] ?? 0);
+                $evaluateee = (int) filter_var($this->params['form']['evaluatee'] ?? 0, FILTER_VALIDATE_INT);
                 if ($evaluateee > 0) {
                     $this->Evaluation->changeRubricEvalCommentRelease(0, $grpEvents, $evaluateee);
                     AuditLog::write('comment.release.change', "user $evaluateee in group event " . (int) $grpEvent['GroupEvent']['id'], new: 'not released');
@@ -2314,7 +2317,7 @@ class EvaluationsController extends AppController
                 break;
             case "Release Comments":
                 // A button for one student needs a student.
-                $evaluateeId = (int) ($this->params['form']['evaluatee'] ?? 0);
+                $evaluateeId = (int) filter_var($this->params['form']['evaluatee'] ?? 0, FILTER_VALIDATE_INT);
                 if ($evaluateeId > 0) {
                     $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents, $evaluateeId);
                     AuditLog::write('comment.release.change', "user $evaluateeId in group event " . (int) $grpEvent['GroupEvent']['id'], new: 'released');
@@ -2322,7 +2325,7 @@ class EvaluationsController extends AppController
                 break;
             case "Unrelease Comments":
                 // A button for one student needs a student.
-                $evaluateeId = (int) ($this->params['form']['evaluatee'] ?? 0);
+                $evaluateeId = (int) filter_var($this->params['form']['evaluatee'] ?? 0, FILTER_VALIDATE_INT);
                 if ($evaluateeId > 0) {
                     $this->Evaluation->changeMixedEvalCommentRelease(0, $groupEvents, $evaluateeId);
                     AuditLog::write('comment.release.change', "user $evaluateeId in group event " . (int) $grpEvent['GroupEvent']['id'], new: 'not released');
