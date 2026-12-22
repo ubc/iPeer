@@ -2261,6 +2261,10 @@ class EvaluationsController extends AppController
         // The student whose comments one Release / Unrelease Comments button
         // changes. 0 or none means the whole group.
         $evaluatee = (int) ($this->params['form']['evaluatee'] ?? 0);
+        // A button for one student needs a student.
+        if (in_array($submit, ['Release Comments', 'Unrelease Comments'], true) && $evaluatee <= 0) {
+            $submit = null;
+        }
 
         switch ($event['Event']['event_template_type_id']) {
         case EventTemplateType::SIMPLE:
@@ -2269,7 +2273,7 @@ class EvaluationsController extends AppController
                 $this->Evaluation->changeSimpleEvaluationCommentRelease($groupEventId, $evaluatorIds, $this->params);
                 $this->Evaluation->markSimpleEvalReviewed($eventId, $groupEventId);
                 $this->_logCommentRelease($groupEventId, 0, match ($submit) {
-                    'Save Changes' => 'selected comments released',
+                    'Save Changes' => 'released as checked',
                     'Release All' => 'released',
                     'Unrelease All' => 'not released',
                     default => null,
@@ -2284,7 +2288,7 @@ class EvaluationsController extends AppController
             switch ($submit) {
             case "Save Changes":
                 $this->Evaluation->changeIndivRubricEvalCommentRelease($this->params['form']);
-                $new = 'selected comments released';
+                $new = 'released as checked';
                 break;
             case "Release Comments":
                 $this->Evaluation->changeRubricEvalCommentRelease(1, $grpEvents, $evaluatee);
@@ -2317,7 +2321,7 @@ class EvaluationsController extends AppController
             switch ($submit) {
             case "Save Changes":
                 $this->Evaluation->changeIndivMixedEvalCommentRelease($this->params['form']);
-                $new = 'selected comments released';
+                $new = 'released as checked';
                 break;
             case "Release Comments":
                 $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents, $evaluatee);

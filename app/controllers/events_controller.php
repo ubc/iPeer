@@ -517,9 +517,7 @@ class EventsController extends AppController
             }
 
             // The release flags change only after the event saved. Read the
-            // group events and the new value before the save maps the data.
-            $groupEvents = $this->GroupEvent->find('list',
-                array('conditions' => array('event_id'=>$eventId)));
+            // new value before the save maps the data.
             $newAutoRelease = $this->data['Event']['auto_release'];
 
             $penaltyData = $this->Penalty->find('all', array('conditions' => array('event_id' => $eventId), 'contain' => false));
@@ -539,6 +537,8 @@ class EventsController extends AppController
             $this->data = $this->_multiMap($this->data);
             if ($this->Event->saveAll($this->data)) {
                 if ($newAutoRelease != $event['Event']['auto_release']) {
+                    // after the save, so groups added in this edit are included
+                    $groupEvents = $this->GroupEvent->find('list', ['conditions' => ['event_id' => $eventId]]);
                     $this->_changeAutoRelease($event, $groupEvents, $newAutoRelease);
                 }
                 $this->Session->setFlash("Edit event successful!", 'good');

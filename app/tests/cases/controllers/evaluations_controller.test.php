@@ -294,12 +294,15 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
             'group_event_id' => 3, 'evaluatee' => 5, 'submit' => 'Save Changes', 'releaseGeneralCom' => [7],
         ]);
         $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
+        // A button for one student with no student changes nothing.
+        $this->markCommentRelease(['group_event_id' => 3, 'evaluatee' => 'abc', 'submit' => 'Release Comments']);
+        $this->assertEqual($this->rubricRelease('comment_release'), [1, 0]);
         $this->assertEqual(AuditRecorder::stop(), [
             'comment.release.change success, user 5 in group event 3: released',
             'comment.release.change success, user 5 in group event 3: not released',
             'comment.release.change success, group event 3: released',
             'comment.release.change success, group event 3: not released',
-            'comment.release.change success, user 5 in group event 3: selected comments released',
+            'comment.release.change success, user 5 in group event 3: released as checked',
         ]);
     }
 
@@ -319,7 +322,7 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $this->assertEqual(AuditRecorder::stop(), [
             'comment.release.change success, user 5 in group event 5: released',
             'comment.release.change success, group event 5: not released',
-            'comment.release.change success, group event 5: selected comments released',
+            'comment.release.change success, group event 5: released as checked',
         ]);
     }
 
@@ -340,7 +343,7 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $this->markCommentRelease(['group_event_id' => 1, 'submit' => 'Release All']);
         $this->assertEqual($this->field('EvaluationSimple', 'release_status', 1), 0);
         $this->assertEqual(AuditRecorder::stop(), [
-            'comment.release.change success, group event 1: selected comments released',
+            'comment.release.change success, group event 1: released as checked',
             'comment.release.change success, group event 1: released',
             'comment.release.change success, group event 1: not released',
         ]);

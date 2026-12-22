@@ -65,9 +65,11 @@ class AccessesController extends AppController {
         $aco = $this->Acl->Aco->findById($acoId);
         $aro = $this->Acl->Aro->findById($aroId);
         $accesses = array('allow', 'deny');
-        if (!$aco || !$aro || !in_array($access, $accesses)) {
+        $validActions = ['all', 'create', 'read', 'update', 'delete'];
+        if (!$aco || !$aro || !in_array($access, $accesses) || !in_array($action, $validActions, true)) {
             $this->Session->setFlash(__('Error: Updating Permissions failed.', true));
-            $this->redirect('view/'.$aroId);
+            $this->redirect('view/' . (int) $aroId);
+            return;
         }
 
         // check acoId and aroId exists, check $access is valid
