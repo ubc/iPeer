@@ -2119,14 +2119,14 @@ class EvaluationsController extends AppController
         $url = '';
 
         switch ($event['Event']['event_template_type_id']) {
-        case "1":
+        case EventTemplateType::SIMPLE:
             $model = 'EvaluationSimple';
             break;
-        case "2":
+        case EventTemplateType::RUBRIC:
             $url = '/Detail';
             $model = 'EvaluationRubric';
             break;
-        case "4":
+        case EventTemplateType::MIXEVAL:
             $url = '/Detail';
             $model = 'EvaluationMixeval';
             break;
@@ -2206,6 +2206,22 @@ class EvaluationsController extends AppController
     }
 
     /**
+     * Log a change of comment release in one group event.
+     *
+     * @param int         $groupEventId the group event
+     * @param int         $evaluatee    the student whose comments changed, or 0 for the whole group
+     * @param string|null $new          the new state; null when nothing was changed
+     */
+    private function _logCommentRelease(int $groupEventId, int $evaluatee, ?string $new): void
+    {
+        if ($new === null) {
+            return;
+        }
+        $target = ($evaluatee > 0 ? "user $evaluatee in " : '') . "group event $groupEventId";
+        AuditLog::write('comment.release.change', $target, new: $new);
+    }
+
+    /**
      * markCommentRelease
      *
      * @access public
@@ -2239,73 +2255,92 @@ class EvaluationsController extends AppController
             return;
         }
 
-        switch ($event['Event']['event_template_type_id']) {
-        case "1":
-            $groupId = $grpEvent['GroupEvent']['group_id'];
+        $groupEventId = (int) $grpEvent['GroupEvent']['id'];
+        $groupId = $grpEvent['GroupEvent']['group_id'];
+        $submit = $this->params['form']['submit'] ?? null;
+        // The student whose comments one Release / Unrelease Comments button
+        // changes. 0 or none means the whole group.
+        $evaluatee = (int) ($this->params['form']['evaluatee'] ?? 0);
 
+        switch ($event['Event']['event_template_type_id']) {
+        case EventTemplateType::SIMPLE:
             if (isset($this->params['form']['evaluator_ids'])) {
-                $groupEventId = $this->params['form']['group_event_id'];
                 $evaluatorIds = $this->params['form']['evaluator_ids'];
                 $this->Evaluation->changeSimpleEvaluationCommentRelease($groupEventId, $evaluatorIds, $this->params);
                 $this->Evaluation->markSimpleEvalReviewed($eventId, $groupEventId);
+                $this->_logCommentRelease($groupEventId, 0, match ($submit) {
+                    'Save Changes' => 'selected comments released',
+                    'Release All' => 'released',
+                    'Unrelease All' => 'not released',
+                    default => null,
+                });
             }
             $this->redirect('viewEvaluationResults/'.$eventId.'/'.$groupId);
             break;
 
-        case "2":
-            $grpEvents = array($this->params['form']['group_event_id']);
-            $eventId = $grpEvent['GroupEvent']['event_id'];
-            $groupId = $grpEvent['GroupEvent']['group_id'];
-            switch ($this->params['form']['submit']) {
+        case EventTemplateType::RUBRIC:
+            $grpEvents = [$groupEventId];
+            $new = null;
+            switch ($submit) {
             case "Save Changes":
                 $this->Evaluation->changeIndivRubricEvalCommentRelease($this->params['form']);
+                $new = 'selected comments released';
                 break;
             case "Release Comments":
-                $evaluateee = $this->params['form']['evaluatee'];
-                $this->Evaluation->changeRubricEvalCommentRelease(1, $grpEvents, $evaluateee);
+                $this->Evaluation->changeRubricEvalCommentRelease(1, $grpEvents, $evaluatee);
+                $new = 'released';
                 break;
             case "Unrelease Comments":
-                $evaluateee = $this->params['form']['evaluatee'];
-                $this->Evaluation->changeRubricEvalCommentRelease(0, $grpEvents, $evaluateee);
+                $this->Evaluation->changeRubricEvalCommentRelease(0, $grpEvents, $evaluatee);
+                $new = 'not released';
                 break;
             case "Release All Comments":
                 $this->Evaluation->changeRubricEvalCommentRelease(1, $grpEvents);
+                $new = 'released';
+                $evaluatee = 0;
                 break;
             case "Unrelease All Comments":
                 $this->Evaluation->changeRubricEvalCommentRelease(0, $grpEvents);
+                $new = 'not released';
+                $evaluatee = 0;
                 break;
             }
+            $this->_logCommentRelease($groupEventId, $evaluatee, $new);
             // mark group event as reviewed when all evaluations have been looked at by an instructor
             $this->Evaluation->markRubricEvalReviewed($eventId, $grpEvents[0]);
             $this->redirect('viewEvaluationResults/'.$eventId.'/'.$groupId.'/Detail');
             break;
 
-        case "4":
-            $groupId = $grpEvent['GroupEvent']['group_id'];
-            $eventId = $grpEvent['GroupEvent']['event_id'];
-            $groupEvents = array($this->params['form']['group_event_id']);
-            switch($this->params['form']['submit']) {
+        case EventTemplateType::MIXEVAL:
+            $groupEvents = [$groupEventId];
+            $new = null;
+            switch ($submit) {
             case "Save Changes":
                 $this->Evaluation->changeIndivMixedEvalCommentRelease($this->params['form']);
+                $new = 'selected comments released';
                 break;
             case "Release Comments":
-                $evaluateeId = $this->params['form']['evaluatee'];
-                $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents, $evaluateeId);
+                $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents, $evaluatee);
+                $new = 'released';
                 break;
             case "Unrelease Comments":
-                $evaluateeId = $this->params['form']['evaluatee'];
-                $this->Evaluation->changeMixedEvalCommentRelease(0, $groupEvents, $evaluateeId);
+                $this->Evaluation->changeMixedEvalCommentRelease(0, $groupEvents, $evaluatee);
+                $new = 'not released';
                 break;
             case "Release All Comments":
                 $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents);
+                $new = 'released';
+                $evaluatee = 0;
                 break;
             case "Unrelease All Comments":
-                $this->Evaluation->changeMixedEvalcommentRelease(0, $groupEvents);
+                $this->Evaluation->changeMixedEvalCommentRelease(0, $groupEvents);
+                $new = 'not released';
+                $evaluatee = 0;
                 break;
             }
+            $this->_logCommentRelease($groupEventId, $evaluatee, $new);
             // TODO: change this
             $this->Evaluation->markMixedEvalReviewed($eventId, $groupEvents[0]);
-            //$this->Evaluation->markMixedEvalReviewed($eventId, $groupEventId);
             $this->redirect('viewEvaluationResults/'.$eventId.'/'.$groupId.'/Detail');
             break;
         default:

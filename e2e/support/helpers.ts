@@ -1,7 +1,7 @@
 import { expect, test, type Dialog, type Locator, type Page } from '@playwright/test';
 import path from 'path';
 import { PASSWORD } from './seed';
-import { ACCESS } from './messages';
+import { ACCESS, LOGIN } from './messages';
 
 // Signs the user in and returns the URL of the page that the login leads to.
 // It does not open that page: the test opens the page it needs next.
@@ -32,6 +32,28 @@ export async function login(page: Page, username: string, password = PASSWORD): 
       const path = new URL(landing, response.url()).pathname;
       expect(path, `login of ${username}: not the login page`).not.toBe('/login');
       return landing;
+    },
+    { box: true }
+  );
+}
+
+// Posts the login form like login() and checks that the login is refused:
+// the login page is shown again, with its error message.
+export async function expectLoginRefused(page: Page, username: string, password: string): Promise<void> {
+  await test.step(
+    `Login of ${username} is refused`,
+    async () => {
+      await page.context().clearCookies();
+      const response = await page.request.post('/login', {
+        form: {
+          'data[Guard][username]': username,
+          'data[Guard][password]': password,
+          auth_method: 'default',
+        },
+        maxRedirects: 0,
+      });
+      expect(response.status(), `login of ${username}: status`).toBe(200);
+      expect(await response.text(), `login of ${username}: message`).toContain(LOGIN.refused);
     },
     { box: true }
   );

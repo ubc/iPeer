@@ -284,8 +284,11 @@ class CoursesControllerTest extends ExtendedAuthTestCase
     public function endTest($method)
     {
         // defer logout to end of the test as some of the test need check flash
-        // message. After logging out, message is destoryed.
-        $this->controller->Auth->logout();
+        // message. After logging out, message is destoryed. A test that sends
+        // no request has no components to log out of.
+        if (isset($this->controller->Auth)) {
+            $this->controller->Auth->logout();
+        }
         $this->controller = null;
         ClassRegistry::flush();
     }
@@ -683,6 +686,29 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         AuditRecorder::start();
         $this->postCourse('/courses/edit/2', 'instructor1', ['Course' => ['title' => 'Changed']]);
         $this->assertEqual(AuditRecorder::stop(), ['access.refused failure, course 2 (no access, or it does not exist)']);
+    }
+
+    function testRefusedCourseIdThatIsNotANumberIsLogged()
+    {
+        AuditRecorder::start();
+        $this->login = ['User' => ['username' => 'instructor1', 'password' => md5('ipeeripeer')]];
+        $this->testAction('/courses/home/2abc', ['fixturize' => true, 'method' => 'get']);
+        $this->assertEqual(AuditRecorder::stop(), ['access.refused failure, course (not a number) (no access, or it does not exist)']);
+    }
+
+    // The dispatcher checks that the action exists only after the
+    // permission check, so a refused request can name any action.
+    function testRefusedPermissionNamesOnlyActionsThatExist()
+    {
+        $target = function (string $action): string {
+            $this->controller->params = ['plugin' => null, 'controller' => 'courses', 'action' => $action];
+            return Closure::bind(function () {
+                return $this->_refusedPermissionTarget();
+            }, $this->controller, 'AppController')();
+        };
+        $this->assertEqual($target('index'), 'controllers/Courses/index');
+        $this->assertEqual($target('nosuchaction'), 'controllers/Courses/(unknown)');
+        $this->assertEqual($target('index<b>'), 'controllers/Courses/(unknown)');
     }
 
     function testAddAlwaysCreatesACourse()

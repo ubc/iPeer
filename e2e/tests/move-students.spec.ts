@@ -73,7 +73,13 @@ async function fillMoveForm(page: Page, form: MoveForm): Promise<void> {
 
       await page.locator('#CourseFile').setInputFiles(form.file);
       await page.getByLabel(form.identifier, { exact: true }).check();
+      // The refill of the destination courses, so a failed request names its
+      // HTTP status.
+      const refill = page.waitForResponse((response) =>
+        response.url().includes('field=importDestCourses')
+      );
       await page.getByLabel('Source Course').selectOption({ label: fullName(form.from) });
+      expect((await refill).ok(), 'refill of the destination courses').toBe(true);
       // The page asks the server whether the source course has a survey. The
       // answer decides if the survey field is required, so wait for it before
       // the next change, which checks the required fields.

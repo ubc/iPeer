@@ -30,6 +30,11 @@ export const CSRF = {
     'This action must be done from within iPeer.',
 } as const;
 
+// The login page, after a wrong password or an unknown username.
+export const LOGIN = {
+  refused: 'Invalid Login Credentials',
+} as const;
+
 export const COURSE = {
   created: 'Course created!',
   createFailed: 'Add course failed.',

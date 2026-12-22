@@ -130,7 +130,7 @@ class AppController extends Controller
             // check if the user has permission to access the controller/action
             $permission = array_filter(array('controllers', ucwords($this->params['plugin']), ucwords($this->params['controller']), $this->params['action']));
             if (!User::hasPermission(join('/', $permission))) {
-                AuditLog::failure('access.refused', join('/', $permission), 'no permission');
+                AuditLog::failure('access.refused', $this->_refusedPermissionTarget(), 'no permission');
                 $supportEmail = getenv('IPEER_SUPPORT_EMAIL');
                 if (empty($supportEmail)) {
                     $supportEmail = $this->SysParameter->get('display.contact_info');
@@ -418,6 +418,27 @@ class AppController extends Controller
             "Accessing " . $methodInfo . ' ' . $controller->params['controller'] . '::' . $controller->params['action'] . '(' . $params . ')',
             'info'
         );
+    }
+
+    /**
+     * The permission a refused request asked for, for the audit line. An
+     * action that is not a method of the controller is shown as (unknown),
+     * so the line holds no text from the URL.
+     *
+     * @return string such as 'controllers/Courses/index'
+     */
+    private function _refusedPermissionTarget(): string
+    {
+        $action = (string) ($this->params['action'] ?? '');
+        if (!preg_match('/^\w+$/', $action) || !method_exists($this, $action)) {
+            $action = '(unknown)';
+        }
+        return join('/', array_filter([
+            'controllers',
+            ucwords((string) ($this->params['plugin'] ?? '')),
+            ucwords((string) ($this->params['controller'] ?? '')),
+            $action,
+        ]));
     }
 
     /**

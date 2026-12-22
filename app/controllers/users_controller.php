@@ -813,7 +813,7 @@ class UsersController extends AppController
         }
 
         if (!empty($save)) {
-            AuditLog::write('course.role.change', "user {$user['User']['id']} in course $courseId", 'none', "role $userRole");
+            AuditLog::write('course.role.change', "user {$user['User']['id']} in course " . (int) $courseId, 'none', "role $userRole");
             $this->Session->setFlash(__('User is successfully enrolled.', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Unable to enrol the user.', true));
@@ -962,6 +962,7 @@ class UsersController extends AppController
             // happening at around 1k courses.  To avoid this, this new
             // implementation only modify enrolments that are actually sent in
             // the submit.
+            $enrolBefore = $courseEnrol;
             $removals = [];
             foreach ($postedCourses as $course => $newRole) {
                 if (isset($courseEnrol[$course])) {
@@ -1051,6 +1052,7 @@ class UsersController extends AppController
                 if ($roleId !== $currentRole) {
                     AuditLog::write('user.role.change', "user $userId", "role $currentRole", "role $roleId");
                 }
+                $this->_logCourseRoleChanges((int) $userId, $enrolBefore, $courseEnrol);
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
                 // course id given - assume an instructor
@@ -1072,6 +1074,26 @@ class UsersController extends AppController
 
         // not saving, need to load data for forms to fill in
         $this->data = $this->User->read(null, $userId);
+    }
+
+    /**
+     * Log each course whose role of the user changed.
+     *
+     * @param int   $userId the user
+     * @param array $before course id => role id, before the edit
+     * @param array $after  course id => role id (0 for none), after the edit
+     */
+    private function _logCourseRoleChanges(int $userId, array $before, array $after): void
+    {
+        foreach ($after as $course => $newRole) {
+            $oldRole = (int) ($before[$course] ?? 0);
+            $newRole = (int) $newRole;
+            if (!is_numeric($course) || $oldRole === $newRole) {
+                continue;
+            }
+            AuditLog::write('course.role.change', "user $userId in course " . (int) $course,
+                $oldRole ? "role $oldRole" : 'none', $newRole ? "role $newRole" : 'none');
+        }
     }
 
     /**

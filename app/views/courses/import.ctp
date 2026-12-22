@@ -99,37 +99,37 @@ jQuery().ready(function() {
         var id = jQuery('#CourseSourceCourses option:selected').val();
         jQuery('#CourseDestSurveys').find('option').remove().end()
             .append('<option value="">-- Pick a survey --</option>');
+        // One request gives the surveys of the source course, and whether it
+        // has any: without a survey event, disable the survey fields.
         jQuery.getJSON('/courses/ajax_options', {field: 'sCourses', courseId: id},
             function(surveys) {
                 populate(surveys, '#CourseSourceSurveys', 'survey');
+                if (!(id > 0)) {
+                    return;
+                }
+                /* empty array is a javascript array, but if it's not
+                empty it is an object - needed to find a way to find the length
+                for both types */
+                if (Object.keys(surveys).length > 0) {
+                    jQuery("input[id^=CourseSurveyChoices]:radio").removeAttr("disabled");
+                    jQuery("#CourseSourceSurveys").removeAttr("disabled");
+                    jQuery("#CourseSourceSurveys").addClass("required");
+                    jQuery("#noSourceSurvey").hide();
+                    jQuery("#noDestSurvey").hide();
+                } else {
+                    jQuery("#CourseSurveyChoices1").click();
+                    jQuery("input[id^=CourseSurveyChoices]:radio").attr("disabled", "disabled");
+                    jQuery("#CourseSourceSurveys").attr("disabled", "disabled");
+                    jQuery("#CourseSourceSurveys").removeClass("required");
+                    jQuery("#noSourceSurvey").show();
+                    jQuery("#noDestSurvey").show();
+                }
         });
         jQuery.getJSON('/courses/ajax_options', {field: 'importDestCourses',courseId: id},
             function(courses) {
                 populate(courses, '#CourseDestCourses', 'course');
         });
-        // check whether the course has a survey event, if not disable destination survey
-        if (id > 0) {
-            jQuery.getJSON('/courses/ajax_options', {field: 'sCourses', courseId: id},
-                function(events) {
-                    /* empty array is a javascript array, but if it's not
-                    empty it is an object - needed to find a way to find the length
-                    for both types */
-                    if (Object.keys(events).length > 0) {
-                        jQuery("input[id^=CourseSurveyChoices]:radio").removeAttr("disabled");
-                        jQuery("#CourseSourceSurveys").removeAttr("disabled");
-                        jQuery("#CourseSourceSurveys").addClass("required");
-                        jQuery("#noSourceSurvey").hide();
-                        jQuery("#noDestSurvey").hide();
-                    } else {
-                        jQuery("#CourseSurveyChoices1").click();
-                        jQuery("input[id^=CourseSurveyChoices]:radio").attr("disabled", "disabled");
-                        jQuery("#CourseSourceSurveys").attr("disabled", "disabled");
-                        jQuery("#CourseSourceSurveys").removeClass("required");
-                        jQuery("#noSourceSurvey").show();
-                        jQuery("#noDestSurvey").show();
-                    }   
-            });
-        } else {
+        if (!(id > 0)) {
             // if the empty option is picked return everything back to normal
             jQuery("input[id^=CourseSurveyChoices]:radio").removeAttr("disabled");
             jQuery("#CourseSourceSurveys").removeAttr("disabled");

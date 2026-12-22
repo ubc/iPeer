@@ -594,6 +594,20 @@ class UserTestCase extends CakeTestCase {
         $this->assertEqual(Set::extract('/Role/id', $after), [5]);
     }
 
+    // One import with a new user and an existing student.
+    function testAddUserByArraySetsThePasswordOfNewUsersOnly() {
+        // A new account records who created it: root, as for an import by root.
+        User::getInstance(['User' => ['id' => 1]]);
+        $password = $this->User->field('password', ['username' => 'redshirt0001']);
+
+        $result = $this->User->addUserByArray([$this->importRow('importednewuser'), $this->importRow('redshirt0001')], true);
+
+        $this->assertEqual(count($result['created_users']), 1);
+        $this->assertEqual($this->User->field('password', ['username' => 'importednewuser']),
+            Security::hash('importedpassword', null, true));
+        $this->assertEqual($this->User->field('password', ['username' => 'redshirt0001']), $password);
+    }
+
     // The account is still in the result, so it can be added to the course.
     function testAddUserByArrayLeavesStaffAccountsAsTheyAre() {
         foreach (['root', 'instructor1'] as $username) {

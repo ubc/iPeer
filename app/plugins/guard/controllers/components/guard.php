@@ -217,6 +217,7 @@ class GuardComponent extends AuthComponent {
                     $internal = new DefaultModule($this);
                     if (!$internal->authenticate($this->authModule->data[$this->fields['username']])) {
                         CakeLog::write('login', 'User '.$this->authModule->data[$this->fields['username']]. ' login failed with Default module. '.$e->getMessage());
+                        $this->_auditFailedPasswordLogin($this->authModule->data[$this->fields['username']] ?? null);
                         $this->Session->setFlash($e->getMessage(), $this->flashElement, array(), 'auth');
                         return false;
                     } else {
@@ -224,6 +225,9 @@ class GuardComponent extends AuthComponent {
                     }
                 } else {
                     CakeLog::write('login', 'User '.$this->authModule->data[$this->fields['username']].' login failed with '.$this->authModule->name.' module. '.$e->getMessage());
+                    if ($this->authModule->name === 'Default') {
+                        $this->_auditFailedPasswordLogin($this->authModule->data[$this->fields['username']] ?? null);
+                    }
                     return false;
                 }
             }
@@ -416,5 +420,29 @@ class GuardComponent extends AuthComponent {
                 $this->$o = $this->authModule->$o;
             }
         }
+    }
+
+    /**
+     * Log a failed password login. The line names the account by id when the
+     * username exists, and never holds the posted username or password. The
+     * reason is the same either way.
+     *
+     * @param mixed $username the posted username
+     */
+    private function _auditFailedPasswordLogin($username): void
+    {
+        $target = 'unknown username';
+        if (is_string($username) && $username !== '') {
+            $model = $this->getModel();
+            $user = $model->find('first', [
+                'conditions' => [$model->escapeField($this->fields['username']) => $username],
+                'fields' => [$model->escapeField($model->primaryKey)],
+                'recursive' => -1,
+            ]);
+            if ($user) {
+                $target = 'user ' . (int) $user[$model->alias][$model->primaryKey];
+            }
+        }
+        AuditLog::failure('login', $target, 'wrong password or unknown username');
     }
 }

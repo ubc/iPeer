@@ -722,7 +722,12 @@ class Course extends AppModel
         $course = $this->getAccessibleCourses($userId, $permission, 'first', array('conditions' => array($this->alias.'.id' => $courseId), 'contain' => $contain));
         // A check on another user is not a refused request.
         if (!$course && $courseId && $userId == User::get('id')) {
-            AuditLog::failure('access.refused', is_scalar($courseId) ? "course $courseId" : 'a list of courses', 'no access, or it does not exist');
+            $target = match (true) {
+                !is_scalar($courseId) => 'a list of courses',
+                ctype_digit((string) $courseId) => 'course ' . (int) $courseId,
+                default => 'course (not a number)',
+            };
+            AuditLog::failure('access.refused', $target, 'no access, or it does not exist');
         }
         return $course;
     }

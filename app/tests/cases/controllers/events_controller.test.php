@@ -533,6 +533,33 @@ class EventsControllerTest extends ExtendedAuthTestCase {
         ]);
     }
 
+    // An edit that does not save leaves the release flags of the
+    // evaluations (simple evaluations 8 and 9 in group event 10) as they are.
+    function testAutoReleaseChangeOfAnEditThatFailsChangesNothing()
+    {
+        $releases = fn() => [
+            ClassRegistry::init('Event')->field('auto_release', ['Event.id' => 8]),
+            ClassRegistry::init('GroupEvent')->field('grade_release_status', ['GroupEvent.id' => 10]),
+            array_values(ClassRegistry::init('EvaluationSimple')->find('list', [
+                'conditions' => ['EvaluationSimple.id' => [8, 9]],
+                'fields' => ['EvaluationSimple.id', 'EvaluationSimple.release_status'],
+            ])),
+            array_values(ClassRegistry::init('EvaluationSimple')->find('list', [
+                'conditions' => ['EvaluationSimple.id' => [8, 9]],
+                'fields' => ['EvaluationSimple.id', 'EvaluationSimple.grade_release'],
+            ])),
+        ];
+        $before = $releases();
+        $data = $this->editEvent8WithNoGroups('');
+        $data['Event']['auto_release'] = $before[0] ? '0' : '1';
+        AuditRecorder::start();
+        $this->testAction('/events/edit/8', ['fixturize' => true, 'data' => $data, 'method' => 'post']);
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Edit event failed.');
+        $this->assertEqual($releases(), $before);
+    }
+
     // The form data names another event, course and penalty; the edit still
     // changes only the event of the URL, which stays in its course.
     /**
