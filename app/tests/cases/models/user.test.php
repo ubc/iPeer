@@ -600,7 +600,11 @@ class UserTestCase extends CakeTestCase {
         User::getInstance(['User' => ['id' => 1]]);
         $password = $this->User->field('password', ['username' => 'redshirt0001']);
 
-        $result = $this->User->addUserByArray([$this->importRow('importednewuser'), $this->importRow('redshirt0001')], true);
+        try {
+            $result = $this->User->addUserByArray([$this->importRow('importednewuser'), $this->importRow('redshirt0001')], true);
+        } finally {
+            User::forgetInstance();
+        }
 
         $this->assertEqual(count($result['created_users']), 1);
         $this->assertEqual($this->User->field('password', ['username' => 'importednewuser']),

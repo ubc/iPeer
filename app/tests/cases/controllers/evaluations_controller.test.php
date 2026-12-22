@@ -316,12 +316,17 @@ class EvaluationControllerTest extends ExtendedAuthTestCase
         $this->markCommentRelease([
             'group_event_id' => 5, 'evaluatee' => 0, 'submit' => 'Save Changes', 'releaseComments' => [6],
         ]);
+        // Save Changes can change any student's comments, so it names the group event.
+        $this->markCommentRelease([
+            'group_event_id' => 5, 'evaluatee' => 5, 'submit' => 'Save Changes', 'releaseComments' => [6],
+        ]);
         $this->markCommentRelease(['group_event_id' => 5, 'submit' => 'Something Else']);
         $this->assertEqual($this->field('EvaluationMixevalDetail', 'comment_release', 6), 1);
         $this->assertEqual($this->field('EvaluationMixevalDetail', 'comment_release', 1), 0);
         $this->assertEqual(AuditRecorder::stop(), [
             'comment.release.change success, user 5 in group event 5: released',
             'comment.release.change success, group event 5: not released',
+            'comment.release.change success, group event 5: released as checked',
             'comment.release.change success, group event 5: released as checked',
         ]);
     }

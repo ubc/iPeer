@@ -2322,6 +2322,8 @@ class EvaluationsController extends AppController
             case "Save Changes":
                 $this->Evaluation->changeIndivMixedEvalCommentRelease($this->params['form']);
                 $new = 'released as checked';
+                // the checked comments can be of any student of the group event
+                $evaluatee = 0;
                 break;
             case "Release Comments":
                 $this->Evaluation->changeMixedEvalCommentRelease(1, $groupEvents, $evaluatee);
