@@ -1210,7 +1210,11 @@ class GroupsController extends AppController
 
                     // if update flag is on, empty the iPeer group first (if it exists and not already empty)
                     if ($update && isset($groupsAndUsers[$groupName]['Member']) && count($groupsAndUsers[$groupName]['Member'])) {
-                        $this->GroupsMembers->deleteAll(array('group_id' => $groupsAndUsers[$groupName]['Group']['id']));
+                        if (!$this->GroupsMembers->deleteAll(array('group_id' => $groupsAndUsers[$groupName]['Group']['id']))) {
+                            // the old members are still there, so leave this group as it is
+                            $importResults['groupFailure'][] = $groupName;
+                            continue;
+                        }
                         $membersRemoved = true;
                         $groupsAndUsers[$groupName]['Group']['justAdded'] = true;
                         unset($groupsAndUsers[$groupName]['Member']);
@@ -1311,6 +1315,10 @@ class GroupsController extends AppController
         $someSuccess = (!empty($importResults['groupSuccess']) || !empty($importResults['memSuccess']));
         if ($someSuccess || $membersRemoved) {
             AuditLog::write('groups.import', 'course ' . (int) $courseId, new: 'groups from Canvas');
+        }
+        if (!empty($importResults['groupFailure'])) {
+            AuditLog::failure('groups.import', 'course ' . (int) $courseId,
+                count($importResults['groupFailure']) . ' groups from Canvas could not be imported');
         }
         return array($groupsAndUsers, $someSuccess);
     }
