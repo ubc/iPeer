@@ -61,7 +61,7 @@ class EvaluationResponseBase extends AppModel
         $limit = 100;
         $pages = ceil($total / $limit);
         for ($page = 1; $page < $pages + 1; $page++) {
-            $list = $this->find('all', array('conditions' => $conditions, 'contain' => $contain, 'limit' => $limit, 'page' => $page));
+            $list = $this->find('all', array('conditions' => $conditions, 'contain' => $contain, 'order' => $this->alias . '.id', 'limit' => $limit, 'page' => $page));
             
             $responses = array_merge_recursive($responses, $list);
         }

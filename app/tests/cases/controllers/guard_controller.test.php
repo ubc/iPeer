@@ -38,6 +38,7 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
     }
 
     function endTest($method) {
+        $this->expectedRedirect = null;
         putenv('FORCE_SAML_LOGIN=');
         putenv('SAML_SETTINGS=');
         unset($_GET['defaultlogin']);
@@ -55,7 +56,15 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
     // No authentication needed — we are testing the unauthenticated login
     // page — unless a test sets $this->login.
     function login($controller) { return $this->login ? parent::login($controller) : true; }
-    function afterLogin($controller) {}
+
+    private ?string $expectedRedirect = null;
+
+    // testAction() rebuilds the mock, so an expectation set before it is lost.
+    function afterLogin($controller) {
+        if ($this->expectedRedirect !== null) {
+            $controller->expectOnce('redirect', [$this->expectedRedirect]);
+        }
+    }
 
     function testForceSamlLoginBlocksDefaultloginBypass() {
         putenv('SAML_SETTINGS={"dummy":"config"}');
@@ -111,11 +120,20 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
     // The login page is not a page the student is refused: it sends them home.
     function testLoggedInStudentOpeningTheLoginPageGoesHome() {
         $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
+        // only the login page's own redirect home, not a refusal first
+        $this->expectedRedirect = '/';
         AuditRecorder::start();
         $this->testAction('/login', ['method' => 'get', 'return' => 'vars']);
         $this->assertEqual(AuditRecorder::stop(), []);
-        // only the login page's own redirect home, not a refusal first
-        $this->controller->expectOnce('redirect');
+    }
+
+    function testUnknownActionNeedsALogin() {
+        $url = '/guard/guard/nosuchaction';
+        $this->controller->constructClasses();
+        $this->controller->params = Router::parse($url) + ['url' => ['url' => $url]];
+        $this->controller->Component->initialize($this->controller);
+        $this->controller->expectOnce('redirect', ['/login']);
+        $this->assertFalse($this->controller->Auth->startup($this->controller));
     }
 
     function testUnknownUsernameIsLogged() {

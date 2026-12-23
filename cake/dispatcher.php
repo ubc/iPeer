@@ -425,7 +425,7 @@ class Dispatcher extends CakeObject {
  * @access public
  */
 	function uri() {
-		foreach (array('HTTP_X_REWRITE_URL', 'REQUEST_URI', 'argv') as $var) {
+		foreach (array('REQUEST_URI', 'argv') as $var) {
 			if ($uri = env($var)) {
 				if ($var == 'argv') {
 					$uri = $uri[0];

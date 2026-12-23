@@ -58,13 +58,26 @@ class SamlComponent extends CakeObject
 
         CakeLog::write('info', "SAML: Received username '$username' from SAML response");
         CakeLog::write('debug', 'SAML: Assertion attributes'
-            . ' | username='   . $username
-            . ' | given_name=' . ($attributes[self::GIVEN_NAME_OID] ?? '')
-            . ' | last_name='  . ($attributes[self::LAST_NAME_OID] ?? '')
-            . ' | student_no=' . ($attributes[self::STUDENT_NO_OID] ?? '')
-            . ' | email='      . ($attributes[self::EMAIL_OID] ?? '')
+            . ' | username='   . self::_mask($username)
+            . ' | given_name=' . self::_mask($attributes[self::GIVEN_NAME_OID] ?? '')
+            . ' | last_name='  . self::_mask($attributes[self::LAST_NAME_OID] ?? '')
+            . ' | student_no=' . self::_mask($attributes[self::STUDENT_NO_OID] ?? '')
+            . ' | email='      . self::_mask($attributes[self::EMAIL_OID] ?? '')
         );
 
         return array('username' => $username, 'attributes' => $attributes);
+    }
+
+    /**
+     * Hide a value for the log: only the first and last characters stay, and
+     * nothing of a value of 3 characters or less.
+     */
+    private static function _mask(string $value): string
+    {
+        $length = mb_strlen($value);
+        if ($length <= 3) {
+            return str_repeat('*', $length);
+        }
+        return mb_substr($value, 0, 1) . str_repeat('*', $length - 2) . mb_substr($value, -1);
     }
 }

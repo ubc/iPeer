@@ -409,7 +409,7 @@ class EvaluationRubric extends EvaluationResponseBase
         $limit = 100;
         $pages = ceil($total / $limit);
         for ($page = 1; $page < $pages + 1; $page++) {
-            $list = $this->find('all', array('conditions' => array_merge(array('evaluator' => $submitted), $conditions), 'limit' => $limit, 'page' => $page, 'contain' => 'EvaluationRubricDetail'));
+            $list = $this->find('all', array('conditions' => array_merge(array('evaluator' => $submitted), $conditions), 'order' => $this->alias . '.id', 'limit' => $limit, 'page' => $page, 'contain' => 'EvaluationRubricDetail'));
         
             $rubricDetails = array_merge_recursive($rubricDetails, $list);
         }
