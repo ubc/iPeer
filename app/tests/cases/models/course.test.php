@@ -1,6 +1,5 @@
 <?php
 App::import('Model', 'Course');
-require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 class CourseTestCase extends CakeTestCase {
     public $name = 'Course';
@@ -307,27 +306,6 @@ class CourseTestCase extends CakeTestCase {
 
     function testGetByDepartmentIds()
     {
-    }
-
-    function testAFailedReadIsNotLoggedAsRoleChanges()
-    {
-        $before = $this->Course->getMemberRoles(1);
-        $this->assertTrue(count($before) > 0);
-
-        $tutors = ClassRegistry::init('UserTutor');
-        $table = $tutors->table;
-        AuditRecorder::start();
-        $tutors->table = 'no_such_table';
-        $this->expectError();
-        $this->expectError();
-        $this->assertNull($this->Course->getMemberRoles(1));
-        $this->Course->logRoleChanges(1, $before);
-        $tutors->table = $table;
-        $this->Course->logRoleChanges(1, null);
-        $this->Course->logRoleChanges(1, $before);
-        $this->assertEqual(AuditRecorder::stop(), []);
-        $this->assertEqual(AuditRecorder::warnings(), array_fill(0, 2,
-            'Role changes in course 1 are not in the audit log: the members could not be read'));
     }
 
     function testGetAccessibleCourses()

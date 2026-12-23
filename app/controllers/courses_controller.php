@@ -455,7 +455,6 @@ class CoursesController extends AppController
                     $this->CourseDepartment->insertCourses($this->Course->id, Set::extract('/Department/id', $department));
                 }
                 AuditLog::write('course.add', 'course ' . (int) $this->Course->id);
-                $this->Course->logRoleChanges($this->Course->id, []);
                 $this->Session->setFlash('Course created!', 'good');
                 $this->redirect('index');
                 return;
@@ -513,10 +512,8 @@ class CoursesController extends AppController
                 $save['Department']['Department'],
                 array_diff(Set::extract('/Department/id', $course), array_keys($this->viewVars['departments']))
             );
-            $rolesBefore = $this->Course->getMemberRoles($course['Course']['id']);
             $success = $this->Course->save($save);
             if ($success) {
-                $this->Course->logRoleChanges($course['Course']['id'], $rolesBefore);
                 $this->Session->setFlash(__('The course was updated successfully.', true), 'good');
                 // Instructors who took themselves off the course cannot open it any more.
                 $canOpen = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'first',
@@ -714,13 +711,14 @@ class CoursesController extends AppController
                 return;
             }
 
-            $destRoles = $this->Course->getMemberRoles($data['destCourses']);
-            $sourceRoles = $this->Course->getMemberRoles($data['sourceCourses']);
             // if student is not enrolled in destination course - enrol them
             $enrol = $this->Course->getAccessibleCourseById($data['destCourses'], $data['submitters'], Course::FILTER_PERMISSION_ENROLLED);
             if (!$enrol) {
                 if (!$this->User->addStudent($data['submitters'], $data['destCourses'])) {
                     $msg .= sprintf(__(' %s was unsuccessfully enrolled to %s.', true), $student, $to);
+                } else {
+                    AuditLog::write('course.role.change',
+                        'user ' . (int) $data['submitters'] . ' in course ' . (int) $data['destCourses'], 'none', 'role 5');
                 }
             }
 
@@ -731,10 +729,11 @@ class CoursesController extends AppController
                 $from = h((string) $this->Course->field('full_name'));
                 if (!$this->User->removeStudent($data['submitters'], $data['sourceCourses'])) {
                     $msg .= sprintf(__(' %s was unsuccessfully unenrolled from %s.', true), $student, $from);
+                } else {
+                    AuditLog::write('course.role.change',
+                        'user ' . (int) $data['submitters'] . ' in course ' . (int) $data['sourceCourses'], 'role 5', 'none');
                 }
             }
-            $this->Course->logRoleChanges($data['destCourses'], $destRoles);
-            $this->Course->logRoleChanges($data['sourceCourses'], $sourceRoles);
             $this->Session->setFlash($msg, 'good');
         }
         // clear data when user is redirected back to this page

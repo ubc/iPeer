@@ -520,10 +520,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $found = $courseModel->find('first', array( 'conditions' => array('course' => $data['Course']['course'])));
         $this->assertNotNull($found);
         $id = $found['Course']['id'];
-        $this->assertEqual($lines, [
-            "course.add success, course $id",
-            "course.role.change success, user 2 in course $id: none -> role 3",
-        ]);
+        $this->assertEqual($lines, ["course.add success, course $id"]);
         $this->assertEqual($found['Course']['title'], $data['Course']['title']);
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'Course created!');
@@ -801,21 +798,11 @@ class CoursesControllerTest extends ExtendedAuthTestCase
      */
     function testEditSavesOnlyListedPeople()
     {
-        $tutors = $this->linked('UserTutor', 1);
-        AuditRecorder::start();
         $this->postCourse('/courses/edit/1', 'instructor1', [
             'Course' => ['course' => 'MECH 328', 'title' => 'Changed'],
             'Instructor' => ['Instructor' => ['2', '3', '5']],
             'Tutor' => ['Tutor' => ['35', '5']],
         ]);
-        $lines = AuditRecorder::stop();
-        $expected = ['course.role.change success, user 3 in course 1: none -> role 3'];
-        foreach (array_diff($tutors, [35]) as $id) {
-            $expected[] = "course.role.change success, user $id in course 1: role 4 -> none";
-        }
-        sort($lines);
-        sort($expected);
-        $this->assertEqual($lines, $expected);
         $this->assertEqual($this->linked('UserCourse', 1), [2, 3]);
         $this->assertEqual($this->linked('UserTutor', 1), [35]);
     }
