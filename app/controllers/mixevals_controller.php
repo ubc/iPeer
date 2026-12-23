@@ -253,7 +253,7 @@ class MixevalsController extends AppController
 
             // creator's id must be in the array of accessible user ids
             if (!(in_array($eval['Mixeval']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to view this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to view this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -287,7 +287,7 @@ class MixevalsController extends AppController
     {
         // Check that the user has permission to access this page
         if (!User::hasPermission('controllers/Mixevals')) {
-            $this->Session->setFlash(__('Error: You do not have permission to edit this evaluation', true));
+            $this->_refuse(__('Error: You do not have permission to edit this evaluation', true));
             $this->redirect('index');
             return;
         }
@@ -570,7 +570,7 @@ class MixevalsController extends AppController
             $eval = $this->Mixeval->findById($id);
             // creator's id be in the array of accessible user ids
             if (!(in_array($eval['Mixeval']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to edit this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -721,7 +721,7 @@ class MixevalsController extends AppController
 
                 // creator's id be in the array of accessible user ids
                 if (!(in_array($eval['Mixeval']['creator_id'], $instructorIds))) {
-                    $this->Session->setFlash(__('Error: You do not have permission to copy this evaluation', true));
+                    $this->_refuse(__('Error: You do not have permission to copy this evaluation', true));
                     $this->redirect('index');
                     return;
                 }
@@ -769,7 +769,7 @@ class MixevalsController extends AppController
     function delete($id)
     {
         if (!User::hasPermission('controllers/mixevals')) {
-            $this->Session->setFlash(__('You do not have permission to delete mixed evaluations', true));
+            $this->_refuse(__('You do not have permission to delete mixed evaluations', true));
             $this->redirect('/home');
             return;
         }
@@ -804,7 +804,7 @@ class MixevalsController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($eval['Mixeval']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to delete this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to delete this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -824,6 +824,7 @@ class MixevalsController extends AppController
             //	exit;
         } else {
             if ($this->Mixeval->delete($id)) {
+                AuditLog::write('template.delete', 'mixed evaluation ' . (int) $id);
                 $this->Session->setFlash(__('The Mixed Evaluation was removed successfully.', true), 'good');
                 $this->redirect('index');
             } else {

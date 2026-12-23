@@ -1,6 +1,7 @@
 <?php
 /* User Test cases generated on: 2012-07-12 16:56:56 : 1342137416*/
 App::import('Model', 'User');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 class UserTestCase extends CakeTestCase {
     var $fixtures = array(
@@ -592,6 +593,31 @@ class UserTestCase extends CakeTestCase {
         $this->assertEqual($after['User']['first_name'], 'Imported');
         $this->assertEqual($after['User']['record_status'], 'A');
         $this->assertEqual(Set::extract('/Role/id', $after), [5]);
+    }
+
+    // The database refuses the second user, so neither is saved. The caller
+    // enrols the ids in insertedIds, so the first one must not stay there.
+    // Instructors, because an import writes no audit line for a new student.
+    function testAddUserByArrayForgetsUsersOfAFailedSave() {
+        $tooLong = $this->importRow('importedsecond');
+        $tooLong[User::IMPORT_STUDENT_NO] = str_repeat('9', 40);
+        $this->User->insertedIds = [5];
+
+        User::getInstance(['User' => ['id' => 1]]);
+        AuditRecorder::start();
+        $this->expectError(new PatternExpectation('/student_no/'));
+        try {
+            $result = $this->User->addUserByArray(
+                [$this->importRow('importedfirst'), $tooLong], true, $this->User->USER_TYPE_INSTRUCTOR);
+        } finally {
+            User::forgetInstance();
+        }
+
+        $this->assertTrue(isset($result['errors']));
+        $this->assertFalse($this->User->hasAny(['username' => ['importedfirst', 'importedsecond']]));
+        $this->assertEqual($this->User->insertedIds, [5]);
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $this->User->insertedIds = [];
     }
 
     // One import with a new user and an existing student.

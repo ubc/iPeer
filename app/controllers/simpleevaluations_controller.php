@@ -254,7 +254,7 @@ class SimpleevaluationsController extends AppController
 
             // creator's id must be in the array of accessible user ids
             if (!(in_array($eval['SimpleEvaluation']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to view this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to view this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -354,7 +354,7 @@ class SimpleevaluationsController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($eval['SimpleEvaluation']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to edit this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -425,7 +425,7 @@ class SimpleevaluationsController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($eval['SimpleEvaluation']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to copy this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to copy this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -481,7 +481,7 @@ class SimpleevaluationsController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($eval['SimpleEvaluation']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to delete this evaluation', true));
+                $this->_refuse(__('Error: You do not have permission to delete this evaluation', true));
                 $this->redirect('index');
                 return;
             }
@@ -496,6 +496,7 @@ class SimpleevaluationsController extends AppController
         }
 
         if ($this->SimpleEvaluation->delete($id)) {
+            AuditLog::write('template.delete', 'simple evaluation ' . (int) $id);
             $this->Session->setFlash(__('The evaluation was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Evaluation delete failed.', true));

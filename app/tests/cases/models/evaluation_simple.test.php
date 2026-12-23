@@ -77,7 +77,7 @@ class EvaluationSimpleTestCase extends CakeTestCase
         $nullInput = $this->EvaluationSimple->getResultsByEvaluator(null, null);
         $this->assertTrue(empty($invalidInputs));
         $this->assertTrue(empty($invalidInputs1));
-        $this->assertTrue(empty($nullInputs));
+        $this->assertTrue(empty($nullInput));
     }
 
     function testGetResultsByEvaluatee()
@@ -94,7 +94,7 @@ class EvaluationSimpleTestCase extends CakeTestCase
         $nullInput = $this->EvaluationSimple->getResultsByEvaluatee(null, null);
         $this->assertTrue(empty($invalidInputs));
         $this->assertTrue(empty($invalidInputs1));
-        $this->assertTrue(empty($nullInputs));
+        $this->assertTrue(empty($nullInput));
     }
 
 

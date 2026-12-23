@@ -1,5 +1,6 @@
 <?php
 App::import('Controller', 'Upgrade');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 Mock::generatePartial('UpgradeController', 'MockUpgradeController', ['redirect']);
 
@@ -35,7 +36,9 @@ class UpgradeControllerTestCase extends CakeTestCase
         $this->fillCaches();
         $controller = $this->controller();
         $controller->expectOnce('redirect', ['/home']);
+        AuditRecorder::start();
         $controller->beforeFilter();
+        $this->assertEqual(AuditRecorder::stop(), ['access.refused failure, controllers/Upgrade (no permission)']);
 
         $this->assertIdentical(Cache::read('upgrade_test', 'default'), 'kept');
         $this->assertIdentical(Cache::read('upgrade_test', 'configuration'), 'kept');

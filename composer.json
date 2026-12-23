@@ -58,7 +58,7 @@
   "scripts-descriptions": {
       "test-db": "Load the seed data into the test database (ipeer_test unless IPEER_DB_NAME is set).",
       "test": "Load the seed data and run the unit tests: all groups and the plugin test cases, or one with -- <case|group> <name>.",
-      "analyse": "Run PHPStan on the app's PHP code (phpstan.neon); existing problems are in build/phpstan-baseline.neon.",
+      "analyse": "Run PHPStan on the app's PHP code (phpstan.neon).",
       "syntax": "Check that every PHP file and view template in app/ compiles (SimpleTest's own tests hold parse errors on purpose).",
       "check": "Run all code checks: syntax and analyse."
   },

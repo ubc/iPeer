@@ -699,9 +699,19 @@ class User extends AppModel
             unset($data[$username]);
         }
 
+        $insertedBefore = count($this->insertedIds);
         if (!empty($data) && !($this->saveAll(array_values($data)))) {
+            // The save was rolled back, so these users do not exist. Enrolling
+            // them would fail after the class list was already cleared.
+            array_splice($this->insertedIds, $insertedBefore);
             $this->errorMessage = array_merge($this->errorMessage, $this->validationErrors);
             return array('errors'=>$this->errorMessage);
+        }
+        // New staff only: a class of students would write a line each.
+        if ($role_id < $this->USER_TYPE_TA) {
+            foreach (array_slice($this->insertedIds, $insertedBefore) as $id) {
+                AuditLog::write('user.role.change', 'user ' . (int) $id, 'none', 'role ' . (int) $role_id);
+            }
         }
 
         if (!empty($updates) && !$this->saveAll($updates, array('validate' => false))) {

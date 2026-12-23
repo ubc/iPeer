@@ -95,7 +95,10 @@ class FacultiesController extends AppController {
                 foreach ($superadmins as $sa) {
                     $userfac[] = array('user_id' => $sa['RolesUser']['user_id'], 'faculty_id' => $facultyId);
                 }
-                $this->UserFaculty->saveAll($userfac);
+                $saved = $this->UserFaculty->saveAll($userfac);
+                foreach ($saved ? $userfac : [] as $member) {
+                    AuditLog::write('user.faculty.change', "user {$member['user_id']} in faculty " . (int) $facultyId, 'none', 'member');
+                }
                 $this->Session->setFlash(
                     __('Faculty added!', true), 'good');
                 $this->redirect(array('action' => 'index'));

@@ -119,7 +119,6 @@ class CaliperSurveyHooksTest extends CaliperAuthTestCase
             ),
         );
         $this->expected_survey_without_context = $this->expected_survey;
-        unset($this->expected_survey_without_context['@context']);
 
         $this->expected_survey_question_1 = array(
             'id' => 'http://test.ipeer.com/surveys/view/2/questions/3?question=true',

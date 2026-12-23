@@ -176,7 +176,6 @@ class CaliperEventRubricHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_rubric_event,
         );
         $this->expected_rubric_event_question_1_scale_without_context = $this->expected_rubric_event_question_1_scale;
-        unset($this->expected_rubric_event_question_1_scale_without_context['@context']);
         $this->expected_rubric_feedback_question_1 = array(
             'id' => 'http://test.ipeer.com/events/view/2/questions/1?feedback=true',
             'type' => 'RatingScaleQuestion',
@@ -207,7 +206,6 @@ class CaliperEventRubricHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_rubric_event,
         );
         $this->expected_rubric_event_question_2_scale_without_context = $this->expected_rubric_event_question_2_scale;
-        unset($this->expected_rubric_event_question_2_scale_without_context['@context']);
         $this->expected_rubric_feedback_question_2 = array(
             'id' => 'http://test.ipeer.com/events/view/2/questions/2?feedback=true',
             'type' => 'RatingScaleQuestion',
@@ -238,7 +236,6 @@ class CaliperEventRubricHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_rubric_event,
         );
         $this->expected_rubric_event_question_3_scale_without_context = $this->expected_rubric_event_question_3_scale;
-        unset($this->expected_rubric_event_question_3_scale_without_context['@context']);
         $this->expected_rubric_feedback_question_3 = array(
             'id' => 'http://test.ipeer.com/events/view/2/questions/3?feedback=true',
             'type' => 'RatingScaleQuestion',

@@ -262,7 +262,7 @@ class EmailtemplatesController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($template['EmailTemplate']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this email template', true));
+                $this->_refuse(__('Error: You do not have permission to edit this email template', true));
                 $this->redirect('index');
             }
         }
@@ -309,13 +309,14 @@ class EmailtemplatesController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($template['EmailTemplate']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to delete this email template', true));
+                $this->_refuse(__('Error: You do not have permission to delete this email template', true));
                 $this->redirect('index');
                 return;
             }
         }
 
         if ($this->EmailTemplate->delete($id)) {
+            AuditLog::write('template.delete', 'email template ' . (int) $id);
             $this->Session->setFlash(__('The Email Template was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Failed to delete the Email Template.', true));
@@ -359,7 +360,7 @@ class EmailtemplatesController extends AppController
 
             // creator's id be in the array of accessible user ids
             if (!(in_array($template['EmailTemplate']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to vie this email template', true));
+                $this->_refuse(__('Error: You do not have permission to vie this email template', true));
                 $this->redirect('index');
             }
         }

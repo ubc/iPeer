@@ -46,6 +46,7 @@ class UpgradeController extends Controller
         App::import('Model', 'User');
         $permission = array_filter(array('controllers', ucwords($this->params['plugin']), ucwords($this->params['controller']), $this->params['action']));
         if (!User::hasPermission(join('/', $permission))) {
+            AuditLog::failure('access.refused', 'controllers/Upgrade', 'no permission');
             $this->Session->setFlash('Error: You do not have permission to access the page.');
             $this->redirect('/home');
             return;

@@ -1,7 +1,4 @@
 # -*- mode: yaml -*- vim: set filetype=yaml:
-includes:
-    - build/phpstan-baseline.neon # problems that existed when PHPStan was added
-
 parameters:
     level: 1 # higher is stricter: https://phpstan.org/user-guide/rule-levels
     phpVersion: 80500
@@ -63,4 +60,6 @@ parameters:
         # SimpleTest makes the Mock* classes at run time with Mock::generate()
         # and Mock::generatePartial().
         - message: '#^Instantiated class Mock\w+ not found\.$#'
-          path: app/tests/*
+          paths:
+              - app/tests/*
+              - app/plugins/extended_test_case/tests/*

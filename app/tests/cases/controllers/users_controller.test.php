@@ -453,7 +453,9 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         ];
         foreach ($attempts as $expected => $attempt) {
             $this->loginAs('instructor1');
+            AuditRecorder::start();
             $this->postProfile(['first_name' => 'Changed'] + $attempt);
+            $this->assertEqual(AuditRecorder::stop(), ["password.change failure, user 2 ($expected)"]);
             $message = $this->controller->Session->read('Message.flash');
             $this->assertEqual($message['message'], $expected);
             $user = $this->storedUser(2);
@@ -469,7 +471,9 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
     {
         $this->forceSamlLogin();
         $this->loginAs('redshirt0001');
+        AuditRecorder::start();
         $this->postProfile(['first_name' => 'Edna', 'email' => 'x@example.com']);
+        $this->assertEqual(AuditRecorder::stop(), ['profile.change failure, user 5 (the profile is read-only)']);
 
         $student = $this->storedUser(5);
         $this->assertEqual($student['first_name'], 'Ed');
@@ -883,6 +887,33 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($this->facultiesOf(3), []);
     }
 
+    public function testFacultyChangesAndRefusalsAreLogged()
+    {
+        AuditRecorder::start();
+        foreach ([['2'], ['1', '2']] as $faculties) {
+            $this->postUserForm('/users/edit/3', 'root', [
+                'User' => ['id' => '3'],
+                'Role' => ['RolesUser' => ['role_id' => '3']],
+                'Faculty' => ['Faculty' => $faculties],
+            ]);
+        }
+        $this->assertEqual($this->facultiesOf(3), [1, 2]);
+        // Only students and tutors can be enrolled this way. A username of
+        // digits only is not an id.
+        foreach (['instructor2', '123456789'] as $username) {
+            unset($_SESSION['ipeerSession']);
+            $this->loginAs('instructor1');
+            $this->testAction("/users/enrol/$username/1", ['fixturize' => true]);
+        }
+
+        $this->assertEqual(AuditRecorder::stop(), [
+            'user.faculty.change success, user 3 in faculty 1: member -> none',
+            'user.faculty.change success, user 3 in faculty 1: none -> member',
+            'access.refused failure, controllers/Users/enrol/1, user 3 (no permission, or it does not exist)',
+            'access.refused failure, controllers/Users/enrol/1 (no permission, or it does not exist)',
+        ]);
+    }
+
     private function formVars(string $url, string $username): array
     {
         unset($_SESSION['ipeerSession']);
@@ -981,6 +1012,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($lines, [
             "user.role.change success, user $id: none -> role 2",
             "course.role.change success, user $id in course 1: none -> role 3",
+            "user.faculty.change success, user $id in faculty 1: none -> member",
         ]);
     }
 
@@ -1064,11 +1096,30 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
 
     public function testCanvasImportMakesTheClassMatchCanvas()
     {
+        $removed = array_diff(
+            Set::extract('/User/id', ClassRegistry::init('User')->getEnrolledStudents(1)), [5]);
+        $this->assertTrue(count($removed) > 0);
+        ClassRegistry::init('User')->updateAll(['User.record_status' => "'I'"], ['User.id' => 5]);
+        AuditRecorder::start();
         $this->importFromCanvas(['redshirt0001', 'canvasstudent'], ['instructor2']);
+        $lines = AuditRecorder::stop();
 
+        // one line for the import, not one for each student
+        $this->assertEqual($lines, ['users.import success, course 1: users from Canvas, 1 new and 2 existing']);
         $this->assertEqual($this->flashText(), 'Import successful! See below for import details.');
         $this->assertEqual($this->classList(), ['canvasstudent', 'redshirt0001']);
+        $this->assertEqual($this->storedUser(5)['record_status'], 'A');
         $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
+    }
+
+    public function testCanvasImportWithNobodyIsLoggedAsAFailure()
+    {
+        $before = $this->classList();
+        AuditRecorder::start();
+        $this->importFromCanvas([], []);
+
+        $this->assertEqual(AuditRecorder::stop(), ['users.import failure, course 1 (Canvas listed no users)']);
+        $this->assertEqual($this->classList(), $before);
     }
 
     public function testCanvasImportWithNoStudentsAddsTheStaffAndRemovesNobody()
@@ -1094,6 +1145,8 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $id = ClassRegistry::init('User')->field('id', ['User.username' => 'canvasteacher']);
         $this->assertEqual($this->roleOf($id), 3);
         $this->assertTrue($this->isInCourse('UserCourse', $id, 1));
-        $this->assertEqual($lines, ["user.role.change success, user $id: none -> role 3"]);
+        $this->assertEqual(array_values(array_filter($lines, fn($line) => str_contains($line, "user $id"))), [
+            "user.role.change success, user $id: none -> role 3",
+        ]);
     }
 }

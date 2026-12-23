@@ -454,6 +454,7 @@ class CoursesController extends AppController
                     $department = $this->Department->findAllByFacultyId(Set::extract('/UserFaculty/faculty_id', $faculty));
                     $this->CourseDepartment->insertCourses($this->Course->id, Set::extract('/Department/id', $department));
                 }
+                AuditLog::write('course.add', 'course ' . (int) $this->Course->id);
                 $this->Session->setFlash('Course created!', 'good');
                 $this->redirect('index');
                 return;
@@ -632,9 +633,8 @@ class CoursesController extends AppController
      */
     private function _logRefusedChoice(string $action): void
     {
-        CakeLog::write('warning', sprintf(
-            'Courses: refused a %s with a course, survey or student that the page does not offer. User: %s',
-            $action, User::get('id')));
+        AuditLog::failure('form.refused', "controllers/Courses/$action",
+            'a course, survey or student that the page does not offer');
     }
 
     /**
@@ -716,6 +716,9 @@ class CoursesController extends AppController
             if (!$enrol) {
                 if (!$this->User->addStudent($data['submitters'], $data['destCourses'])) {
                     $msg .= sprintf(__(' %s was unsuccessfully enrolled to %s.', true), $student, $to);
+                } else {
+                    AuditLog::write('course.role.change',
+                        'user ' . (int) $data['submitters'] . ' in course ' . (int) $data['destCourses'], 'none', 'role 5');
                 }
             }
 
@@ -726,6 +729,9 @@ class CoursesController extends AppController
                 $from = h((string) $this->Course->field('full_name'));
                 if (!$this->User->removeStudent($data['submitters'], $data['sourceCourses'])) {
                     $msg .= sprintf(__(' %s was unsuccessfully unenrolled from %s.', true), $student, $from);
+                } else {
+                    AuditLog::write('course.role.change',
+                        'user ' . (int) $data['submitters'] . ' in course ' . (int) $data['sourceCourses'], 'role 5', 'none');
                 }
             }
             $this->Session->setFlash($msg, 'good');
@@ -961,8 +967,12 @@ class CoursesController extends AppController
                 }
 
             }
-            CakeLog::write('info', sprintf('User %d %s %d students from course %d to course %d with a file',
-                User::get('id'), $move ? 'moved' : 'copied', count($success), $data['sourceCourses'], $data['destCourses']));
+            if ($success) {
+                AuditLog::write('students.import', 'course ' . (int) $data['destCourses'], new: sprintf(
+                    '%d students %s from course %d', count($success), $move ? 'moved' : 'copied', $data['sourceCourses']));
+            } else {
+                AuditLog::failure('students.import', 'course ' . (int) $data['destCourses'], 'no student in the file could be imported');
+            }
             $this->set('errors', $error);
             $this->set('success', $success);
             $this->set('courseId', $data['destCourses']);

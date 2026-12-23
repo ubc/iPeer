@@ -350,6 +350,7 @@ class GroupsController extends AppController
         }
 
         if ($this->Group->delete($groupId)) {
+            AuditLog::write('group.delete', 'group ' . (int) $groupId . ' in course ' . (int) $course['Course']['id']);
             $this->Session->setFlash(__('The group was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Group delete failed.', true));
@@ -820,10 +821,6 @@ class GroupsController extends AppController
                 $lines = Toolkit::parseCSV($uploadFile);
                 //Mass create groups
                 $this->_addGroupByImport($lines, $courseId, $update, $identifier);
-                if (!empty($lines)) {
-                    CakeLog::write('info', sprintf('User %d imported groups into course %d from a file',
-                        User::get('id'), $courseId));
-                }
                 // Delete the uploaded file
                 $this->FileUpload->removeFile($uploadFile);
             } else {
@@ -938,6 +935,12 @@ class GroupsController extends AppController
         }
 
         if ($render) {
+            if ($groupSuccess) {
+                AuditLog::write('groups.import', 'course ' . (int) $courseId, new: sprintf('%d groups with %d members from a file',
+                    count($groupSuccess), array_sum(array_map('count', $memSuccess))));
+            } else {
+                AuditLog::failure('groups.import', 'course ' . (int) $courseId, 'no group in the file could be imported');
+            }
             $this->set('groupSuccess', array_keys($groupSuccess));
             $this->set('groupFailure', $groupFailure);
             $this->set('memSuccess', $memSuccess);
@@ -1073,8 +1076,7 @@ class GroupsController extends AppController
                 $fileContent = array_merge($fileContent, $group);
             }
             $fileContent = implode("\n", $fileContent);
-            CakeLog::write('info', sprintf('User %d exported %d groups of course %d',
-                User::get('id'), count($groups), $courseId));
+            AuditLog::write('groups.export', 'course ' . (int) $courseId, new: count($groups) . ' groups');
             header('Content-Type: application/csv');
             header('Content-Disposition: attachment; filename=' .$this->params['form']['file_name']. '.csv');
             echo $fileContent;
@@ -1106,6 +1108,7 @@ class GroupsController extends AppController
         $importAllGroups = !empty($this->data['Group']['selectAllGroups']);
 
         $importResults = array('groupSuccess'=>array(), 'groupFailure'=>array());
+        $membersRemoved = false;
 
         if (isset($this->data['canvasGroup']) || $importAllGroups){
 
@@ -1181,11 +1184,14 @@ class GroupsController extends AppController
                 if ($result === false && !empty($users)) {
                     $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
                 }
-                CakeLog::write('info', sprintf('User %d imported %d users into course %d from Canvas, with its groups',
-                    User::get('id'), count($insertedIds), $courseId));
-
                 // enrol the users in this course
-                $res = $this->Course->enrolStudents($insertedIds, $courseId);
+                if ($insertedIds) {
+                    $this->Course->enrolStudents($insertedIds, $courseId);
+                    AuditLog::write('users.import', 'course ' . (int) $courseId,
+                        new: count($insertedIds) . ' users from Canvas');
+                } else {
+                    AuditLog::failure('users.import', 'course ' . (int) $courseId, 'no user from Canvas could be imported');
+                }
             }
 
             foreach( $this->data['canvasGroup'] as $groupName => $groupChecked ) {
@@ -1202,7 +1208,12 @@ class GroupsController extends AppController
 
                     // if update flag is on, empty the iPeer group first (if it exists and not already empty)
                     if ($update && isset($groupsAndUsers[$groupName]['Member']) && count($groupsAndUsers[$groupName]['Member'])) {
-                        $this->GroupsMembers->deleteAll(array('group_id' => $groupsAndUsers[$groupName]['Group']['id']));
+                        if (!$this->GroupsMembers->deleteAll(array('group_id' => $groupsAndUsers[$groupName]['Group']['id']))) {
+                            // the old members are still there, so leave this group as it is
+                            $importResults['groupFailure'][] = $groupName;
+                            continue;
+                        }
+                        $membersRemoved = true;
                         $groupsAndUsers[$groupName]['Group']['justAdded'] = true;
                         unset($groupsAndUsers[$groupName]['Member']);
                     }
@@ -1300,8 +1311,12 @@ class GroupsController extends AppController
         }
 
         $someSuccess = (!empty($importResults['groupSuccess']) || !empty($importResults['memSuccess']));
-        if ($someSuccess) {
-            CakeLog::write('info', sprintf('User %d imported groups into course %d from Canvas', User::get('id'), $courseId));
+        if ($someSuccess || $membersRemoved) {
+            AuditLog::write('groups.import', 'course ' . (int) $courseId, new: 'groups from Canvas');
+        }
+        if (!empty($importResults['groupFailure'])) {
+            AuditLog::failure('groups.import', 'course ' . (int) $courseId,
+                count($importResults['groupFailure']) . ' groups from Canvas could not be imported');
         }
         return array($groupsAndUsers, $someSuccess);
     }
@@ -1399,7 +1414,7 @@ class GroupsController extends AppController
                     // create group in canvas if necessary
                     if (!isset($groupsAndUsers[$groupName]['CanvasGroup'])) {
                         $canvasGroup = $canvasCoursesRaw[$canvasCourseId]->createGroup($this, $userId, false, $groupName, $canvasGroupCategoryId);
-                        if ($canvasGroup) {
+                        if (!empty($canvasGroup->id)) {
                             $someSuccess = true;
                             $groupsAndUsers[$groupName]['CanvasGroup'] = array('group_name'=>$groupName, 'id'=>$canvasGroup->id, 'justAdded'=>true);
                         }
@@ -1456,6 +1471,10 @@ class GroupsController extends AppController
                                         }
                                         $this->addErrorMsg('groupExport', 'userAdd', $errorMsgs);
                                     }
+                                    elseif (empty($userAdded->id)) {
+                                        // Canvas refused the request
+                                        $this->addErrorMsg('groupExport', 'userAdd', 'Error adding ' . $user['full_name'] . ' to group');
+                                    }
                                     else {
                                         $someSuccess = true;
                                         if (!isset($groupsAndUsers[$groupName]['CanvasMember'])){
@@ -1486,7 +1505,7 @@ class GroupsController extends AppController
         }
 
         if ($someSuccess) {
-            CakeLog::write('info', sprintf('User %d exported groups to Canvas course %d', User::get('id'), $canvasCourseId));
+            AuditLog::write('groups.export', 'Canvas course ' . (int) $canvasCourseId);
         }
         return array($groupsAndUsers, $canvasGroupCategory, $someSuccess);
     }

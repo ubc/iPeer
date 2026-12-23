@@ -1,5 +1,6 @@
 <?php
 App::import('Lib', 'CoursePurge');
+require_once dirname(__FILE__) . '/audit_recorder.php';
 
 /**
  * Tests for CoursePurge, the delete of old courses.
@@ -121,7 +122,11 @@ class CoursePurgeTestCase extends CakeTestCase
     {
         $course1Events = $this->countRows('events', 'course_id = 1');
 
+        AuditRecorder::start();
         $summary = $this->purge()->run($this->lastAllowedYear(), true);
+        $lines = AuditRecorder::stop();
+        sort($lines);
+        $this->assertEqual($lines, array_map(fn($id) => "course.delete success, course $id", [2, 3, 4]));
 
         $this->assertEqual(count($summary['done']), 3);
         $this->assertEqual($summary['failed'], array());

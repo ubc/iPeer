@@ -295,7 +295,7 @@ class SurveysController extends AppController
         // retrieving the requested survey
         $survey = $this->Survey->getEventSub($id);
         if (!($this->surveyAccess($survey))) {
-            $this->Session->setFlash(__('Error: You do not have permission to edit this survey', true));
+            $this->_refuse(__('Error: You do not have permission to edit this survey', true));
             $this->redirect('index');
             return;
         }
@@ -380,7 +380,7 @@ class SurveysController extends AppController
         // retrieving the requested survey
         $survey = $this->Survey->getEventSub($id);
         if (!($this->surveyAccess($survey))) {
-            $this->Session->setFlash(__('Error: You do not have permission to delete this survey', true));
+            $this->_refuse(__('Error: You do not have permission to delete this survey', true));
             $this->redirect('index');
             return;
         }
@@ -400,6 +400,7 @@ class SurveysController extends AppController
         }
 
         if ($this->Survey->delete($id)) {
+            AuditLog::write('template.delete', 'survey ' . (int) $id);
             $this->Session->setFlash(__('The survey was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Survey delete failed.', true));
@@ -423,7 +424,7 @@ class SurveysController extends AppController
         // retrieving the requested survey
         $survey = $this->Survey->getEventSub($survey_id);
         if (!($this->surveyAccess($survey))) {
-           $this->Session->setFlash(__('Error: You do not have permission to edit this survey', true));
+           $this->_refuse(__('Error: You do not have permission to edit this survey', true));
            $this->redirect('index');
            return;
         }
@@ -525,7 +526,7 @@ class SurveysController extends AppController
       // retrieving the requested survey
       $survey = $this->Survey->getEventSub($survey_id);
       if (!($this->surveyAccess($survey))) {
-         $this->Session->setFlash(__('Error: You do not have permission to edit this survey', true));
+         $this->_refuse(__('Error: You do not have permission to edit this survey', true));
          $this->redirect('index');
          return;
       }
@@ -580,7 +581,7 @@ class SurveysController extends AppController
       // retrieving the requested survey
       $survey = $this->Survey->getEventSub($survey_id);
       if (!($this->surveyAccess($survey))) {
-         $this->Session->setFlash(__('Error: You do not have permission to edit this survey', true));
+         $this->_refuse(__('Error: You do not have permission to edit this survey', true));
          $this->redirect('index');
          return;
       }

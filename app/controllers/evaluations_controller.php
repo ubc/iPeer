@@ -363,8 +363,7 @@ class EvaluationsController extends AppController
                     $this->redirect(['action' => 'export', $type, $id]);
                     return;
             }
-            CakeLog::write('info', sprintf('User %d exported the results of event %d',
-                User::get('id'), $event['Event']['id']));
+            AuditLog::write('results.export', 'event ' . (int) $event['Event']['id']);
             $this->log('Memory Usage for exporting event '.$event['Event']['title'].': '.memory_get_peak_usage(), 'debug');
         } else {
             // Set up data
@@ -570,8 +569,8 @@ class EvaluationsController extends AppController
                         $errorCount++;
                     }
                     else {
-                        CakeLog::write('info', sprintf('User %d exported the grades of event %d to Canvas',
-                            User::get('id'), $eventId));
+                        AuditLog::write('grades.export', 'event ' . (int) $eventId,
+                            new: count($grades) . ' grades to Canvas course ' . (int) $course['canvas_id']);
                         $this->set('canvasProgressId', $gradeExportProgress->id);
                     }
                 }
@@ -2021,7 +2020,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('functions/evaluation')) {
-            $this->Session->setFlash(__('Error: You do not have permission to mark events reviewed', true));
+            $this->_refuse(__('Error: You do not have permission to mark events reviewed', true));
             $this->redirect('/home');
             return;
         }
@@ -2089,7 +2088,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('functions/evaluation')) {
-            $this->Session->setFlash(__('Error: You do not have permission to release grades', true));
+            $this->_refuse(__('Error: You do not have permission to release grades', true));
             $this->redirect('/home');
             return;
         }
@@ -2215,7 +2214,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('functions/evaluation')) {
-            $this->Session->setFlash(__('Error: You do not have permission to release comments', true));
+            $this->_refuse(__('Error: You do not have permission to release comments', true));
             $this->redirect('/home');
             return;
         }
@@ -2367,7 +2366,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('functions/evaluation')) {
-            $this->Session->setFlash(__('Error: You do not have permission to change comment release statuses', true));
+            $this->_refuse(__('Error: You do not have permission to change comment release statuses', true));
             $this->redirect('/home');
             return;
         }
@@ -2428,7 +2427,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('functions/evaluation')) {
-            $this->Session->setFlash(__('Error: You do not have permission to change grade release statuses', true));
+            $this->_refuse(__('Error: You do not have permission to change grade release statuses', true));
             $this->redirect('/home');
             return;
         }
@@ -2495,7 +2494,7 @@ class EvaluationsController extends AppController
     {
         // Make sure the present user has permission
         if (!User::hasPermission('controllers/evaluations/viewevaluationresults')) {
-            $this->Session->setFlash(__('Error: You do not have permission to view submission details', true));
+            $this->_refuse(__('Error: You do not have permission to view submission details', true));
             $this->redirect('/home');
             return;
         }

@@ -133,7 +133,6 @@ class CaliperEventSurveyHooksTest extends CaliperAuthTestCase
             ),
         );
         $this->expected_survey_event_without_context = $this->expected_survey_event;
-        unset($this->expected_survey_event_without_context['@context']);
 
         $this->expected_survey_event_question_1 = array(
             'id' => 'http://test.ipeer.com/events/view/5/questions/3?question=true',
@@ -250,7 +249,6 @@ class CaliperEventSurveyHooksTest extends CaliperAuthTestCase
             ),
         );
         $this->expected_survey_without_context = $this->expected_survey;
-        unset($this->expected_survey_without_context['@context']);
 
         $this->expected_survey_question_1 = array(
             'id' => 'http://test.ipeer.com/surveys/view/2/questions/3?question=true',
