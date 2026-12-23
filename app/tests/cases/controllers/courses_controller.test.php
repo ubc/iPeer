@@ -27,6 +27,16 @@ Mock::generatePartial('CoursesController',
 class CoursesControllerTest extends ExtendedAuthTestCase
 {
     public $controller = null;
+    private ?string $expectedRedirect = null;
+
+    // testAction() rebuilds the mock, so an expectation set before it is lost.
+    public function afterLogin($controller)
+    {
+        parent::afterLogin($controller);
+        if ($this->expectedRedirect !== null) {
+            $controller->expectOnce('redirect', [$this->expectedRedirect]);
+        }
+    }
 
     public $fixtures = array(
         'app.course', 'app.role', 'app.user', 'app.group',
@@ -290,6 +300,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
             $this->controller->Auth->logout();
         }
         $this->controller = null;
+        $this->expectedRedirect = null;
         ClassRegistry::flush();
     }
 
@@ -547,11 +558,11 @@ class CoursesControllerTest extends ExtendedAuthTestCase
             ),
         );
 
+        $this->expectedRedirect = 'home/1';
         $result = $this->testAction(
             '/courses/edit/1',
             array('fixturize' => true, 'data' => $data, 'method' => 'post')
         );
-        $this->controller->expectOnce('redirect', array('index'));
 
         $courseModel = ClassRegistry::init('Course');
         $course = $courseModel->find('all', array( 'conditions' => array('course' => $data['Course']['course']), 'contain' => array('Instructor', 'Department')));
@@ -678,6 +689,22 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->assertEqual($this->linked('UserCourse', 2), $instructors);
         $this->assertEqual($this->linked('UserEnrol', 1), $students);
         $this->assertEqual(ClassRegistry::init('Course')->field('creator_id', ['Course.id' => 1]), 1);
+    }
+
+    // The course page would refuse them, which is not a refused request to log.
+    function testEditByAnInstructorWhoLeavesTheCourseGoesToTheList()
+    {
+        $this->expectedRedirect = 'index';
+        AuditRecorder::start();
+        $this->postCourse('/courses/edit/1', 'instructor1', [
+            'Course' => ['course' => 'MECH 328', 'title' => 'Changed'],
+            'Instructor' => ['Instructor' => ['3']],
+            'Department' => ['Department' => ['1']],
+        ]);
+        $this->assertEqual($this->flashText(), 'The course was updated successfully.');
+        $this->assertFalse(in_array(2, $this->linked('UserCourse', 1)));
+        $refusals = array_filter(AuditRecorder::stop(), fn($line) => str_starts_with($line, 'access.refused'));
+        $this->assertEqual($refusals, []);
     }
 
     function testRefusedCourseIsLogged()

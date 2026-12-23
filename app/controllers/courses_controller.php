@@ -514,7 +514,10 @@ class CoursesController extends AppController
             $success = $this->Course->save($save);
             if ($success) {
                 $this->Session->setFlash(__('The course was updated successfully.', true), 'good');
-                $this->redirect('index');
+                // Instructors who took themselves off the course cannot open it any more.
+                $canOpen = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'first',
+                    ['conditions' => ['Course.id' => $course['Course']['id']], 'contain' => []]);
+                $this->redirect($canOpen ? 'home/' . $course['Course']['id'] : 'index');
                 return;
             } else if (!$success) {
                 $this->Session->setFlash(__('Error: Course edits could not be saved.', true));

@@ -118,20 +118,4 @@ class FrameworkController extends AppController
         $this->set('user', $this->data);
         $this->render("userinfo");
     }*/
-
-
-    /**
-     * tutIndex
-     *
-     * @param bool $tut
-     *
-     * @access public
-     * @return void
-     */
-    function tutIndex($tut=null)
-    {
-        $this->layout = 'tutorial_pop_up';
-        $this->set('tut', $tut);
-    }
-
 }

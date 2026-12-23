@@ -1,6 +1,20 @@
 <?php
 App::import('Model', 'EvaluationRubric');
 
+// Keeps the order of each paged read.
+class PagedEvaluationRubric extends EvaluationRubric
+{
+    public $orders = [];
+
+    function find($conditions = null, $fields = [], $order = null, $recursive = null)
+    {
+        if ($conditions === 'all' && isset($fields['page'])) {
+            $this->orders[] = $fields['order'] ?? null;
+        }
+        return parent::find($conditions, $fields, $order, $recursive);
+    }
+}
+
 class EvaluationRubricTestCase extends CakeTestCase
 {
     public $name = 'EvaluationRubric';
@@ -60,6 +74,16 @@ class EvaluationRubricTestCase extends CakeTestCase
         $this->assertTrue(empty($invalidInputs1));
         $this->assertTrue(empty($invalidInputs2));
         $this->assertTrue(empty($nullInputs));
+    }
+
+    // Without an order, a row can be on two pages or on none.
+    function testPagedReadsAreSorted()
+    {
+        $model = new PagedEvaluationRubric(false, null, $this->EvaluationRubric->useDbConfig);
+        $this->assertTrue($model->getSubmittedResultsByGroupEvent(4, true));
+        $this->assertTrue($model->rubricEvalScore(2, ['EvaluationRubric.event_id' => 2]));
+        $this->assertEqual($model->orders, ['EvaluationRubric.id', 'EvaluationRubric.id']);
+        ClassRegistry::addObject('EvaluationRubric', $this->EvaluationRubric);
     }
 
     function testGetResultsByEvaluatee()

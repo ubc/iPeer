@@ -25,3 +25,10 @@ test('/index.php still runs the app', async ({ request }) => {
   // is the app that answers, not the 404 of the rule above.
   expect([200, 302]).toContain(response.status());
 });
+
+test('an unknown action asks for a login first', async ({ request }) => {
+  const response = await request.get('/courses/nosuchaction', { maxRedirects: 0 });
+
+  expect(response.status()).toBe(302);
+  expect(response.headers()['location']).toMatch(/\/login$/);
+});

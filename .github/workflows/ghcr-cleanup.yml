@@ -26,7 +26,7 @@ concurrency:
 
 env:
   MAIN_BRANCH: master
-  MAIN_DAYS: "365"
+  MAIN_DAYS: "730"
   BRANCH_DAYS: "90"
   UNTAGGED_DAYS: "90"
   KEEP_RECENT_MAIN: "20"

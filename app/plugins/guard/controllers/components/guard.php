@@ -147,16 +147,9 @@ class GuardComponent extends AuthComponent {
             return true;
         }
 
-        $methods = array_flip($controller->methods);
+        // An action that does not exist needs a login too, before the startup
+        // of the other components.
         $action = strtolower($controller->params['action']);
-        $isMissingAction = (
-            $controller->scaffold === false &&
-            !isset($methods[$action])
-        );
-
-        if ($isMissingAction) {
-            return true;
-        }
 
         if (!$this->__setDefaults()) {
             return false;

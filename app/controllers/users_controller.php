@@ -1842,9 +1842,8 @@ class UsersController extends AppController
             $updated = $updated && $this->_updateTablesWithUserId($updated, $primaryAccount, $secondaryAccount);
             $updated = $updated && $this->User->delete($secondaryAccount); // delete secondaryAccount
 
-            if ($updated) {
+            if ($updated && $this->User->commit()) {
                 $this->Session->setFlash(__('The two accounts have successfully merged.', true), 'good');
-                $this->User->commit();
                 AuditLog::write('user.merge', "user $secondaryAccount into user $primaryAccount");
             } else {
                 $this->Session->setFlash(__('Error: The two accounts could not be merged.', true));

@@ -21,5 +21,6 @@ class LibsGroupTest extends TestSuite
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'audit_log');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'xml_load');
         TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'names_in_templates');
+        TestManager::addTestFile($this, APP_TEST_CASES . DS . 'libs' . DS . 'dispatcher_uri');
     }
 }

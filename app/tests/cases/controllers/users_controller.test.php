@@ -1,4 +1,5 @@
 <?php
+App::import('Model', 'User');
 App::import('Controller', 'Users');
 App::import('Lib', 'ExtendedAuthTestCase');
 require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
@@ -7,6 +8,15 @@ Mock::generatePartial('UsersController',
     'MockUsersController',
     // _renewSession sets a cookie, which fails after the test output starts.
     array('isAuthorized', 'render', 'redirect', '_stop', 'header', '_renewSession'));
+
+// A User model whose transactions cannot be committed.
+class CommitFailsUser extends User
+{
+    public function commit()
+    {
+        return false;
+    }
+}
 
 class UsersControllerTestCase extends ExtendedAuthTestCase
 {
@@ -31,6 +41,8 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         'app.email_template',
     );
 
+    private bool $commitFails = false;
+
     public function startCase()
     {
         echo "Start Users controller test.\n";
@@ -54,6 +66,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
 
     public function endTest($method)
     {
+        $this->commitFails = false;
         putenv('SAML_SETTINGS'); // clear any SAML flags at the end of any test
         putenv('FORCE_SAML_LOGIN');
         if (isset($this->controller->Auth)) {
@@ -66,6 +79,14 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
     public function getController()
     {
         return $this->controller;
+    }
+
+    public function afterLogin($controller)
+    {
+        parent::afterLogin($controller);
+        if ($this->commitFails) {
+            $controller->User = new CommitFailsUser(false, null, $controller->User->useDbConfig);
+        }
     }
 
     /**
@@ -147,6 +168,21 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $secondary = $userModel->find('first', array('conditions' => array('User.id' => 13)));
         $this->assertFalse($secondary, 'Secondary account should have been deleted after merge.');
         $this->assertEqual(AuditRecorder::stop(), ['user.merge success, user 13 into user 9']);
+    }
+
+    public function testMergeThatCannotBeCommittedIsNotReportedAsMerged()
+    {
+        $this->commitFails = true;
+        AuditRecorder::start();
+        $this->testAction('/users/merge', [
+            'fixturize' => true,
+            'method' => 'post',
+            'data' => ['User' => ['primaryAccount' => '9', 'secondaryAccount' => '13']],
+        ]);
+
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $this->assertEqual($this->flashText(), 'Error: The two accounts could not be merged.');
+        $this->assertTrue(ClassRegistry::init('User')->find('count', ['conditions' => ['User.id' => 13]]));
     }
 
     /**
@@ -916,6 +952,20 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
             "user.role.change success, user $id: none -> role 5",
             "course.role.change success, user $id in course 1: none -> role 5",
             'user.role.change failure, new user (Error: You do not have permission to give this role.)',
+        ]);
+    }
+
+    public function testAddOfATutorIsLogged()
+    {
+        AuditRecorder::start();
+        $this->postUserForm('/users/add/1', 'instructor1', $this->newUser([], '4', ['1']));
+        $lines = AuditRecorder::stop();
+
+        $id = ClassRegistry::init('User')->field('id', ['User.username' => 'newuser']);
+        $this->assertTrue($this->isInCourse('UserTutor', $id, 1));
+        $this->assertEqual($lines, [
+            "user.role.change success, user $id: none -> role 4",
+            "course.role.change success, user $id in course 1: none -> role 4",
         ]);
     }
 
