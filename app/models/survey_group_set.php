@@ -104,8 +104,8 @@ class SurveyGroupSet extends AppModel
                         unset($survey_group['SurveyGroupMember']);
                     }
 
-                    if (!$result = $SurveyGroup->saveAll($survey_group, array('validate' => $validate,
-                        'atomic' => false))) {
+                    if (!$SurveyGroup->saveAll($survey_group, array('validate' => $validate))) {
+                        $result = false;
                         break;
                     }
                     $groupNum++;

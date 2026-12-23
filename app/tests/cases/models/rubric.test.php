@@ -91,7 +91,6 @@ class RubricTestCase extends CakeTestCase
         $model = new CommitFailsRubric(false, null, $this->Rubric->useDbConfig);
         $this->assertFalse($model->saveAllWithCriteriaComment($this->setUpRubricsArray()));
         $this->assertFalse($model->find('count', ['conditions' => ['Rubric.id' => 50]]));
-        ClassRegistry::addObject('Rubric', $this->Rubric);
     }
 
     function testAfterFind()

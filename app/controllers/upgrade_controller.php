@@ -32,7 +32,8 @@ class UpgradeController extends Controller
         } elseif (IS_INSTALLED) {
             // 2.x upgrade
             $sysp = ClassRegistry::init('SysParameter');
-            if (null == $sysp->get('system.version', null)) {
+            // not get(), which may return a cached version from another database
+            if (!$sysp->findParameter('system.version')) {
                 $this->_clearCaches();
                 return;
             }
