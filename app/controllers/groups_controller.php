@@ -350,6 +350,7 @@ class GroupsController extends AppController
         }
 
         if ($this->Group->delete($groupId)) {
+            AuditLog::write('group.delete', 'group ' . (int) $groupId . ' in course ' . (int) $course['Course']['id']);
             $this->Session->setFlash(__('The group was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Group delete failed.', true));
@@ -820,10 +821,6 @@ class GroupsController extends AppController
                 $lines = Toolkit::parseCSV($uploadFile);
                 //Mass create groups
                 $this->_addGroupByImport($lines, $courseId, $update, $identifier);
-                if (!empty($lines)) {
-                    CakeLog::write('info', sprintf('User %d imported groups into course %d from a file',
-                        User::get('id'), $courseId));
-                }
                 // Delete the uploaded file
                 $this->FileUpload->removeFile($uploadFile);
             } else {
@@ -938,6 +935,12 @@ class GroupsController extends AppController
         }
 
         if ($render) {
+            if ($groupSuccess) {
+                AuditLog::write('groups.import', 'course ' . (int) $courseId, new: sprintf('%d groups with %d members from a file',
+                    count($groupSuccess), array_sum(array_map('count', $memSuccess))));
+            } else {
+                AuditLog::failure('groups.import', 'course ' . (int) $courseId, 'no group in the file could be imported');
+            }
             $this->set('groupSuccess', array_keys($groupSuccess));
             $this->set('groupFailure', $groupFailure);
             $this->set('memSuccess', $memSuccess);
@@ -1073,8 +1076,7 @@ class GroupsController extends AppController
                 $fileContent = array_merge($fileContent, $group);
             }
             $fileContent = implode("\n", $fileContent);
-            CakeLog::write('info', sprintf('User %d exported %d groups of course %d',
-                User::get('id'), count($groups), $courseId));
+            AuditLog::write('groups.export', 'course ' . (int) $courseId, new: count($groups) . ' groups');
             header('Content-Type: application/csv');
             header('Content-Disposition: attachment; filename=' .$this->params['form']['file_name']. '.csv');
             echo $fileContent;
@@ -1181,11 +1183,17 @@ class GroupsController extends AppController
                 if ($result === false && !empty($users)) {
                     $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
                 }
-                CakeLog::write('info', sprintf('User %d imported %d users into course %d from Canvas, with its groups',
-                    User::get('id'), count($insertedIds), $courseId));
+                if ($insertedIds) {
+                    AuditLog::write('users.import', 'course ' . (int) $courseId,
+                        new: count($insertedIds) . ' users from Canvas, with its groups');
+                } else {
+                    AuditLog::failure('users.import', 'course ' . (int) $courseId, 'no user from Canvas could be imported');
+                }
 
                 // enrol the users in this course
+                $rolesBefore = $this->Course->getMemberRoles($courseId);
                 $res = $this->Course->enrolStudents($insertedIds, $courseId);
+                $this->Course->logRoleChanges($courseId, $rolesBefore);
             }
 
             foreach( $this->data['canvasGroup'] as $groupName => $groupChecked ) {
@@ -1301,7 +1309,7 @@ class GroupsController extends AppController
 
         $someSuccess = (!empty($importResults['groupSuccess']) || !empty($importResults['memSuccess']));
         if ($someSuccess) {
-            CakeLog::write('info', sprintf('User %d imported groups into course %d from Canvas', User::get('id'), $courseId));
+            AuditLog::write('groups.import', 'course ' . (int) $courseId, new: 'groups from Canvas');
         }
         return array($groupsAndUsers, $someSuccess);
     }
@@ -1486,7 +1494,7 @@ class GroupsController extends AppController
         }
 
         if ($someSuccess) {
-            CakeLog::write('info', sprintf('User %d exported groups to Canvas course %d', User::get('id'), $canvasCourseId));
+            AuditLog::write('groups.export', 'Canvas course ' . (int) $canvasCourseId);
         }
         return array($groupsAndUsers, $canvasGroupCategory, $someSuccess);
     }

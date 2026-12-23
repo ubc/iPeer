@@ -192,7 +192,7 @@ class EmailerController extends AppController
         //for checking if the user can email to class with $id
         if ('C' == $type && !User::hasPermission('functions/email/allcourses')) {
             if (!in_array($id, array_keys($courseList))) {
-                $this->Session->setFlash(__('Error: You do not have permission to write emails to this course', true));
+                $this->_refuse(__('Error: You do not have permission to write emails to this course', true));
                 $this->redirect('index');
             }
         // for checking if the user can email to group with $id
@@ -200,7 +200,7 @@ class EmailerController extends AppController
             // check if they have access to group with $id
             $group = $this->Group->findById($id);
             if (!in_array($group['Course']['id'], array_keys($courseList))) {
-                $this->Session->setFlash(__('Error: You do not have permission to write emails to this group', true));
+                $this->_refuse(__('Error: You do not have permission to write emails to this group', true));
                 $this->redirect('index');
             }
         }
@@ -288,7 +288,7 @@ class EmailerController extends AppController
             // they have access to the course
             if (!(in_array($email['EmailSchedule']['creator_id'], $instructorIds) ||
                 in_array($email['EmailSchedule']['course_id'], $courseIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to cancel this email schedule', true));
+                $this->_refuse(__('Error: You do not have permission to cancel this email schedule', true));
                 $this->redirect('index');
             }
         }
@@ -336,7 +336,7 @@ class EmailerController extends AppController
             // they have access to the course
             if (!(in_array($email['EmailSchedule']['creator_id'], $instructorIds) ||
                 in_array($email['EmailSchedule']['course_id'], $courseIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to view this email schedule', true));
+                $this->_refuse(__('Error: You do not have permission to view this email schedule', true));
                 $this->redirect('index');
             }
         }

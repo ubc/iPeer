@@ -153,7 +153,6 @@ class CaliperEventSimpleEvaluationHooksTest extends CaliperAuthTestCase
             ),
         );
         $this->expected_simple_evaluation_event_question_scale_without_context = $this->expected_simple_evaluation_event_question_scale;
-        unset($this->expected_simple_evaluation_event_question_scale_without_context['@context']);
         $this->expected_simple_evaluation_feedback_question = array(
             'id' => 'http://test.ipeer.com/events/view/1/questions/1?feedback=true',
             'type' => 'RatingScaleQuestion',

@@ -33,6 +33,21 @@ class FacultiesControllerTestCase extends ExtendedAuthTestCase {
         'app.mixeval_question_desc', 'app.mixeval'
     );
 
+    private bool $membersFailToSave = false;
+
+    public function afterLogin($controller)
+    {
+        parent::afterLogin($controller);
+        if ($this->membersFailToSave) {
+            $controller->UserFaculty = new class {
+                public function saveAll()
+                {
+                    return false;
+                }
+            };
+        }
+    }
+
     function startCase() {
         echo "Start Faculties controller test.\n";
         $this->defaultLogin = array(
@@ -48,6 +63,7 @@ class FacultiesControllerTestCase extends ExtendedAuthTestCase {
 
     function startTest($method) {
         echo $method.TEST_LB;
+        $this->membersFailToSave = false;
         $this->controller = new MockFacultiesController();
     }
 
@@ -153,11 +169,22 @@ class FacultiesControllerTestCase extends ExtendedAuthTestCase {
         $this->testAction("/faculties/edit/$id", ['fixturize' => true, 'method' => 'post',
             'data' => ['Faculty' => ['id' => $id, 'name' => 'Audit Faculty 2']]]);
         $this->testAction("/faculties/delete/$id", ['fixturize' => true]);
+        // Every super admin joins a new faculty.
         $this->assertEqual(AuditRecorder::stop(), [
             "faculty.change success, faculty $id: added",
+            "user.faculty.change success, user 1 in faculty $id: none -> member",
             "faculty.change success, faculty $id: edited",
             "faculty.change success, faculty $id: deleted",
         ]);
+    }
+
+    function testMembersThatWereNotSavedAreNotLogged() {
+        $this->membersFailToSave = true;
+        AuditRecorder::start();
+        $this->testAction('/faculties/add', ['fixturize' => true, 'method' => 'post', 'data' => ['Faculty' => ['name' => 'Audit Faculty']]]);
+        $id = (int) ClassRegistry::init('Faculty')->field('id', ['name' => 'Audit Faculty']);
+        $this->assertFalse(ClassRegistry::init('UserFaculty')->hasAny(['faculty_id' => $id]));
+        $this->assertEqual(AuditRecorder::stop(), ["faculty.change success, faculty $id: added"]);
     }
 
     function testDelete() {

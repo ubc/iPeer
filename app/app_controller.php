@@ -132,13 +132,7 @@ class AppController extends Controller
             // The login page sends a logged-in user home itself.
             $isLoginPage = join('/', $permission) === 'controllers/Guard/Guard/login';
             if (!$isLoginPage && !User::hasPermission(join('/', $permission))) {
-                // no text from the URL: an action that is not a method is (unknown)
-                $loggingAction = (string) ($this->params['action'] ?? '');
-                if (!preg_match('/^\w+$/', $loggingAction) || !method_exists($this, $loggingAction)) {
-                    $loggingAction = '(unknown)';
-                }
-                AuditLog::failure('access.refused', join('/', array_filter(array('controllers',
-                    ucwords($this->params['plugin']), ucwords($this->params['controller']), $loggingAction))), 'no permission');
+                AuditLog::failure('access.refused', $this->_auditPage(), 'no permission');
                 $supportEmail = getenv('IPEER_SUPPORT_EMAIL');
                 if (empty($supportEmail)) {
                     $supportEmail = $this->SysParameter->get('display.contact_info');
@@ -188,6 +182,45 @@ class AppController extends Controller
         $this->set('maintenanceNotice', $maintenanceNotice);
 
         parent::beforeFilter();
+    }
+
+    /**
+     * Actions whose first URL argument is a username, not an id, such as
+     * /users/enrol/<username>/<course id>. A username can be all digits, so it
+     * would look like an id in an audit line.
+     */
+    private const ACTIONS_WITH_USERNAME_IN_URL = ['users/enrol', 'users/readd'];
+
+    /**
+     * The page of this request for an audit line, such as
+     * controllers/Rubrics/edit/5. No text from the URL: an action that is not
+     * a method is (unknown), and only the numeric ids are kept.
+     */
+    private function _auditPage(): string
+    {
+        $action = (string) ($this->params['action'] ?? '');
+        if (!preg_match('/^\w+$/', $action) || !method_exists($this, $action)) {
+            $action = '(unknown)';
+        }
+        $args = $this->params['pass'] ?? [];
+        $startsWithUsername = in_array(strtolower("$this->name/$action"), self::ACTIONS_WITH_USERNAME_IN_URL);
+        if ($startsWithUsername) {
+            array_shift($args);
+        }
+        $ids = array_filter($args, fn($id) => ctype_digit((string) $id));
+        return implode('/', array_filter(['controllers', ucwords((string) ($this->params['plugin'] ?? '')),
+            ucwords((string) ($this->params['controller'] ?? '')), $action, ...$ids], fn($part) => $part !== ''));
+    }
+
+    /**
+     * Show the user why a request is refused, and log it.
+     *
+     * @param string $message the message for the user
+     */
+    protected function _refuse(string $message): void
+    {
+        AuditLog::failure('access.refused', $this->_auditPage(), 'no permission');
+        $this->Session->setFlash($message);
     }
 
     /**

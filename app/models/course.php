@@ -733,6 +733,56 @@ class Course extends AppModel
     }
 
     /**
+     * The roles of the people in a course, for logRoleChanges().
+     *
+     * @param mixed $courseId course id
+     *
+     * @return string[]|null by user id, such as 'role 5'; null when a query failed
+     */
+    function getMemberRoles($courseId): ?array
+    {
+        $roles = [];
+        foreach (['UserCourse' => 3, 'UserTutor' => 4, 'UserEnrol' => 5] as $model => $role) {
+            // find('list') would hide a failed query behind an empty list
+            $members = ClassRegistry::init($model)->find('all', [
+                'conditions' => ["$model.course_id" => $courseId],
+                'fields' => ["$model.user_id"],
+                'recursive' => -1,
+            ]);
+            if (!is_array($members)) {
+                return null;
+            }
+            foreach (array_unique(array_column(array_column($members, $model), 'user_id')) as $userId) {
+                $roles[$userId][] = "role $role";
+            }
+        }
+        return array_map(fn($userRoles) => implode(', ', $userRoles), $roles);
+    }
+
+    /**
+     * Write an audit line for each person whose role in a course changed.
+     *
+     * @param mixed         $courseId course id
+     * @param string[]|null $before   getMemberRoles() from before the change
+     */
+    function logRoleChanges($courseId, ?array $before): void
+    {
+        $after = $this->getMemberRoles($courseId);
+        if ($before === null || $after === null) {
+            CakeLog::write('warning', 'Role changes in course ' . (int) $courseId .
+                ' are not in the audit log: the members could not be read');
+            return;
+        }
+        foreach (array_keys($before + $after) as $userId) {
+            $old = $before[$userId] ?? 'none';
+            $new = $after[$userId] ?? 'none';
+            if ($old !== $new) {
+                AuditLog::write('course.role.change', "user $userId in course " . (int) $courseId, $old, $new);
+            }
+        }
+    }
+
+    /**
      * Get list of users enrolled in a course
      *
      * @param mixed $course_id

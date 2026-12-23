@@ -1,6 +1,7 @@
 <?php
 /* User Test cases generated on: 2012-07-12 16:56:56 : 1342137416*/
 App::import('Model', 'User');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 class UserTestCase extends CakeTestCase {
     var $fixtures = array(
@@ -585,7 +586,10 @@ class UserTestCase extends CakeTestCase {
         $this->User->updateAll(['User.record_status' => "'I'"], ['User.username' => 'redshirt0001']);
         $password = $this->User->field('password', ['username' => 'redshirt0001']);
 
+        AuditRecorder::start();
         $this->User->addUserByArray([$this->importRow('redshirt0001')], true);
+        $this->User->addUserByArray([$this->importRow('redshirt0001')], true);
+        $this->assertEqual(AuditRecorder::stop(), ['user.reactivate success, user 5']);
 
         $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => ['Role']]);
         $this->assertEqual($after['User']['password'], $password);

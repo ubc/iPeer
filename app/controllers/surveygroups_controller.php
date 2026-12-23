@@ -376,6 +376,7 @@ class SurveyGroupsController extends AppController
         }
 
         if ($this->SurveyGroupSet->delete($group_set_id)) {
+            AuditLog::write('group.delete', 'survey group set ' . (int) $group_set_id);
             $this->Session->setFlash(__('The group set was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Failed to delete group set.', true));
@@ -582,8 +583,7 @@ class SurveyGroupsController extends AppController
             $members = array_merge(array(implode(',', $header)),
                 $this->ExportCsv->buildSurveyGroupSet($groups, $fields, $group_no));
             $members = implode("\n", $members);
-            CakeLog::write('info', sprintf('User %d exported survey group set %d of course %d',
-                User::get('id'), $groupSetId, $courseId));
+            AuditLog::write('groups.export', 'survey group set ' . (int) $groupSetId . ' of course ' . (int) $courseId);
             header('Content-Type: application/csv');
             header('Content-Disposition: attachment; filename=' .$this->data['SurveyGroup']['file_name']. '.csv');
             echo $members;

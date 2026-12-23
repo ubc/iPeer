@@ -213,6 +213,7 @@ class CoursePurge
             return $result;
         }
         $result['status'] = 'deleted';
+        AuditLog::write('course.delete', 'course ' . (int) $id);
         CakeLog::write('info', sprintf(
             'Course purge: deleted course %d (%s), closed %s, last activity %s', $id, $result['course'], $closed, $last
         ));

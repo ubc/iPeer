@@ -9,6 +9,7 @@
  */
 
 App::import('Controller', 'Simpleevaluations');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 App::import('Lib', 'ExtendedAuthTestCase');
 
 // mock instead of needing to create a new controller for every test
@@ -100,8 +101,24 @@ class SimpleevaluationsControllerTest extends ExtendedAuthTestCase {
     function testCopy(){
     }
 
-    //TODO test redirect
-    function testDelete(){
+    function testDeleteAndItsRefusalAreLogged() {
+        $model = ClassRegistry::init('SimpleEvaluation');
+        $model->create();
+        $model->save(['SimpleEvaluation' => ['name' => 'Audit template', 'description' => '', 'point_per_member' => 100, 'creator_id' => 1]]);
+        $id = (int) $model->id;
+
+        AuditRecorder::start();
+        $this->login = ['User' => ['username' => 'instructor2', 'password' => md5('ipeeripeer')]];
+        $this->testAction("/simpleevaluations/delete/$id", ['fixturize' => true]);
+        $this->assertTrue($model->hasAny(['id' => $id]));
+        $this->login = $this->defaultLogin;
+        $this->testAction("/simpleevaluations/delete/$id", ['fixturize' => true]);
+        $this->assertFalse($model->hasAny(['id' => $id]));
+
+        $this->assertEqual(AuditRecorder::stop(), [
+            "access.refused failure, controllers/Simpleevaluations/delete/$id (no permission)",
+            "template.delete success, simple evaluation $id",
+        ]);
     }
 
 }

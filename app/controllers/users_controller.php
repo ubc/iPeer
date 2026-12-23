@@ -222,7 +222,7 @@ class UsersController extends AppController
     {
         // The same permission as the user list page
         if (!User::hasPermission('functions/user/index')) {
-            $this->Session->setFlash('You do not have permission to view users.');
+            $this->_refuse('You do not have permission to view users.');
             $this->redirect('/home');
             return;
         }
@@ -254,7 +254,7 @@ class UsersController extends AppController
     {
         // to filter out students and tutors
         if (!User::hasPermission('functions/user/index')) {
-            $this->Session->setFlash('You do not have permission to view users.');
+            $this->_refuse('You do not have permission to view users.');
             $this->redirect('/home');
         }
 
@@ -383,7 +383,7 @@ class UsersController extends AppController
     function view($id = null)
     {
         if (!User::hasPermission('functions/user')) {
-            $this->Session->setFlash(__('Error: You do not have permission to view users', true));
+            $this->_refuse(__('Error: You do not have permission to view users', true));
             $this->redirect('/home');
         }
 
@@ -394,7 +394,7 @@ class UsersController extends AppController
 
         $role = $this->User->getRoleName($id);
         if (!User::hasPermission('functions/user/'.$role)) {
-            $this->Session->setFlash(__('Error: You do not have permission to view this user', true));
+            $this->_refuse(__('Error: You do not have permission to view this user', true));
             $this->redirect($this->referer());
         }
 
@@ -415,7 +415,7 @@ class UsersController extends AppController
             }
 
             if (!in_array($id, $accessibleUsers)) {
-                $this->Session->setFlash(__('Error: You do not have permission to view this user', true));
+                $this->_refuse(__('Error: You do not have permission to view this user', true));
                 $this->redirect($this->referer());
             }
         }
@@ -550,6 +550,24 @@ class UsersController extends AppController
     }
 
     /**
+     * Write an audit line for each faculty that a user was added to or
+     * removed from.
+     *
+     * @param mixed $userId user id
+     * @param array $before _facultyIds() from before the change
+     */
+    private function _logFacultyChanges($userId, array $before): void
+    {
+        $after = $this->_facultyIds($userId);
+        foreach (array_unique(array_diff($before, $after)) as $id) {
+            AuditLog::write('user.faculty.change', 'user ' . (int) $userId . " in faculty $id", 'member', 'none');
+        }
+        foreach (array_unique(array_diff($after, $before)) as $id) {
+            AuditLog::write('user.faculty.change', 'user ' . (int) $userId . " in faculty $id", 'none', 'member');
+        }
+    }
+
+    /**
      * The options of the faculty field. Super admins choose from all
      * faculties. Faculty admins choose from their own, and only for a user who
      * has no faculty yet. The form has no faculty field when this is empty.
@@ -673,7 +691,7 @@ class UsersController extends AppController
     public function add($courseId = null)
     {
         if (!User::hasPermission('functions/user')) {
-            $this->Session->setFlash(__('Error: You do not have permission to add users', true));
+            $this->_refuse(__('Error: You do not have permission to add users', true));
             $this->redirect('/home');
         }
 
@@ -730,6 +748,7 @@ class UsersController extends AppController
                     }
                     $this->UserFaculty->saveAll($userfac);
                 }
+                $this->_logFacultyChanges($this->User->id, []);
                 // Success!
                 $message = "User successfully created!
                     <br>Password: <b>$password</b><br>";
@@ -790,11 +809,11 @@ class UsersController extends AppController
 
         $roleId = $this->User->getRoleId($this->Auth->user('id'));
         $user = $this->User->getByUsername($username);
-        $userRole = $user['Role']['0']['RolesUser']['role_id'];
+        $userRole = $user['Role']['0']['RolesUser']['role_id'] ?? null;
         $enrolled = array_merge(Set::extract('/Tutor/id', $user), Set::extract('/Enrolment/id', $user));
 
         if ($userRole <= $roleId || !in_array($userRole, array(4, 5))) {
-            $this->Session->setFlash(__('Error: You do not have permission to enrol this user.', true));
+            $this->_refuse(__('Error: You do not have permission to enrol this user.', true));
             $this->redirect('/courses/home/'.$courseId);
             return;
         } else if (in_array($courseId, $enrolled)) {
@@ -844,7 +863,7 @@ class UsersController extends AppController
         $url .= $courseId ? '/goToClassList/'.$courseId : '';
 
         if ($roleId != 1 && ($userRole <= $roleId || !in_array($userRole, array(3, 4, 5)))) {
-            $this->Session->setFlash(__('Error: You do not have permission to readd this user.', true));
+            $this->_refuse(__('Error: You do not have permission to readd this user.', true));
             $this->redirect($url);
             return;
         }
@@ -884,13 +903,13 @@ class UsersController extends AppController
         }
 
         if (!User::hasPermission('functions/user')) {
-            $this->Session->setFlash(__('Error: You do not have permission to edit users.', true));
+            $this->_refuse(__('Error: You do not have permission to edit users.', true));
             $this->redirect('/home');
             return;
         }
 
         if (!User::hasPermission('functions/user/'.$role, 'update')) {
-            $this->Session->setFlash(__('Error: You do not have permission to edit this user.', true));
+            $this->_refuse(__('Error: You do not have permission to edit this user.', true));
             if (is_null($courseId)) {
                 $this->redirect('index');
             } else {
@@ -918,7 +937,7 @@ class UsersController extends AppController
             }
 
             if (!in_array($userId, $accessibleUsers)) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this user', true));
+                $this->_refuse(__('Error: You do not have permission to edit this user', true));
                 if (is_null($courseId)) {
                     $this->redirect('index');
                 } else {
@@ -929,7 +948,7 @@ class UsersController extends AppController
         } elseif (!User::hasPermission('functions/superadmin')
             && in_array($role, ['admin', 'instructor'], true)
             && !array_intersect($this->_facultyIds(User::get('id')), $this->_facultyIds($userId))) {
-            $this->Session->setFlash(__('Error: You do not have permission to edit this user', true));
+            $this->_refuse(__('Error: You do not have permission to edit this user', true));
             $this->redirect(is_null($courseId) ? 'index' : 'goToClassList/'.$courseId);
             return;
         }
@@ -1053,6 +1072,7 @@ class UsersController extends AppController
                 }
             }
 
+            $facultiesBefore = $this->_facultyIds($userId);
             // Now we actually attempt to save the data
             if ($valid && $this->User->save($save)) {
                 if ($roleId !== $currentRole) {
@@ -1065,6 +1085,7 @@ class UsersController extends AppController
                             $oldRole ? "role $oldRole" : 'none', (int) $newRole ? 'role ' . (int) $newRole : 'none');
                     }
                 }
+                $this->_logFacultyChanges($userId, $facultiesBefore);
                 // Success!
                 $this->Session->setFlash(__('User successfully updated!', true), 'good');
                 // course id given - assume an instructor
@@ -1128,7 +1149,7 @@ class UsersController extends AppController
 
         if (!empty($this->data)) {
             if (!$canEdit) {
-                CakeLog::write('warning', "Profile edit refused for user $id: the profile is read-only");
+                AuditLog::failure('profile.change', "user $id", 'the profile is read-only');
                 $this->Session->setFlash(__('You cannot change your profile.', true));
                 $this->redirect('editProfile');
                 return;
@@ -1174,7 +1195,7 @@ class UsersController extends AppController
         if ($passwordAllowed && is_string($newPassword) && $newPassword !== '') {
             $error = $this->_checkNewPassword($id, $posted);
             if ($error !== null) {
-                CakeLog::write('login', "Password change refused for user $id: $error");
+                AuditLog::failure('password.change', "user $id", $error);
                 $this->Session->setFlash($error);
                 $this->redirect('editProfile');
                 return false;
@@ -1202,7 +1223,6 @@ class UsersController extends AppController
             User::store($this->Auth->user());
         }
         if (isset($fields['password'])) {
-            CakeLog::write('login', "User $id changed their password");
             AuditLog::write('password.change', 'user ' . (int) $id);
             $this->_renewSession();
         }
@@ -1280,14 +1300,14 @@ class UsersController extends AppController
         $role = $this->User->getRoleName($id);
 
         if (!User::hasPermission('functions/user')) {
-            $this->Session->setFlash('Error: You do not have permission to delete users');
+            $this->_refuse('Error: You do not have permission to delete users');
             $this->redirect('/home');
         }
 
         // check if current user has permission to delete this user
         // in case of the being deleted user has higher level role
         if (!User::hasPermission('functions/user/'.$role, 'delete')) {
-            $this->Session->setFlash('Error: You do not have permission to delete this user');
+            $this->_refuse('Error: You do not have permission to delete this user');
             if (is_null($courseId)) {
                 $this->redirect('index');
             } else {
@@ -1312,7 +1332,7 @@ class UsersController extends AppController
             }
 
             if (!in_array($id, $accessibleUsers)) {
-                $this->Session->setFlash(__('Error: You do not have permission to delete this user', true));
+                $this->_refuse(__('Error: You do not have permission to delete this user', true));
                 if (is_null($courseId)) {
                     $this->redirect('index');
                 } else {
@@ -1739,6 +1759,8 @@ class UsersController extends AppController
                 $this->Session->setFlash("Import successful! See below for import details.", 'good');
             }
 
+            $rolesBefore = $courseId ? $this->Course->getMemberRoles($courseId) : [];
+
             // Only after the import worked, so an error removes nobody.
             if ($courseId && !empty($this->data['User']['update_class']) && !$noCanvasStudents) {
                 $this->User->removeOldStudents($usernames, $courseId);
@@ -1760,9 +1782,6 @@ class UsersController extends AppController
                 $combinedInstructorIds = array_merge(
                     $insertedInstructorIds,
                     Set::extract('/User/id', $resultInstructors['updated_users']));
-                foreach ($insertedInstructorIds as $id) {
-                    AuditLog::write('user.role.change', "user $id", 'none', 'role ' . $this->User->USER_TYPE_INSTRUCTOR);
-                }
                 foreach ($combinedInstructorIds as $user_id_instructor) {
                     if ($this->User->getRoleName($user_id_instructor) === 'instructor') {
                         // only add as instructor if system role is instructor
@@ -1776,8 +1795,11 @@ class UsersController extends AppController
                 }
             }
 
-            CakeLog::write('info', sprintf('User %d imported users into course %s from %s: %d new, %d existing',
-                User::get('id'), $courseId ?? 'none', $importFrom === 'canvas' ? 'Canvas' : 'a file',
+            if ($courseId) {
+                $this->Course->logRoleChanges($courseId, $rolesBefore);
+            }
+            AuditLog::write('users.import', $courseId ? 'course ' . (int) $courseId : 'no course', new: sprintf(
+                'users from %s, %d new and %d existing', $importFrom === 'canvas' ? 'Canvas' : 'a file',
                 count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
                 count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
 
@@ -1963,7 +1985,7 @@ class UsersController extends AppController
     private function _checkResetPasswordPermission($userId, $courseId)
     {
         if (!User::hasPermission('functions/user')) {
-            $this->Session->setFlash(__('Error: You do not have permission to reset passwords', true));
+            $this->_refuse(__('Error: You do not have permission to reset passwords', true));
             $this->redirect('/home');
         }
 
@@ -1976,7 +1998,7 @@ class UsersController extends AppController
 
         $role = $this->User->getRoleName($userId);
         if (!User::hasPermission('functions/user/'.$role)) {
-            $this->Session->setFlash(__('Error: You do not have permission to reset the password for this user.', true));
+            $this->_refuse(__('Error: You do not have permission to reset the password for this user.', true));
             if (is_null($courseId)) {
                 $this->redirect('index');
             } else {
@@ -2001,7 +2023,7 @@ class UsersController extends AppController
             }
 
             if (!in_array($userId, $accessibleUsers)) {
-                $this->Session->setFlash(__('Error: You do not have permission to reset the password for this user', true));
+                $this->_refuse(__('Error: You do not have permission to reset the password for this user', true));
                 if (is_null($courseId)) {
                     $this->redirect('index');
                 } else {

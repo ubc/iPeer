@@ -10,6 +10,7 @@
 
 App::import('Lib', 'ExtendedAuthTestCase');
 App::import('Controller', 'Groups');
+require_once dirname(__FILE__) . '/../libs/audit_recorder.php';
 
 // mock instead of needing to create a new controller for every test
 Mock::generatePartial('GroupsController',
@@ -345,10 +346,12 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
     }
 
     function testDelete() {
+        AuditRecorder::start();
         $this->testAction(
             '/groups/delete/1',
             array('fixturize' => true, 'method' => 'get')
         );
+        $this->assertEqual(AuditRecorder::stop(), ['group.delete success, group 1 in course 1']);
         $this->controller->expectOnce('redirect', array('index/1'));
 
         $model = ClassRegistry::init('Group');
@@ -396,6 +399,17 @@ class GroupsControllerTest extends ExtendedAuthTestCase {
     }
 
     function testImport() {
+    }
+
+    function testFileImportIsLoggedWithItsResult() {
+        $this->testAction('/groups/index/1', ['return' => 'vars']);
+        AuditRecorder::start();
+        $this->controller->_addGroupByImport([['redshirt0001', 'Audit group'], ['nobody', 'Audit group']], 1, false, 'username');
+        $this->controller->_addGroupByImport([['only one column']], 1, false, 'username');
+        $this->assertEqual(AuditRecorder::stop(), [
+            'groups.import success, course 1: 1 groups with 1 members from a file',
+            'groups.import failure, course 1 (no group in the file could be imported)',
+        ]);
     }
 
     function testImportUpdateRemovesMemberFromThatGroupOnly() {

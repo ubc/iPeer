@@ -174,7 +174,6 @@ class CaliperEventMixevalHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_mixeval_event,
         );
         $this->expected_mixeval_event_question_1_scale_without_context = $this->expected_mixeval_event_question_1_scale;
-        unset($this->expected_mixeval_event_question_1_scale_without_context['@context']);
         $this->expected_mixeval_feedback_question_1 = array(
             'id' => 'http://test.ipeer.com/events/view/3/questions/1?feedback=true',
             'type' => 'RatingScaleQuestion',
@@ -205,7 +204,6 @@ class CaliperEventMixevalHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_mixeval_event,
         );
         $this->expected_mixeval_event_question_2_scale_without_context = $this->expected_mixeval_event_question_2_scale;
-        unset($this->expected_mixeval_event_question_2_scale_without_context['@context']);
         $this->expected_mixeval_feedback_question_2 = array(
             'id' => 'http://test.ipeer.com/events/view/3/questions/2?feedback=true',
             'type' => 'RatingScaleQuestion',
@@ -236,7 +234,6 @@ class CaliperEventMixevalHooksTest extends CaliperAuthTestCase
             'isPartOf' => $this->expected_mixeval_event,
         );
         $this->expected_mixeval_event_question_3_scale_without_context = $this->expected_mixeval_event_question_3_scale;
-        unset($this->expected_mixeval_event_question_3_scale_without_context['@context']);
         $this->expected_mixeval_feedback_question_3 = array(
             'id' => 'http://test.ipeer.com/events/view/3/questions/3?feedback=true',
             'type' => 'RatingScaleQuestion',
@@ -603,6 +600,7 @@ class CaliperEventMixevalHooksTest extends CaliperAuthTestCase
                 foreach($this->questions as $i => $question) {
                     $question_id = $question['id'];
                     $expected_mixeval_event_question = $this->expected_mixeval_event_questions[$i];
+                    $generated = array();
 
                     if (in_array($question_id, array(1, 2, 3))) {
                         $generated = array(

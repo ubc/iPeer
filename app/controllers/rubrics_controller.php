@@ -249,7 +249,7 @@ class RubricsController extends AppController
 
             // creator's id must be in the array of accessible user ids
             if (!(in_array($eval['Rubric']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to view this rubric', true));
+                $this->_refuse(__('Error: You do not have permission to view this rubric', true));
                 $this->redirect('index');
                 return;
             }
@@ -350,7 +350,7 @@ class RubricsController extends AppController
             }
 
             if (!(in_array($eval['Rubric']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to edit this rubric', true));
+                $this->_refuse(__('Error: You do not have permission to edit this rubric', true));
                 $this->redirect('index');
                 return;
             }
@@ -457,7 +457,7 @@ class RubricsController extends AppController
 
             // creator id must be in the array of accessible user ids
             if (!(in_array($eval['Rubric']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to copy this rubric', true));
+                $this->_refuse(__('Error: You do not have permission to copy this rubric', true));
                 $this->redirect('index');
                 return;
             }
@@ -511,7 +511,7 @@ class RubricsController extends AppController
 
             // creator id must be in the array of accessible user ids
             if (!(in_array($eval['Rubric']['creator_id'], $instructorIds))) {
-                $this->Session->setFlash(__('Error: You do not have permission to delete this rubric', true));
+                $this->_refuse(__('Error: You do not have permission to delete this rubric', true));
                 $this->redirect('index');
                 return;
             }
@@ -523,6 +523,7 @@ class RubricsController extends AppController
                 'error');
         } else {
             if ($this->Rubric->delete($id, true)) {
+                AuditLog::write('template.delete', 'rubric ' . (int) $id);
                 $this->Session->setFlash(__('The rubric was deleted successfully.', true), 'good');
             }
         }

@@ -454,6 +454,8 @@ class CoursesController extends AppController
                     $department = $this->Department->findAllByFacultyId(Set::extract('/UserFaculty/faculty_id', $faculty));
                     $this->CourseDepartment->insertCourses($this->Course->id, Set::extract('/Department/id', $department));
                 }
+                AuditLog::write('course.add', 'course ' . (int) $this->Course->id);
+                $this->Course->logRoleChanges($this->Course->id, []);
                 $this->Session->setFlash('Course created!', 'good');
                 $this->redirect('index');
                 return;
@@ -511,8 +513,10 @@ class CoursesController extends AppController
                 $save['Department']['Department'],
                 array_diff(Set::extract('/Department/id', $course), array_keys($this->viewVars['departments']))
             );
+            $rolesBefore = $this->Course->getMemberRoles($course['Course']['id']);
             $success = $this->Course->save($save);
             if ($success) {
+                $this->Course->logRoleChanges($course['Course']['id'], $rolesBefore);
                 $this->Session->setFlash(__('The course was updated successfully.', true), 'good');
                 // Instructors who took themselves off the course cannot open it any more.
                 $canOpen = $this->Course->getAccessibleCourses(User::get('id'), User::getCourseFilterPermission(), 'first',
@@ -632,9 +636,8 @@ class CoursesController extends AppController
      */
     private function _logRefusedChoice(string $action): void
     {
-        CakeLog::write('warning', sprintf(
-            'Courses: refused a %s with a course, survey or student that the page does not offer. User: %s',
-            $action, User::get('id')));
+        AuditLog::failure('form.refused', "controllers/Courses/$action",
+            'a course, survey or student that the page does not offer');
     }
 
     /**
@@ -711,6 +714,8 @@ class CoursesController extends AppController
                 return;
             }
 
+            $destRoles = $this->Course->getMemberRoles($data['destCourses']);
+            $sourceRoles = $this->Course->getMemberRoles($data['sourceCourses']);
             // if student is not enrolled in destination course - enrol them
             $enrol = $this->Course->getAccessibleCourseById($data['destCourses'], $data['submitters'], Course::FILTER_PERMISSION_ENROLLED);
             if (!$enrol) {
@@ -728,6 +733,8 @@ class CoursesController extends AppController
                     $msg .= sprintf(__(' %s was unsuccessfully unenrolled from %s.', true), $student, $from);
                 }
             }
+            $this->Course->logRoleChanges($data['destCourses'], $destRoles);
+            $this->Course->logRoleChanges($data['sourceCourses'], $sourceRoles);
             $this->Session->setFlash($msg, 'good');
         }
         // clear data when user is redirected back to this page
@@ -898,6 +905,8 @@ class CoursesController extends AppController
                         'EvaluationSubmission.event_id' => $eventIds)));
                 $submission = Set::combine($sub, '{n}.EvaluationSubmission.id', '{n}.EvaluationSubmission', '{n}.EvaluationSubmission.submitter_id');
             }
+            $destRoles = $this->Course->getMemberRoles($data['destCourses']);
+            $sourceRoles = $this->Course->getMemberRoles($data['sourceCourses']);
             // enrol student
             foreach ($users as $user) {
                 $sub = null;
@@ -961,8 +970,10 @@ class CoursesController extends AppController
                 }
 
             }
-            CakeLog::write('info', sprintf('User %d %s %d students from course %d to course %d with a file',
-                User::get('id'), $move ? 'moved' : 'copied', count($success), $data['sourceCourses'], $data['destCourses']));
+            $this->Course->logRoleChanges($data['destCourses'], $destRoles);
+            $this->Course->logRoleChanges($data['sourceCourses'], $sourceRoles);
+            AuditLog::write('students.import', 'course ' . (int) $data['destCourses'], new: sprintf(
+                '%d students %s from course %d', count($success), $move ? 'moved' : 'copied', $data['sourceCourses']));
             $this->set('errors', $error);
             $this->set('success', $success);
             $this->set('courseId', $data['destCourses']);
@@ -1004,6 +1015,8 @@ class CoursesController extends AppController
             $this->redirect('index');
         }
 
+        $isChange = !empty($this->data['Course']['enroll_by_canvas']) || !empty($this->data['Course']['unenroll']);
+        $rolesBefore = $isChange ? $this->Course->getMemberRoles($courseId) : null;
         // if selected students to enroll
         if (!empty($this->data['Course']['enroll_by_canvas'])) {
             $this->Course->enrolStudents($this->data['Course']['enroll_by_canvas'],
@@ -1013,6 +1026,9 @@ class CoursesController extends AppController
         if (!empty($this->data['Course']['unenroll'])) {
             $this->Course->unenrolStudents($this->data['Course']['unenroll'],
                 $courseId);
+        }
+        if ($isChange) {
+            $this->Course->logRoleChanges($courseId, $rolesBefore);
         }
 
         $course = $this->Course->getCourseWithEnrolmentById($courseId);

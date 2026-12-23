@@ -100,7 +100,7 @@ class EvaluationRubricTestCase extends CakeTestCase
         $nullInput = $this->EvaluationRubric->getResultsByEvaluatee(null, null);
         $this->assertTrue(empty($invalidInputs));
         $this->assertTrue(empty($invalidInputs1));
-        $this->assertTrue(empty($nullInputs));
+        $this->assertTrue(empty($nullInput));
     }
 
     function testGetResultsDetailByEvaluatee()

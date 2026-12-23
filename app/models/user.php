@@ -691,17 +691,21 @@ class User extends AppModel
             }
             $existings[$key] = ['User' => $account];
 
-            if (!$isStaff) {
-                $this->readdUser($e['User']['id']);
+            if (!$isStaff && $this->readdUser($e['User']['id']) && $e['User']['record_status'] === 'I') {
+                AuditLog::write('user.reactivate', 'user ' . (int) $e['User']['id']);
             }
 
             // remove the existings from the data array
             unset($data[$username]);
         }
 
+        $insertedBefore = count($this->insertedIds);
         if (!empty($data) && !($this->saveAll(array_values($data)))) {
             $this->errorMessage = array_merge($this->errorMessage, $this->validationErrors);
             return array('errors'=>$this->errorMessage);
+        }
+        foreach (array_slice($this->insertedIds, $insertedBefore) as $id) {
+            AuditLog::write('user.role.change', 'user ' . (int) $id, 'none', 'role ' . (int) $role_id);
         }
 
         if (!empty($updates) && !$this->saveAll($updates, array('validate' => false))) {
