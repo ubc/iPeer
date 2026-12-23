@@ -111,12 +111,13 @@ class SimpleevaluationsControllerTest extends ExtendedAuthTestCase {
         $this->login = ['User' => ['username' => 'instructor2', 'password' => md5('ipeeripeer')]];
         $this->testAction("/simpleevaluations/delete/$id", ['fixturize' => true]);
         $this->assertTrue($model->hasAny(['id' => $id]));
+        unset($_SESSION['ipeerSession']);
         $this->login = $this->defaultLogin;
         $this->testAction("/simpleevaluations/delete/$id", ['fixturize' => true]);
         $this->assertFalse($model->hasAny(['id' => $id]));
 
         $this->assertEqual(AuditRecorder::stop(), [
-            "access.refused failure, controllers/Simpleevaluations/delete/$id (no permission)",
+            "access.refused failure, controllers/Simpleevaluations/delete/$id (no permission, or it does not exist)",
             "template.delete success, simple evaluation $id",
         ]);
     }

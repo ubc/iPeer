@@ -204,12 +204,14 @@ class CoursePurge
             CakeLog::write('error', sprintf(
                 'Course purge: course %d delete threw at %s:%d: %s', $id, $e->getFile(), $e->getLine(), $result['reason']
             ));
+            AuditLog::failure('course.delete', 'course ' . (int) $id, 'an error stopped the delete, see the error log');
             return $result;
         }
         if ($exists) {
             $result['status'] = 'failed';
             $result['reason'] = 'the course is still there';
             CakeLog::write('error', sprintf('Course purge: course %d not deleted: %s', $id, $result['reason']));
+            AuditLog::failure('course.delete', 'course ' . (int) $id, $result['reason']);
             return $result;
         }
         $result['status'] = 'deleted';

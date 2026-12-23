@@ -194,20 +194,21 @@ class AppController extends Controller
     /**
      * The page of this request for an audit line, such as
      * controllers/Rubrics/edit/5. No text from the URL: an action that is not
-     * a method is (unknown), and only the numeric ids are kept.
+     * a method is (unknown) and has no arguments, and only numeric ids are kept.
      */
     private function _auditPage(): string
     {
         $action = (string) ($this->params['action'] ?? '');
+        $args = $this->params['pass'] ?? [];
         if (!preg_match('/^\w+$/', $action) || !method_exists($this, $action)) {
             $action = '(unknown)';
+            $args = [];
         }
-        $args = $this->params['pass'] ?? [];
         $startsWithUsername = in_array(strtolower("$this->name/$action"), self::ACTIONS_WITH_USERNAME_IN_URL);
         if ($startsWithUsername) {
             array_shift($args);
         }
-        $ids = array_filter($args, fn($id) => ctype_digit((string) $id));
+        $ids = array_filter($args, fn($id) => preg_match('/^\d{1,10}$/D', (string) $id));
         return implode('/', array_filter(['controllers', ucwords((string) ($this->params['plugin'] ?? '')),
             ucwords((string) ($this->params['controller'] ?? '')), $action, ...$ids], fn($part) => $part !== ''));
     }
@@ -216,10 +217,13 @@ class AppController extends Controller
      * Show the user why a request is refused, and log it.
      *
      * @param string $message the message for the user
+     * @param mixed  $userId  the user that the request is about, when the URL
+     *                        has a username instead of an id
      */
-    protected function _refuse(string $message): void
+    protected function _refuse(string $message, $userId = null): void
     {
-        AuditLog::failure('access.refused', $this->_auditPage(), 'no permission');
+        AuditLog::failure('access.refused', $this->_auditPage() . ($userId ? ', user ' . (int) $userId : ''),
+            'no permission, or it does not exist');
         $this->Session->setFlash($message);
     }
 

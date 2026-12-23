@@ -453,7 +453,9 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         ];
         foreach ($attempts as $expected => $attempt) {
             $this->loginAs('instructor1');
+            AuditRecorder::start();
             $this->postProfile(['first_name' => 'Changed'] + $attempt);
+            $this->assertEqual(AuditRecorder::stop(), ["password.change failure, user 2 ($expected)"]);
             $message = $this->controller->Session->read('Message.flash');
             $this->assertEqual($message['message'], $expected);
             $user = $this->storedUser(2);
@@ -469,7 +471,9 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
     {
         $this->forceSamlLogin();
         $this->loginAs('redshirt0001');
+        AuditRecorder::start();
         $this->postProfile(['first_name' => 'Edna', 'email' => 'x@example.com']);
+        $this->assertEqual(AuditRecorder::stop(), ['profile.change failure, user 5 (the profile is read-only)']);
 
         $student = $this->storedUser(5);
         $this->assertEqual($student['first_name'], 'Ed');
@@ -894,17 +898,19 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
             ]);
         }
         $this->assertEqual($this->facultiesOf(3), [1, 2]);
-        // Only students and tutors can be enrolled this way.
-        $this->loginAs('instructor1');
-        $this->testAction('/users/enrol/instructor2/1', ['fixturize' => true]);
-        // A username of digits only is not an id.
-        $this->testAction('/users/enrol/123456789/1', ['fixturize' => true]);
+        // Only students and tutors can be enrolled this way. A username of
+        // digits only is not an id.
+        foreach (['instructor2', '123456789'] as $username) {
+            unset($_SESSION['ipeerSession']);
+            $this->loginAs('instructor1');
+            $this->testAction("/users/enrol/$username/1", ['fixturize' => true]);
+        }
 
         $this->assertEqual(AuditRecorder::stop(), [
             'user.faculty.change success, user 3 in faculty 1: member -> none',
             'user.faculty.change success, user 3 in faculty 1: none -> member',
-            'access.refused failure, controllers/Users/enrol/1 (no permission)',
-            'access.refused failure, controllers/Users/enrol/1 (no permission)',
+            'access.refused failure, controllers/Users/enrol/1, user 3 (no permission, or it does not exist)',
+            'access.refused failure, controllers/Users/enrol/1 (no permission, or it does not exist)',
         ]);
     }
 

@@ -1108,6 +1108,7 @@ class GroupsController extends AppController
         $importAllGroups = !empty($this->data['Group']['selectAllGroups']);
 
         $importResults = array('groupSuccess'=>array(), 'groupFailure'=>array());
+        $membersRemoved = false;
 
         if (isset($this->data['canvasGroup']) || $importAllGroups){
 
@@ -1183,17 +1184,16 @@ class GroupsController extends AppController
                 if ($result === false && !empty($users)) {
                     $this->addErrorMsg('groupImport', 'userAdd', __('Some users could not be saved.', true));
                 }
+                // enrol the users in this course
                 if ($insertedIds) {
+                    $rolesBefore = $this->Course->getMemberRoles($courseId);
+                    $this->Course->enrolStudents($insertedIds, $courseId);
+                    $this->Course->logRoleChanges($courseId, $rolesBefore);
                     AuditLog::write('users.import', 'course ' . (int) $courseId,
-                        new: count($insertedIds) . ' users from Canvas, with its groups');
+                        new: count($insertedIds) . ' users from Canvas');
                 } else {
                     AuditLog::failure('users.import', 'course ' . (int) $courseId, 'no user from Canvas could be imported');
                 }
-
-                // enrol the users in this course
-                $rolesBefore = $this->Course->getMemberRoles($courseId);
-                $res = $this->Course->enrolStudents($insertedIds, $courseId);
-                $this->Course->logRoleChanges($courseId, $rolesBefore);
             }
 
             foreach( $this->data['canvasGroup'] as $groupName => $groupChecked ) {
@@ -1211,6 +1211,7 @@ class GroupsController extends AppController
                     // if update flag is on, empty the iPeer group first (if it exists and not already empty)
                     if ($update && isset($groupsAndUsers[$groupName]['Member']) && count($groupsAndUsers[$groupName]['Member'])) {
                         $this->GroupsMembers->deleteAll(array('group_id' => $groupsAndUsers[$groupName]['Group']['id']));
+                        $membersRemoved = true;
                         $groupsAndUsers[$groupName]['Group']['justAdded'] = true;
                         unset($groupsAndUsers[$groupName]['Member']);
                     }
@@ -1308,7 +1309,7 @@ class GroupsController extends AppController
         }
 
         $someSuccess = (!empty($importResults['groupSuccess']) || !empty($importResults['memSuccess']));
-        if ($someSuccess) {
+        if ($someSuccess || $membersRemoved) {
             AuditLog::write('groups.import', 'course ' . (int) $courseId, new: 'groups from Canvas');
         }
         return array($groupsAndUsers, $someSuccess);
@@ -1407,7 +1408,7 @@ class GroupsController extends AppController
                     // create group in canvas if necessary
                     if (!isset($groupsAndUsers[$groupName]['CanvasGroup'])) {
                         $canvasGroup = $canvasCoursesRaw[$canvasCourseId]->createGroup($this, $userId, false, $groupName, $canvasGroupCategoryId);
-                        if ($canvasGroup) {
+                        if (!empty($canvasGroup->id)) {
                             $someSuccess = true;
                             $groupsAndUsers[$groupName]['CanvasGroup'] = array('group_name'=>$groupName, 'id'=>$canvasGroup->id, 'justAdded'=>true);
                         }
@@ -1463,6 +1464,10 @@ class GroupsController extends AppController
                                             $errorMsgs .= ': ' . $userAdded->errors->group_id[0]->message;
                                         }
                                         $this->addErrorMsg('groupExport', 'userAdd', $errorMsgs);
+                                    }
+                                    elseif (empty($userAdded->id)) {
+                                        // Canvas refused the request
+                                        $this->addErrorMsg('groupExport', 'userAdd', 'Error adding ' . $user['full_name'] . ' to group');
                                     }
                                     else {
                                         $someSuccess = true;

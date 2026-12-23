@@ -543,22 +543,38 @@ class UsersController extends AppController
      */
     private function _facultyIds($userId): array
     {
-        return array_values($this->UserFaculty->find('list', [
+        return $this->_readFacultyIds($userId) ?? [];
+    }
+
+    /**
+     * The same, but null when the query failed, so that a failed read is not
+     * logged as a change.
+     */
+    private function _readFacultyIds($userId): ?array
+    {
+        $rows = $this->UserFaculty->find('all', [
             'conditions' => ['UserFaculty.user_id' => $userId],
-            'fields' => ['UserFaculty.id', 'UserFaculty.faculty_id'],
-        ]));
+            'fields' => ['UserFaculty.faculty_id'],
+            'recursive' => -1,
+        ]);
+        return is_array($rows) ? array_column(array_column($rows, 'UserFaculty'), 'faculty_id') : null;
     }
 
     /**
      * Write an audit line for each faculty that a user was added to or
      * removed from.
      *
-     * @param mixed $userId user id
-     * @param array $before _facultyIds() from before the change
+     * @param mixed      $userId user id
+     * @param array|null $before _readFacultyIds() from before the change
      */
-    private function _logFacultyChanges($userId, array $before): void
+    private function _logFacultyChanges($userId, ?array $before): void
     {
-        $after = $this->_facultyIds($userId);
+        $after = $this->_readFacultyIds($userId);
+        if ($before === null || $after === null) {
+            CakeLog::write('warning', 'Faculty changes of user ' . (int) $userId .
+                ' are not in the audit log: the faculties could not be read');
+            return;
+        }
         foreach (array_unique(array_diff($before, $after)) as $id) {
             AuditLog::write('user.faculty.change', 'user ' . (int) $userId . " in faculty $id", 'member', 'none');
         }
@@ -813,7 +829,7 @@ class UsersController extends AppController
         $enrolled = array_merge(Set::extract('/Tutor/id', $user), Set::extract('/Enrolment/id', $user));
 
         if ($userRole <= $roleId || !in_array($userRole, array(4, 5))) {
-            $this->_refuse(__('Error: You do not have permission to enrol this user.', true));
+            $this->_refuse(__('Error: You do not have permission to enrol this user.', true), $user['User']['id'] ?? null);
             $this->redirect('/courses/home/'.$courseId);
             return;
         } else if (in_array($courseId, $enrolled)) {
@@ -858,17 +874,17 @@ class UsersController extends AppController
     {
         $roleId = $this->User->getRoleId($this->Auth->user('id'));
         $user = $this->User->getByUsername($username);
-        $userRole = $user['Role']['0']['RolesUser']['role_id'];
+        $userRole = $user['Role']['0']['RolesUser']['role_id'] ?? null;
         $url = '/users';
         $url .= $courseId ? '/goToClassList/'.$courseId : '';
 
         if ($roleId != 1 && ($userRole <= $roleId || !in_array($userRole, array(3, 4, 5)))) {
-            $this->_refuse(__('Error: You do not have permission to readd this user.', true));
+            $this->_refuse(__('Error: You do not have permission to readd this user.', true), $user['User']['id'] ?? null);
             $this->redirect($url);
             return;
         }
 
-        if ($this->User->readdUser($user['User']['id'])) {
+        if ($user && $this->User->readdUser($user['User']['id'])) {
             AuditLog::write('user.reactivate', 'user ' . (int) $user['User']['id']);
             $this->Session->setFlash(__('User is successfully readded.', true), 'good');
         } else {
@@ -1072,7 +1088,7 @@ class UsersController extends AppController
                 }
             }
 
-            $facultiesBefore = $this->_facultyIds($userId);
+            $facultiesBefore = $this->_readFacultyIds($userId);
             // Now we actually attempt to save the data
             if ($valid && $this->User->save($save)) {
                 if ($roleId !== $currentRole) {
@@ -1705,6 +1721,7 @@ class UsersController extends AppController
             // A Canvas course can have staff and no students yet. An empty list can
             // also mean that the request failed, so then no students are removed.
             $noCanvasStudents = $importFrom === 'canvas' && empty($users);
+            $importTarget = $courseId ? 'course ' . (int) $courseId : 'no course';
 
             // add the users to the database and save new user IDs
             $result = $noCanvasStudents
@@ -1750,6 +1767,7 @@ class UsersController extends AppController
                                          "<p>If you continue having issues with the import, please " .
                                          "<a href='mailto:" . $supportEmail . "?subject=Problem using " .
                                          "iPeer user import feature'>contact support</a>.</p>");
+                AuditLog::failure('users.import', $importTarget, 'some or all users could not be saved');
                 return;
             }
             elseif ($noCanvasStudents) {
@@ -1798,7 +1816,7 @@ class UsersController extends AppController
             if ($courseId) {
                 $this->Course->logRoleChanges($courseId, $rolesBefore);
             }
-            AuditLog::write('users.import', $courseId ? 'course ' . (int) $courseId : 'no course', new: sprintf(
+            AuditLog::write('users.import', $importTarget, new: sprintf(
                 'users from %s, %d new and %d existing', $importFrom === 'canvas' ? 'Canvas' : 'a file',
                 count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
                 count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));

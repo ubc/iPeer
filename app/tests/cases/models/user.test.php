@@ -598,6 +598,29 @@ class UserTestCase extends CakeTestCase {
         $this->assertEqual(Set::extract('/Role/id', $after), [5]);
     }
 
+    // The database refuses the second user, so neither is saved. The caller
+    // enrols the ids in insertedIds, so the first one must not stay there.
+    function testAddUserByArrayForgetsUsersOfAFailedSave() {
+        $tooLong = $this->importRow('importedsecond');
+        $tooLong[User::IMPORT_STUDENT_NO] = str_repeat('9', 40);
+        $this->User->insertedIds = [5];
+
+        User::getInstance(['User' => ['id' => 1]]);
+        AuditRecorder::start();
+        $this->expectError(new PatternExpectation('/student_no/'));
+        try {
+            $result = $this->User->addUserByArray([$this->importRow('importedfirst'), $tooLong], true);
+        } finally {
+            User::forgetInstance();
+        }
+
+        $this->assertTrue(isset($result['errors']));
+        $this->assertFalse($this->User->hasAny(['username' => ['importedfirst', 'importedsecond']]));
+        $this->assertEqual($this->User->insertedIds, [5]);
+        $this->assertEqual(AuditRecorder::stop(), []);
+        $this->User->insertedIds = [];
+    }
+
     // One import with a new user and an existing student.
     function testAddUserByArraySetsThePasswordOfNewUsersOnly() {
         // A new account records who created it: root, as for an import by root.

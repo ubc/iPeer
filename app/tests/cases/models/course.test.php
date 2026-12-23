@@ -326,6 +326,8 @@ class CourseTestCase extends CakeTestCase {
         $this->Course->logRoleChanges(1, null);
         $this->Course->logRoleChanges(1, $before);
         $this->assertEqual(AuditRecorder::stop(), []);
+        $this->assertEqual(AuditRecorder::warnings(), array_fill(0, 2,
+            'Role changes in course 1 are not in the audit log: the members could not be read'));
     }
 
     function testGetAccessibleCourses()

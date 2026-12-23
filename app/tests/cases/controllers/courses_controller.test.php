@@ -28,6 +28,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
 {
     public $controller = null;
     private ?string $expectedRedirect = null;
+    private ?string $uploadedFile = null;
 
     // testAction() rebuilds the mock, so an expectation set before it is lost.
     public function afterLogin($controller)
@@ -35,6 +36,29 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         parent::afterLogin($controller);
         if ($this->expectedRedirect !== null) {
             $controller->expectOnce('redirect', [$this->expectedRedirect]);
+        }
+        if ($this->uploadedFile !== null) {
+            $controller->FileUpload = new class($this->uploadedFile) {
+                public bool $success = true;
+                public string $uploadDir;
+                public string $finalFile;
+
+                public function __construct(string $file)
+                {
+                    $this->uploadDir = dirname($file);
+                    $this->finalFile = basename($file);
+                }
+
+                public function removeFile(string $file): void
+                {
+                    unlink($file);
+                }
+
+                // the settings of beforeFilter()
+                public function __call($name, $args)
+                {
+                }
+            };
         }
     }
 
@@ -735,7 +759,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
     function testRefusedPermissionNamesOnlyActionsThatExist()
     {
         $lines = [];
-        foreach (['index', 'nosuchaction', 'index<b>'] as $action) {
+        foreach (['index', 'nosuchaction/123456789', 'index<b>'] as $action) {
             $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
             AuditRecorder::start();
             try {
@@ -1088,6 +1112,29 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         ]);
     }
 
+    function testFileImportLogsItsResultAndTheRoleChanges()
+    {
+        ClassRegistry::init('UserEnrol')->deleteAll(['UserEnrol.user_id' => 7, 'UserEnrol.course_id' => 2]);
+        AuditRecorder::start();
+        foreach (['redshirt0003', 'nobody'] as $username) {
+            $this->uploadedFile = tempnam(sys_get_temp_dir(), 'import');
+            file_put_contents($this->uploadedFile, "$username\n");
+            $this->controller = new MockCoursesController();
+            $this->testAction('/courses/import', [
+                'fixturize' => true, 'method' => 'post',
+                'data' => ['Course' => ['action' => 1, 'sourceCourses' => 1, 'destCourses' => 2, 'identifiers' => 'username']],
+            ]);
+        }
+        $this->uploadedFile = null;
+
+        $this->assertEqual(AuditRecorder::stop(), [
+            'course.role.change success, user 7 in course 2: none -> role 5',
+            'course.role.change success, user 7 in course 1: role 5 -> none',
+            'students.import success, course 2: 1 students moved from course 1',
+            'students.import failure, course 2 (no student in the file could be imported)',
+        ]);
+    }
+
     // Each case changes one field of the valid move above, so each check is
     // reached on its own.
     function testMoveRefusesASurveyOrStudentThatThePageDoesNotOffer()
@@ -1109,10 +1156,14 @@ class CoursesControllerTest extends ExtendedAuthTestCase
             'no destination course' => ['destCourses' => null],
         ] as $case => $change) {
             $this->controller = new MockCoursesController();
+            AuditRecorder::start();
             $this->testAction('/courses/move', [
                 'fixturize' => true, 'method' => 'post',
                 'data' => ['Course' => $change + $valid],
             ]);
+            $this->assertEqual(AuditRecorder::stop(), [
+                'form.refused failure, controllers/Courses/move (a course, survey or student that the page does not offer)',
+            ], $case);
 
             $message = $this->controller->Session->read('Message.flash');
             $this->assertEqual($message['message'], 'Error: Choose the courses, surveys and student from the lists.', $case);

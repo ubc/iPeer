@@ -376,7 +376,7 @@ class SurveyGroupsController extends AppController
         }
 
         if ($this->SurveyGroupSet->delete($group_set_id)) {
-            AuditLog::write('group.delete', 'survey group set ' . (int) $group_set_id);
+            AuditLog::write('group.delete', 'survey group set ' . (int) $group_set_id . ' in course ' . (int) $event['Event']['course_id']);
             $this->Session->setFlash(__('The group set was deleted successfully.', true), 'good');
         } else {
             $this->Session->setFlash(__('Failed to delete group set.', true));

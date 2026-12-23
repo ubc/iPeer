@@ -972,8 +972,12 @@ class CoursesController extends AppController
             }
             $this->Course->logRoleChanges($data['destCourses'], $destRoles);
             $this->Course->logRoleChanges($data['sourceCourses'], $sourceRoles);
-            AuditLog::write('students.import', 'course ' . (int) $data['destCourses'], new: sprintf(
-                '%d students %s from course %d', count($success), $move ? 'moved' : 'copied', $data['sourceCourses']));
+            if ($success) {
+                AuditLog::write('students.import', 'course ' . (int) $data['destCourses'], new: sprintf(
+                    '%d students %s from course %d', count($success), $move ? 'moved' : 'copied', $data['sourceCourses']));
+            } else {
+                AuditLog::failure('students.import', 'course ' . (int) $data['destCourses'], 'no student in the file could be imported');
+            }
             $this->set('errors', $error);
             $this->set('success', $success);
             $this->set('courseId', $data['destCourses']);

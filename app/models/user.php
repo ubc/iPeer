@@ -701,6 +701,9 @@ class User extends AppModel
 
         $insertedBefore = count($this->insertedIds);
         if (!empty($data) && !($this->saveAll(array_values($data)))) {
+            // The save was rolled back, so these users do not exist. Enrolling
+            // them would fail after the class list was already cleared.
+            array_splice($this->insertedIds, $insertedBefore);
             $this->errorMessage = array_merge($this->errorMessage, $this->validationErrors);
             return array('errors'=>$this->errorMessage);
         }
