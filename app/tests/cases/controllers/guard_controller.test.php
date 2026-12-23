@@ -52,8 +52,9 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
         return $this->controller;
     }
 
-    // No authentication needed — we are testing the unauthenticated login page
-    function login($controller) { return true; }
+    // No authentication needed — we are testing the unauthenticated login
+    // page — unless a test sets $this->login.
+    function login($controller) { return $this->login ? parent::login($controller) : true; }
     function afterLogin($controller) {}
 
     function testForceSamlLoginBlocksDefaultloginBypass() {
@@ -105,6 +106,16 @@ class GuardControllerTestCase extends ExtendedAuthTestCase {
         $lines = $this->postLogin('redshirt0001', 'wrongpassword');
         $this->assertFalse((bool) $this->controller->Auth->user());
         $this->assertEqual($lines, ['login failure, user 5 (wrong password or unknown username)']);
+    }
+
+    // The login page is not a page the student is refused: it sends them home.
+    function testLoggedInStudentOpeningTheLoginPageGoesHome() {
+        $this->login = ['User' => ['username' => 'redshirt0001', 'password' => md5('ipeeripeer')]];
+        AuditRecorder::start();
+        $this->testAction('/login', ['method' => 'get', 'return' => 'vars']);
+        $this->assertEqual(AuditRecorder::stop(), []);
+        // only the login page's own redirect home, not a refusal first
+        $this->controller->expectOnce('redirect');
     }
 
     function testUnknownUsernameIsLogged() {

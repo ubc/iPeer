@@ -169,6 +169,7 @@ class SysParametersController extends AppController
         if (!empty($this->data)) {
             $this->data['SysParameter'] = array_map('trim', $this->data['SysParameter']);
             if ($this->SysParameter->save($this->data)) {
+                AuditLog::write('sysparameter.change', 'sysparameter ' . (int) $this->SysParameter->id, new: 'added');
                 $this->Session->setFlash(__('The record is saved successfully', true), 'good');
                 $this->redirect('index');
             } else {
@@ -194,6 +195,7 @@ class SysParametersController extends AppController
         if (!empty($this->data)) {
             $this->data['SysParameter'] = array_map('trim', $this->data['SysParameter']);
             if ($this->SysParameter->save($this->data)) {
+                AuditLog::write('sysparameter.change', 'sysparameter ' . (int) $this->SysParameter->id, new: 'edited');
                 $this->Session->setFlash(__('The record is edited successfully.', true), 'good');
                 $this->redirect('index');
             } else {
@@ -222,6 +224,7 @@ class SysParametersController extends AppController
     function delete($id = null)
     {
         if ($this->SysParameter->delete($id)) {
+            AuditLog::write('sysparameter.change', 'sysparameter ' . (int) $id, new: 'deleted');
             $this->Session->setFlash(__('The record is deleted successfully.', true), 'good');
             $this->redirect('index');
         }

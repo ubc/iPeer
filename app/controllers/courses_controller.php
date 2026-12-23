@@ -555,6 +555,7 @@ class CoursesController extends AppController
 
         // POST request: proceed with deletion
         if ($this->Course->delete($id)) {
+            AuditLog::write('course.delete', 'course ' . (int) $id);
             //Delete all corresponding data start here
             //Instructors: Instructor record will remain in database, but the join table records will be deleted
             $this->Course->UserCourse->deleteAll(array('UserCourse.course_id' => $id));

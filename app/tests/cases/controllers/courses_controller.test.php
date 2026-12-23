@@ -865,6 +865,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
     {
         $courseModel = ClassRegistry::init('Course');
 
+        AuditRecorder::start();
         $result = $this->testAction(
             '/courses/delete/1',
             array('fixturize' => true, 'method' => 'post', 'data' => array(
@@ -881,6 +882,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
 
         $message = $this->controller->Session->read('Message.flash');
         $this->assertEqual($message['message'], 'The course was deleted successfully.');
+        $this->assertEqual(AuditRecorder::stop(), ['course.delete success, course 1']);
     }
 
     /*function testMove()

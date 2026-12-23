@@ -715,6 +715,11 @@ class UsersController extends AppController
             $this->User->create(false);
             if ($ret = $this->User->save($save)) {
                 AuditLog::write('user.role.change', 'user ' . $this->User->id, 'none', 'role ' . (int) $roleId);
+                // Everyone but students and tutors is saved as an instructor of the course.
+                $courseRole = in_array((int) $roleId, [4, 5], true) ? (int) $roleId : 3;
+                foreach ($courseIds as $course) {
+                    AuditLog::write('course.role.change', 'user ' . $this->User->id . ' in course ' . (int) $course, 'none', "role $courseRole");
+                }
                 // if the user added is a super admin
                 if ($ret['Role']['RolesUser']['role_id'] == '1') {
                     $userId = $this->User->getLastInsertID();
@@ -845,6 +850,7 @@ class UsersController extends AppController
         }
 
         if ($this->User->readdUser($user['User']['id'])) {
+            AuditLog::write('user.reactivate', 'user ' . (int) $user['User']['id']);
             $this->Session->setFlash(__('User is successfully readded.', true), 'good');
         } else {
             $this->Session->setFlash(__('Error: Unable to readd the user.', true));
@@ -1197,6 +1203,7 @@ class UsersController extends AppController
         }
         if (isset($fields['password'])) {
             CakeLog::write('login', "User $id changed their password");
+            AuditLog::write('password.change', 'user ' . (int) $id);
             $this->_renewSession();
         }
         $this->Session->setFlash(__("Your Profile Has Been Updated Successfully.", true), 'good');
@@ -1345,6 +1352,7 @@ class UsersController extends AppController
                 'UserTutor',
             );
             if ($this->User->save($delete)) {
+                AuditLog::write('user.delete', 'user ' . (int) $id);
                 $this->Session->setFlash(__('Record is successfully deleted!', true), 'good');
                 // unenrol/remove them from courses/groups if they are soft-deleted
                 foreach ($cleanUpModels as $model) {
@@ -1358,6 +1366,7 @@ class UsersController extends AppController
         // unenrol user from course
         } else {
             if ($this->User->removeStudent($id, $courseId)) {
+                AuditLog::write('course.role.change', 'user ' . (int) $id . ' in course ' . (int) $courseId, 'role 5', 'none');
                 $this->Session->setFlash(__('Student is successfully unenrolled!', true), 'good');
             } else {
                 $this->Session->setFlash(__('Error: Unenrol failed!', true));
@@ -1417,6 +1426,7 @@ class UsersController extends AppController
 
         //Save Data
         if ($tmp_password = $this->User->savePassword($userId)) {
+            AuditLog::write('password.reset', 'user ' . (int) $userId);
             $message = __("Password successfully reset. The new password is", true).' <pre>'.$tmp_password.'</pre>. <br />';
             $user_data['User']['tmp_password'] = $tmp_password;
             $this->User->set('id', $userId);
@@ -1458,6 +1468,7 @@ class UsersController extends AppController
 
         // generate and save new password
         if ($tmp_password = $this->User->savePassword($userId)) {
+            AuditLog::write('password.reset', 'user ' . (int) $userId);
             $message = __("Password successfully reset. The new password is", true).' <pre>'.$tmp_password.'</pre>';
             $this->Session->setFlash($message, 'good');
             $this->redirect($this->referer());
@@ -1834,6 +1845,7 @@ class UsersController extends AppController
             if ($updated) {
                 $this->Session->setFlash(__('The two accounts have successfully merged.', true), 'good');
                 $this->User->commit();
+                AuditLog::write('user.merge', "user $secondaryAccount into user $primaryAccount");
             } else {
                 $this->Session->setFlash(__('Error: The two accounts could not be merged.', true));
                 $this->User->rollback();

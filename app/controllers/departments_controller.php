@@ -73,6 +73,7 @@ class DepartmentsController extends AppController {
             $this->Department->create();
             $this->data['Department']['name'] = trim($this->data['Department']['name']);
             if ($this->Department->save($this->data)) {
+                AuditLog::write('department.change', 'department ' . (int) $this->Department->id, new: 'added');
                 $this->Session->setFlash(
                     __('The department has been saved', true), 'good');
                 $this->redirect(array('action' => 'index'));
@@ -100,6 +101,7 @@ class DepartmentsController extends AppController {
         if (!empty($this->data)) {
             $this->data['Department']['name'] = trim($this->data['Department']['name']);
             if ($this->Department->save($this->data)) {
+                AuditLog::write('department.change', 'department ' . (int) $this->Department->id, new: 'edited');
                 $this->Session->setFlash(
                     __('The department has been saved', true), 'good');
                 $this->redirect(array('action' => 'index'));
@@ -124,6 +126,7 @@ class DepartmentsController extends AppController {
             return;
         }
         if ($this->Department->delete($id)) {
+            AuditLog::write('department.change', 'department ' . (int) $id, new: 'deleted');
             $this->Session->setFlash(__('Department deleted', true), 'good');
             $this->redirect(array('action'=>'index'));
             return;
