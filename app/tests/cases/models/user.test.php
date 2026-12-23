@@ -597,6 +597,7 @@ class UserTestCase extends CakeTestCase {
 
     // The database refuses the second user, so neither is saved. The caller
     // enrols the ids in insertedIds, so the first one must not stay there.
+    // Instructors, because an import writes no audit line for a new student.
     function testAddUserByArrayForgetsUsersOfAFailedSave() {
         $tooLong = $this->importRow('importedsecond');
         $tooLong[User::IMPORT_STUDENT_NO] = str_repeat('9', 40);
@@ -606,7 +607,8 @@ class UserTestCase extends CakeTestCase {
         AuditRecorder::start();
         $this->expectError(new PatternExpectation('/student_no/'));
         try {
-            $result = $this->User->addUserByArray([$this->importRow('importedfirst'), $tooLong], true);
+            $result = $this->User->addUserByArray(
+                [$this->importRow('importedfirst'), $tooLong], true, $this->User->USER_TYPE_INSTRUCTOR);
         } finally {
             User::forgetInstance();
         }

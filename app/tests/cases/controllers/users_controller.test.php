@@ -1099,6 +1099,7 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $removed = array_diff(
             Set::extract('/User/id', ClassRegistry::init('User')->getEnrolledStudents(1)), [5]);
         $this->assertTrue(count($removed) > 0);
+        ClassRegistry::init('User')->updateAll(['User.record_status' => "'I'"], ['User.id' => 5]);
         AuditRecorder::start();
         $this->importFromCanvas(['redshirt0001', 'canvasstudent'], ['instructor2']);
         $lines = AuditRecorder::stop();
@@ -1107,7 +1108,18 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertEqual($lines, ['users.import success, course 1: users from Canvas, 1 new and 2 existing']);
         $this->assertEqual($this->flashText(), 'Import successful! See below for import details.');
         $this->assertEqual($this->classList(), ['canvasstudent', 'redshirt0001']);
+        $this->assertEqual($this->storedUser(5)['record_status'], 'A');
         $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
+    }
+
+    public function testCanvasImportWithNobodyIsLoggedAsAFailure()
+    {
+        $before = $this->classList();
+        AuditRecorder::start();
+        $this->importFromCanvas([], []);
+
+        $this->assertEqual(AuditRecorder::stop(), ['users.import failure, course 1 (Canvas listed no users)']);
+        $this->assertEqual($this->classList(), $before);
     }
 
     public function testCanvasImportWithNoStudentsAddsTheStaffAndRemovesNobody()

@@ -1097,6 +1097,8 @@ class CoursesControllerTest extends ExtendedAuthTestCase
             'course.role.change success, user 7 in course 2: none -> role 5',
             'course.role.change success, user 7 in course 1: role 5 -> none',
         ]);
+        $this->assertTrue(in_array(7, $this->linked('UserEnrol', 2)));
+        $this->assertFalse(in_array(7, $this->linked('UserEnrol', 1)));
     }
 
     function testFileImportLogsItsResult()

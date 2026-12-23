@@ -1811,10 +1811,14 @@ class UsersController extends AppController
                 }
             }
 
-            AuditLog::write('users.import', $importTarget, new: sprintf(
-                'users from %s, %d new and %d existing', $importFrom === 'canvas' ? 'Canvas' : 'a file',
-                count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
-                count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
+            if ($noCanvasStudents && empty($instructorUsers)) {
+                AuditLog::failure('users.import', $importTarget, 'Canvas listed no users');
+            } else {
+                AuditLog::write('users.import', $importTarget, new: sprintf(
+                    'users from %s, %d new and %d existing', $importFrom === 'canvas' ? 'Canvas' : 'a file',
+                    count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),
+                    count($result['updated_users'] ?? []) + count($resultInstructors['updated_users'] ?? [])));
+            }
 
             $this->set('data', $noCanvasStudents ? [] : $result);
             $this->set('dataInstructors', $resultInstructors);
