@@ -7,14 +7,18 @@ class DispatcherUriTestCase extends CakeTestCase
 {
     private $server;
 
+    private $get;
+
     public function startTest($method)
     {
         $this->server = $_SERVER;
+        $this->get = $_GET;
     }
 
     public function endTest($method)
     {
         $_SERVER = $this->server;
+        $_GET = $this->get;
     }
 
     public function testUriIsTheOneTheWebServerSaw()

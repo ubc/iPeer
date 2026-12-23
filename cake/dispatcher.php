@@ -104,6 +104,9 @@ class Dispatcher extends CakeObject {
 		} else {
 			if ($url) {
 				$_GET['url'] = $url;
+			} else {
+				// iPeer: the path comes from the web server, not from ?url=
+				unset($_GET['url']);
 			}
 			$url = $this->getUrl();
 			$this->params = array_merge($this->parseParams($url), $additionalParams);

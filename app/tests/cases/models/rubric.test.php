@@ -1,6 +1,17 @@
 <?php
 App::import('Model', 'rubric');
 
+require_once dirname(__FILE__) . '/../libs/commit_fails.php';
+
+class CommitFailsRubric extends Rubric
+{
+    function &getDataSource()
+    {
+        $dataSource = new CommitFailsDataSource(parent::getDataSource());
+        return $dataSource;
+    }
+}
+
 class RubricTestCase extends CakeTestCase
 {
     public $name = 'Rubric';
@@ -50,7 +61,7 @@ class RubricTestCase extends CakeTestCase
         //Set up test data
         $tmp = $this->setUpRubricsArray();
         // Run the test function
-        $this->Rubric->SaveAllWithCriteriaComment($tmp);
+        $this->assertTrue($this->Rubric->SaveAllWithCriteriaComment($tmp));
 
         // Assert that Rubrics was saved correctly
         $rubric = $this->Rubric->find('first', array('conditions' => array('Rubric.id' => 50)));
@@ -73,6 +84,14 @@ class RubricTestCase extends CakeTestCase
         $this->assertEqual(
             $rubricsCriteriaComment0['RubricsCriteriaComment']['criteria_comment'],
             $tmp['RubricsCriteria'][0]['RubricsCriteriaComment'][0]['criteria_comment']);
+    }
+
+    function testSaveFailsWhenItCannotBeCommitted()
+    {
+        $model = new CommitFailsRubric(false, null, $this->Rubric->useDbConfig);
+        $this->assertFalse($model->saveAllWithCriteriaComment($this->setUpRubricsArray()));
+        $this->assertFalse($model->find('count', ['conditions' => ['Rubric.id' => 50]]));
+        ClassRegistry::addObject('Rubric', $this->Rubric);
     }
 
     function testAfterFind()

@@ -125,14 +125,14 @@ class InstallHelperComponent
     function updateSystemParameters($data)
     {
         App::import('Model', 'SysParameter');
-        $this->SysParameter = new SysParameter;
+        $sysParameter = new SysParameter;
         $superAdmin = null;
 
         if (!empty($data)) {
             foreach ($data['SysParameter'] as $key => $value) {
-                $tmpSysParam = $this->SysParameter->findParameter($key);
+                $tmpSysParam = $sysParameter->findParameter($key);
                 $tmpSysParam['SysParameter']['parameter_value'] = $value;
-                $this->SysParameter->save($tmpSysParam);
+                $sysParameter->save($tmpSysParam);
 
                 if ($key == 'system.super_admin') {
                     $superAdmin = $value;

@@ -1756,7 +1756,7 @@ class UsersController extends AppController
                 $resultInstructors['failed_users'] = array();
             }
             // add instructors to the course
-            if (!empty($resultInstructors['updated_users']) || !empty($insertedInstructorIds)) {
+            if (!empty($resultInstructors['updated_users']) || count($insertedInstructorIds) > 0) {
                 $combinedInstructorIds = array_merge(
                     $insertedInstructorIds,
                     Set::extract('/User/id', $resultInstructors['updated_users']));

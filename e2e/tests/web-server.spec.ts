@@ -32,3 +32,16 @@ test('an unknown action asks for a login first', async ({ request }) => {
   expect(response.status()).toBe(302);
   expect(response.headers()['location']).toMatch(/\/login$/);
 });
+
+test('the search pages ask for a login', async ({ request }) => {
+  const response = await request.get('/searchs/index', { maxRedirects: 0 });
+
+  expect(response.status()).toBe(302);
+  expect(response.headers()['location']).toMatch(/\/login$/);
+});
+
+test('the path picks the page, not a url parameter', async ({ request }) => {
+  const response = await request.get('/healthz?url=login');
+
+  expect(await response.text()).toBe('OK');
+});

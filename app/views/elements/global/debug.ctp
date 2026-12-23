@@ -132,15 +132,7 @@ Permission: <?php echo $hasUserModel ? count(User::getPermissions()) : "no user"
     <?php
     if ($this->params['controller'] != 'install')
     {
-      $dataSource = ConnectionManager::getDataSource('default');
-      if (empty($dataSource))
-      {
-        print_r(__("(No SQL Data)", true));
-      }
-      else
-      {
-        $dataSource->showLog();
-      }
+      ConnectionManager::getDataSource('default')->showLog();
     }
     else
     {

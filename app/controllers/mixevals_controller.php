@@ -520,9 +520,12 @@ class MixevalsController extends AppController
             }
         }
 
-        // commit the transaction if everything looks good
+        if ($continue && !$this->Mixeval->commit()) {
+            $this->Session->setFlash(__('Unable to save the mixed evaluation.', true));
+            $continue = false;
+        }
+
         if ($continue) {
-            $this->Mixeval->commit();
             CaliperHooks::mixeval_save_with_questions($events, $this->Mixeval->id, $existingQIds, $isNewMixeval);
 
             $this->Session->setFlash(

@@ -8,6 +8,7 @@
  * http://42pixels.com/blog/testing-controllers-the-slightly-less-hard-way
  */
 
+App::import('Model', 'Mixeval');
 App::import('Controller', 'Mixevals');
 App::import('Lib', 'ExtendedAuthTestCase');
 
@@ -16,8 +17,26 @@ Mock::generatePartial('MixevalsController',
     'MockMixevalsController',
     array('isAuthorized', 'render', 'redirect', '_stop', 'header'));
 
+// A Mixeval model whose transactions cannot be committed.
+class CommitFailsMixeval extends Mixeval
+{
+    public function commit()
+    {
+        return false;
+    }
+}
+
 class MixevalsControllerTest extends ExtendedAuthTestCase {
     public $controller = null;
+    private bool $commitFails = false;
+
+    public function afterLogin($controller)
+    {
+        parent::afterLogin($controller);
+        if ($this->commitFails) {
+            $controller->Mixeval = new CommitFailsMixeval(false, null, $controller->Mixeval->useDbConfig);
+        }
+    }
 
     public $fixtures = array(
         'app.course', 'app.role', 'app.user', 'app.group', 'app.roles_user',
@@ -113,6 +132,7 @@ class MixevalsControllerTest extends ExtendedAuthTestCase {
     }
 
     public function endTest($method) {
+        $this->commitFails = false;
     }
 
     public function getController()
@@ -234,6 +254,15 @@ class MixevalsControllerTest extends ExtendedAuthTestCase {
 
         // Make sure that the data entered into the database is what we expected
         $this->_verifyMixeval($data, $mixeval);
+    }
+
+    public function testAddThatCannotBeCommittedIsNotReportedAsSaved() {
+        $this->commitFails = true;
+        $this->testAction('/mixevals/add', ['method' => 'post', 'data' => $this->testMixevalData]);
+
+        $message = $this->controller->Session->read('Message.flash');
+        $this->assertEqual($message['message'], 'Unable to save the mixed evaluation.');
+        $this->assertFalse($this->Mixeval->findByName($this->testMixevalData['Mixeval']['name']));
     }
 
     public function testEdit() {

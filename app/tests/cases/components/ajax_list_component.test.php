@@ -1,6 +1,30 @@
 <?php
 App::import('Component', 'AjaxList');
 
+// Keeps the order that the list asks for.
+class AjaxListOrderModel
+{
+    public $name = 'Course';
+    public $order;
+
+    function find($type, $options)
+    {
+        if ($type === 'count') {
+            return 0;
+        }
+        $this->order = $options['order'];
+        return [];
+    }
+}
+
+// A session with no saved list state.
+class AjaxListEmptySession
+{
+    function check($name) { return false; }
+    function read($name) { return null; }
+    function write($name, $value) { return true; }
+}
+
 class AjaxListComponentTestCase extends CakeTestCase
 {
     public $fixtures = [];
@@ -131,6 +155,15 @@ class AjaxListComponentTestCase extends CakeTestCase
         $this->assertIdentical('Course.course', $state->sortBy);
         $this->assertIdentical('Course.title', $state->searchBy);
         $this->assertIdentical('', $state->searchValue);
+    }
+
+    // Rows that share a value would otherwise change places between pages.
+    function testRowsWithTheSameValueAreSortedById()
+    {
+        $this->AjaxList->model = new AjaxListOrderModel();
+        $this->AjaxList->Session = new AjaxListEmptySession();
+        $this->AjaxList->getListByState();
+        $this->assertIdentical('Course.course ASC, Course.id ASC', $this->AjaxList->model->order);
     }
 
     function testMissingStateValuesGetDefaults()

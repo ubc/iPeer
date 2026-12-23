@@ -28,7 +28,7 @@ class UserEnrol extends AppModel
     function insertCourses ($user_id, $course_ids)
     {
 
-        if (!is_array($course_ids) || empty($course_ids) || $user_id <= 0) {
+        if (!is_array($course_ids) || $user_id <= 0) {
             return;
         }
 

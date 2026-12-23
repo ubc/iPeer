@@ -103,7 +103,7 @@ $url = $this->action == 'copy' ? 'add' : $this->action;
   <span class="ipeer-icon"><?php echo $readonly ? __('Rubric Preview', true) : __('Rubric Edit', true) ?></span>
 </h1>
 
-<div id="rpreview" style="display: <?php echo empty($data) ? 'none' : 'block' ?>; background: #FFF;">
+<div id="rpreview" style="display: block; background: #FFF;">
     <?php if (!$readonly): ?>
         <?php echo $this->element('rubrics/ajax_rubric_edit', array('data' => $data, 'readonly' => $readonly, 'evaluate' => $evaluate)); ?>
     <?php else: ?>

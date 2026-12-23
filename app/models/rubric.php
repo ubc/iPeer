@@ -242,7 +242,9 @@ class Rubric extends EvaluationBase
             CaliperHooks::rubric_save_with_criteria($this, $events, $modified_criteria_ids, $isNewRubric);
 
             // Commit transaction - all operations succeeded
-            $dataSource->commit($this);
+            if (!$dataSource->commit($this)) {
+                throw new Exception('Failed to commit');
+            }
             return true;
 
         } catch (Exception $e) {
