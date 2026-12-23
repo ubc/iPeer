@@ -1777,8 +1777,6 @@ class UsersController extends AppController
                 $this->Session->setFlash("Import successful! See below for import details.", 'good');
             }
 
-            $rolesBefore = $courseId ? $this->Course->getMemberRoles($courseId) : [];
-
             // Only after the import worked, so an error removes nobody.
             if ($courseId && !empty($this->data['User']['update_class']) && !$noCanvasStudents) {
                 $this->User->removeOldStudents($usernames, $courseId);
@@ -1813,9 +1811,6 @@ class UsersController extends AppController
                 }
             }
 
-            if ($courseId) {
-                $this->Course->logRoleChanges($courseId, $rolesBefore);
-            }
             AuditLog::write('users.import', $importTarget, new: sprintf(
                 'users from %s, %d new and %d existing', $importFrom === 'canvas' ? 'Canvas' : 'a file',
                 count($result['created_users'] ?? []) + count($resultInstructors['created_users'] ?? []),

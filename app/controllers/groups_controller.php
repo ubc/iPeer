@@ -1186,9 +1186,7 @@ class GroupsController extends AppController
                 }
                 // enrol the users in this course
                 if ($insertedIds) {
-                    $rolesBefore = $this->Course->getMemberRoles($courseId);
                     $this->Course->enrolStudents($insertedIds, $courseId);
-                    $this->Course->logRoleChanges($courseId, $rolesBefore);
                     AuditLog::write('users.import', 'course ' . (int) $courseId,
                         new: count($insertedIds) . ' users from Canvas');
                 } else {

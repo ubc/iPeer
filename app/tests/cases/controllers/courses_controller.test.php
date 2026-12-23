@@ -1112,7 +1112,7 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         ]);
     }
 
-    function testFileImportLogsItsResultAndTheRoleChanges()
+    function testFileImportLogsItsResult()
     {
         ClassRegistry::init('UserEnrol')->deleteAll(['UserEnrol.user_id' => 7, 'UserEnrol.course_id' => 2]);
         AuditRecorder::start();
@@ -1128,8 +1128,6 @@ class CoursesControllerTest extends ExtendedAuthTestCase
         $this->uploadedFile = null;
 
         $this->assertEqual(AuditRecorder::stop(), [
-            'course.role.change success, user 7 in course 2: none -> role 5',
-            'course.role.change success, user 7 in course 1: role 5 -> none',
             'students.import success, course 2: 1 students moved from course 1',
             'students.import failure, course 2 (no student in the file could be imported)',
         ]);

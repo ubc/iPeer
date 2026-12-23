@@ -586,10 +586,7 @@ class UserTestCase extends CakeTestCase {
         $this->User->updateAll(['User.record_status' => "'I'"], ['User.username' => 'redshirt0001']);
         $password = $this->User->field('password', ['username' => 'redshirt0001']);
 
-        AuditRecorder::start();
         $this->User->addUserByArray([$this->importRow('redshirt0001')], true);
-        $this->User->addUserByArray([$this->importRow('redshirt0001')], true);
-        $this->assertEqual(AuditRecorder::stop(), ['user.reactivate success, user 5']);
 
         $after = $this->User->find('first', ['conditions' => ['username' => 'redshirt0001'], 'contain' => ['Role']]);
         $this->assertEqual($after['User']['password'], $password);

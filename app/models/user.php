@@ -691,8 +691,8 @@ class User extends AppModel
             }
             $existings[$key] = ['User' => $account];
 
-            if (!$isStaff && $this->readdUser($e['User']['id']) && $e['User']['record_status'] === 'I') {
-                AuditLog::write('user.reactivate', 'user ' . (int) $e['User']['id']);
+            if (!$isStaff) {
+                $this->readdUser($e['User']['id']);
             }
 
             // remove the existings from the data array
@@ -707,8 +707,11 @@ class User extends AppModel
             $this->errorMessage = array_merge($this->errorMessage, $this->validationErrors);
             return array('errors'=>$this->errorMessage);
         }
-        foreach (array_slice($this->insertedIds, $insertedBefore) as $id) {
-            AuditLog::write('user.role.change', 'user ' . (int) $id, 'none', 'role ' . (int) $role_id);
+        // New staff only: a class of students would write a line each.
+        if ($role_id < $this->USER_TYPE_TA) {
+            foreach (array_slice($this->insertedIds, $insertedBefore) as $id) {
+                AuditLog::write('user.role.change', 'user ' . (int) $id, 'none', 'role ' . (int) $role_id);
+            }
         }
 
         if (!empty($updates) && !$this->saveAll($updates, array('validate' => false))) {

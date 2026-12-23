@@ -905,8 +905,6 @@ class CoursesController extends AppController
                         'EvaluationSubmission.event_id' => $eventIds)));
                 $submission = Set::combine($sub, '{n}.EvaluationSubmission.id', '{n}.EvaluationSubmission', '{n}.EvaluationSubmission.submitter_id');
             }
-            $destRoles = $this->Course->getMemberRoles($data['destCourses']);
-            $sourceRoles = $this->Course->getMemberRoles($data['sourceCourses']);
             // enrol student
             foreach ($users as $user) {
                 $sub = null;
@@ -970,8 +968,6 @@ class CoursesController extends AppController
                 }
 
             }
-            $this->Course->logRoleChanges($data['destCourses'], $destRoles);
-            $this->Course->logRoleChanges($data['sourceCourses'], $sourceRoles);
             if ($success) {
                 AuditLog::write('students.import', 'course ' . (int) $data['destCourses'], new: sprintf(
                     '%d students %s from course %d', count($success), $move ? 'moved' : 'copied', $data['sourceCourses']));
@@ -1019,8 +1015,6 @@ class CoursesController extends AppController
             $this->redirect('index');
         }
 
-        $isChange = !empty($this->data['Course']['enroll_by_canvas']) || !empty($this->data['Course']['unenroll']);
-        $rolesBefore = $isChange ? $this->Course->getMemberRoles($courseId) : null;
         // if selected students to enroll
         if (!empty($this->data['Course']['enroll_by_canvas'])) {
             $this->Course->enrolStudents($this->data['Course']['enroll_by_canvas'],
@@ -1030,9 +1024,6 @@ class CoursesController extends AppController
         if (!empty($this->data['Course']['unenroll'])) {
             $this->Course->unenrolStudents($this->data['Course']['unenroll'],
                 $courseId);
-        }
-        if ($isChange) {
-            $this->Course->logRoleChanges($courseId, $rolesBefore);
         }
 
         $course = $this->Course->getCourseWithEnrolmentById($courseId);

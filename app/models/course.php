@@ -760,7 +760,8 @@ class Course extends AppModel
     }
 
     /**
-     * Write an audit line for each person whose role in a course changed.
+     * Write an audit line for each person whose role in a course changed. Not
+     * for imports, which can change a whole class.
      *
      * @param mixed         $courseId course id
      * @param string[]|null $before   getMemberRoles() from before the change

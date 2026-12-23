@@ -1103,19 +1103,8 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->importFromCanvas(['redshirt0001', 'canvasstudent'], ['instructor2']);
         $lines = AuditRecorder::stop();
 
-        $new = ClassRegistry::init('User')->field('id', ['User.username' => 'canvasstudent']);
-        $expected = [
-            "user.role.change success, user $new: none -> role 5",
-            "course.role.change success, user $new in course 1: none -> role 5",
-            'course.role.change success, user 3 in course 1: none -> role 3',
-            'users.import success, course 1: users from Canvas, 1 new and 2 existing',
-        ];
-        foreach ($removed as $id) {
-            $expected[] = "course.role.change success, user $id in course 1: role 5 -> none";
-        }
-        sort($lines);
-        sort($expected);
-        $this->assertEqual($lines, $expected);
+        // one line for the import, not one for each student
+        $this->assertEqual($lines, ['users.import success, course 1: users from Canvas, 1 new and 2 existing']);
         $this->assertEqual($this->flashText(), 'Import successful! See below for import details.');
         $this->assertEqual($this->classList(), ['canvasstudent', 'redshirt0001']);
         $this->assertTrue($this->isInCourse('UserCourse', 3, 1));
@@ -1146,7 +1135,6 @@ class UsersControllerTestCase extends ExtendedAuthTestCase
         $this->assertTrue($this->isInCourse('UserCourse', $id, 1));
         $this->assertEqual(array_values(array_filter($lines, fn($line) => str_contains($line, "user $id"))), [
             "user.role.change success, user $id: none -> role 3",
-            "course.role.change success, user $id in course 1: none -> role 3",
         ]);
     }
 }
