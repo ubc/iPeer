@@ -91,20 +91,4 @@ class frameworkComponent
         }
         return date($f, $t);
     }
-
-
-    /**
-     * getUser
-     *
-     * @param mixed $userId
-     *
-     * @access public
-     * @return void
-     */
-    function getUser($userId)
-    {
-
-        $this->User = new User;
-        return ($this->User->find('id = '.$userId));
-    }
 }

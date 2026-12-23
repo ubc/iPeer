@@ -62,6 +62,9 @@ class SearchsController extends AppController
     function  beforeFilter()
     {
         parent::beforeFilter();
+        if (!$this->Auth->user()) {
+            return; // Guard sends them to the login page
+        }
         $this->set('title_for_layout', __('Advanced Search', true));
 
         $currentUser = $this->User->getCurrentLoggedInUser();

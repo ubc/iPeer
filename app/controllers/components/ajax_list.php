@@ -237,7 +237,9 @@ class AjaxListComponent extends CakeObject
         $state = $this->checkState($this->getState());
 
         // Set up sorting and pagination
-        $order = $state->sortBy . " " .  ($state->sortAsc ? "ASC" : "DESC");
+        // The id makes the order the same on every page when rows share a value.
+        $direction = $state->sortAsc ? "ASC" : "DESC";
+        $order = "$state->sortBy $direction, {$this->model->name}.id $direction";
         $limit = $state->pageSize;
         $page = $state->pageShown;
 

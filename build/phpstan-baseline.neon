@@ -1,60 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Cannot unset offset string on bool\.$#'
-			identifier: unset.offset
-			count: 1
-			path: ../app/app_model.php
-
-		-
-			message: '#^Variable \$permission in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/controllers/accesses_controller.php
-
-		-
-			message: '#^Access to an undefined property frameworkComponent\:\:\$User\.$#'
-			identifier: property.notFound
-			count: 1
-			path: ../app/controllers/components/framework.php
-
-		-
-			message: '#^Access to an undefined property InstallHelperComponent\:\:\$SysParameter\.$#'
-			identifier: property.notFound
-			count: 1
-			path: ../app/controllers/components/install_helper.php
-
-		-
-			message: '#^Variable \$ret in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/controllers/components/password_generator.php
-
-		-
-			message: '#^Variable \$insertedInstructorIds in empty\(\) always exists and is always falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/controllers/users_controller.php
-
-		-
-			message: '#^Call to an undefined method Event\:\:cascadeRemove\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: ../app/models/event.php
-
-		-
-			message: '#^Variable \$tmp in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/models/response.php
-
-		-
-			message: '#^Variable \$course_ids in empty\(\) is never defined\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/models/user_enrol.php
-
-		-
 			message: '#^Instantiated class MockRequestHandlerComponent not found\.$#'
 			identifier: class.notFound
 			count: 1
@@ -120,14 +66,3 @@ parameters:
 			count: 2
 			path: ../app/tests/cases/models/evaluation_simple.test.php
 
-		-
-			message: '#^Variable \$dataSource in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/views/elements/global/debug.ctp
-
-		-
-			message: '#^Variable \$data in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: ../app/views/rubrics/edit.ctp

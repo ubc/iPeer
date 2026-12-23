@@ -23,8 +23,6 @@ class UpgradeController extends Controller
      */
     function beforeFilter()
     {
-        Cache::clear(false, 'default');
-        Cache::clear(false, 'configuration');
         $this->set('title_for_layout', __('Upgrade', true));
         if (!class_exists('DATABASE_CONFIG')) {
             // not a valid installation
@@ -34,7 +32,9 @@ class UpgradeController extends Controller
         } elseif (IS_INSTALLED) {
             // 2.x upgrade
             $sysp = ClassRegistry::init('SysParameter');
-            if (null == $sysp->get('system.version', null)) {
+            // not get(), which may return a cached version from another database
+            if (!$sysp->findParameter('system.version')) {
+                $this->_clearCaches();
                 return;
             }
         }
@@ -48,7 +48,18 @@ class UpgradeController extends Controller
         if (!User::hasPermission(join('/', $permission))) {
             $this->Session->setFlash('Error: You do not have permission to access the page.');
             $this->redirect('/home');
+            return;
         }
+        $this->_clearCaches();
+    }
+
+    /**
+     * Only for those who may upgrade.
+     */
+    function _clearCaches()
+    {
+        Cache::clear(false, 'default');
+        Cache::clear(false, 'configuration');
     }
 
     /**

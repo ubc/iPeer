@@ -15,7 +15,7 @@ class AppModel extends Model
     /**
      * save override save function
      *
-     * @param bool $data      data to be saved
+     * @param array|null $data data to be saved
      * @param bool $validate  is validated
      * @param bool $fieldList the list of fields
      *

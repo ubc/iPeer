@@ -86,7 +86,8 @@ class SurveyGroupSet extends AppModel
         }
         // begin transaction
         $dataSource = $this->getDataSource();
-        $dataSource->begin($this);
+        // false inside release(), which ends its own transaction
+        $began = $dataSource->begin($this);
         if ($result = parent::save($data, $validate, $fieldList)) {
             if (isset($data['SurveyGroup'])) {
                 $SurveyGroup = ClassRegistry::init('SurveyGroup');
@@ -103,17 +104,18 @@ class SurveyGroupSet extends AppModel
                         unset($survey_group['SurveyGroupMember']);
                     }
 
-                    if (!$result = $SurveyGroup->saveAll($survey_group, array('validate' => $validate,
-                        'atomic' => false))) {
+                    if (!$SurveyGroup->saveAll($survey_group, array('validate' => $validate))) {
+                        $result = false;
                         break;
                     }
                     $groupNum++;
                 }
             }
         }
-        if ($result) {
-            $dataSource->commit($this);
-        } else {
+        if ($began && $result && !$dataSource->commit($this)) {
+            $result = false;
+        }
+        if ($began && !$result) {
             $dataSource->rollback($this);
         }
         return $result;
@@ -179,9 +181,10 @@ class SurveyGroupSet extends AppModel
             $result = $this->saveField('released', 1);
         }
 
-        if ($result) {
-            $dataSource->commit($this);
-        } else {
+        if ($result && !$dataSource->commit($this)) {
+            $result = false;
+        }
+        if (!$result) {
             $dataSource->rollback($this);
         }
 

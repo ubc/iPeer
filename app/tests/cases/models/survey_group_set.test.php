@@ -1,5 +1,24 @@
 <?php
 App::import('Model', 'SurveyGroupSet');
+App::import('Model', 'SurveyGroup');
+require_once dirname(__FILE__) . '/../libs/commit_fails.php';
+
+class CommitFailsSurveyGroupSet extends SurveyGroupSet
+{
+    function &getDataSource()
+    {
+        $dataSource = new CommitFailsDataSource(parent::getDataSource());
+        return $dataSource;
+    }
+}
+
+class SaveFailsSurveyGroup extends SurveyGroup
+{
+    function save($data = null, $validate = true, $fieldList = array())
+    {
+        return false;
+    }
+}
 
 class SurveyGroupSetTestCase extends CakeTestCase
 {
@@ -48,7 +67,7 @@ class SurveyGroupSetTestCase extends CakeTestCase
     {
         // Set up test data
         $input = $this->setUpTestInput();
-        $this->SurveyGroupSet->save($input);
+        $this->assertTrue($this->SurveyGroupSet->save($input));
 
         // Assert that data has been saved in database
         $searchedAll = $this->SurveyGroupSet->find('first', array('conditions' => array('SurveyGroupSet.id' => 50), 'contain' => false));
@@ -80,7 +99,7 @@ class SurveyGroupSetTestCase extends CakeTestCase
     function testRelease()
     {
         // Release surveyGroup in the fixture
-        $this->SurveyGroupSet->release(3);
+        $this->assertTrue($this->SurveyGroupSet->release(3));
         // Assert that surveyGroup is released
         $released = $this->SurveyGroupSet->find('first', array('conditions' => array('SurveyGroupSet.id' => 3), 'contain' => false));
         $this->assertEqual($released['SurveyGroupSet']['released'], 1);
@@ -97,6 +116,33 @@ class SurveyGroupSetTestCase extends CakeTestCase
         $this->assertNotNull($addedGroup);
         $this->assertTrue(isset($addedGroup));
         $this->assertEqual($addedGroup['Group']['group_name'], $groupName);
+    }
+
+    function testSaveAndReleaseFailWhenTheyCannotBeCommitted()
+    {
+        $model = new CommitFailsSurveyGroupSet(false, null, $this->SurveyGroupSet->useDbConfig);
+        $input = $this->setUpTestInput();
+        $groups = $this->Group->find('count');
+
+        $this->assertFalse($model->save($input));
+        $this->assertFalse($model->find('count', ['conditions' => ['SurveyGroupSet.id' => 50]]));
+        $this->assertFalse($model->release(3));
+        $this->assertEqual($this->Group->find('count'), $groups);
+        $this->assertEqual($model->field('released', ['SurveyGroupSet.id' => 3]), 0);
+    }
+
+    function testSaveFailsWhenAGroupCannotBeSaved()
+    {
+        $real = ClassRegistry::getObject('SurveyGroup');
+        $failing = new SaveFailsSurveyGroup(false, null, $this->SurveyGroupSet->useDbConfig);
+        ClassRegistry::removeObject('SurveyGroup');
+        ClassRegistry::addObject('SurveyGroup', $failing);
+        $result = $this->SurveyGroupSet->save($this->setUpTestInput());
+        ClassRegistry::removeObject('SurveyGroup');
+        ClassRegistry::addObject('SurveyGroup', $real);
+
+        $this->assertFalse($result);
+        $this->assertFalse($this->SurveyGroupSet->find('count', ['conditions' => ['SurveyGroupSet.id' => 50]]));
     }
 
     function setUpTestInput()

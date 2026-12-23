@@ -117,7 +117,7 @@ class AccessesController extends AppController {
         }
         $permission = array('Access' => $permission);
 
-        if (!empty($permission) && $this->Access->save($permission)) {
+        if ($this->Access->save($permission)) {
             AuditLog::write('permission.change', 'permission ' . (int) $acoId . ' of role node ' . (int) $aroId,
                 new: ($access === 1 ? 'allow ' : 'deny ') . $action);
             $this->Session->setFlash(__('Permissions have been updated', true), 'good');

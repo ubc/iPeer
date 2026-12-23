@@ -28,10 +28,8 @@ class Response extends AppModel
             'fields' => array('response', 'id')));
         $data = array();
         for ($j=0; $j< count($tmp); $j++) {
-            if (!empty($tmp)) {
-                $data['Responses']['response_'.$j]['response'] = $tmp[$j]['Response']['response'];
-                $data['Responses']['response_'.$j]['id'] = $tmp[$j]['Response']['id'];
-            }
+            $data['Responses']['response_'.$j]['response'] = $tmp[$j]['Response']['response'];
+            $data['Responses']['response_'.$j]['id'] = $tmp[$j]['Response']['id'];
         }
         return $data;
     }
